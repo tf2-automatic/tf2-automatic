@@ -1,0 +1,97 @@
+name: Release dry run
+
+# Does what release.yml does without publishing anything
+on:
+  pull_request:
+    paths:
+      - .github/workflows/release-dry-run.yml
+      - .github/workflows/release.yml
+      - .dockerignore
+      - .pnpmfile.cjs
+      - Dockerfile
+      - nx.json
+      - package.json
+      - patches/**
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - scripts/webpack-app-config.js
+      - tsconfig.base.json
+      - apps/*/package.json
+      - apps/*/project.json
+      - apps/*/tsconfig*.json
+      - apps/*/webpack.config.js
+      - libs/*/package.json
+      - libs/*/project.json
+      - libs/*/tsconfig*.json
+      - libs/executors/**
+  # Fills the build cache used by releases from dev. Releases can't read caches made by pull requests.
+  push:
+    branches:
+      - dev
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  docker:
+    strategy:
+      fail-fast: false
+      matrix:
+        projectName: [bot, bot-manager, bptf-manager, item-service]
+    permissions:
+      contents: read
+      id-token: write # sign the cache, releases only accept signed caches
+    # Keep the version, platforms and cache options the same as in release.yml
+    uses: docker/github-builder/.github/workflows/build.yml@58cb9f5b71b1836d6f690c1e95effdeb9b98cb8a # v1.17.0
+    with:
+      output: image
+      push: false
+      platforms: linux/amd64,linux/arm64
+      cache: true
+      cache-mode: max
+      cache-scope: ${{ matrix.projectName }}
+      build-args: |
+        APP=${{ matrix.projectName }}
+      meta-images: ghcr.io/${{ github.repository_owner }}/${{ matrix.projectName }}
+  docker-start:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        projectName: [bot, bot-manager, bptf-manager, item-service]
+    env:
+      PROJECT: ${{ matrix.projectName }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build
+        run: docker build --build-arg APP="$PROJECT" -t "$PROJECT" .
+      - name: Start
+        # Without config the app must get as far as complaining about it
+        run: |
+          timeout 60 docker run --rm "$PROJECT" > output.txt 2>&1 || true
+          cat output.txt
+          grep -qE 'Config validation error|Missing environment variable' output.txt
+  npm:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup Node
+        uses: ./.github/actions/setup-node
+      - name: Build and publish (dry run)
+        run: pnpm exec nx run-many -t npm --access=public --release-version=0.0.0-dry-run --release-tag=dry-run --dry-run
