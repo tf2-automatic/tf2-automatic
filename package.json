@@ -10,9 +10,9 @@
     "test": "node ./scripts/nx.js test"
   },
   "private": true,
-  "packageManager": "pnpm@11.21.0",
+  "packageManager": "pnpm@12.31.0",
   "engines": {
-    "node": "24.x"
+    "node": "26.x"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.2.1",
