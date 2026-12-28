@@ -110,13 +110,10 @@ export default async function npmExecutor(
 
   const packageJson = getPackageJson(packageJsonPath);
   packageJson.version = options['release-version'];
-  packageJson.engines = getPackageJson(
-    path.join(context.root, 'package.json'),
-  ).engines;
+  // Oldest Node version the packages support, not the one used by this repository
+  packageJson.engines = { node: '>=22' };
 
-  if (options['dry-run'] !== true) {
-    writeFileSync(packageJsonPath, JSON.stringify(packageJson, undefined, 2));
-  }
+  writeFileSync(packageJsonPath, JSON.stringify(packageJson, undefined, 2));
 
   let args = '';
   if (options['release-tag']) {
