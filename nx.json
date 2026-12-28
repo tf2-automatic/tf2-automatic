@@ -1,16 +1,56 @@
 {
   "$schema": "./node_modules/nx/schemas/nx-schema.json",
   "targetDefaults": {
-    "build": {
-      "cache": true,
-      "dependsOn": ["^build"],
-      "inputs": ["production", "^production"]
-    },
+    "build": [
+      {
+        "cache": true,
+        "dependsOn": ["^build"],
+        "inputs": ["production", "^production"]
+      },
+      {
+        "filter": {
+          "projects": ["apps/*"]
+        },
+        "inputs": [
+          "production",
+          "^production",
+          "{workspaceRoot}/pnpm-workspace.yaml",
+          {
+            "json": "{workspaceRoot}/package.json",
+            "fields": [
+              "packageManager",
+              "pnpm.onlyBuiltDependencies",
+              "pnpm.neverBuiltDependencies",
+              "pnpm.allowBuilds",
+              "pnpm.supportedArchitectures",
+              "pnpm.patchedDependencies"
+            ]
+          },
+          {
+            "runtime": "node -e \"try{console.log('pnpm major '+require('child_process').execSync('pnpm --version',{stdio:['ignore','pipe','ignore']}).toString().trim().split('.')[0])}catch{console.log('pnpm major unavailable')}\""
+          },
+          "{workspaceRoot}/scripts/webpack-app-config.js",
+          {
+            "env": "NODE_ENV"
+          },
+          {
+            "env": "SKIP_TYPE_CHECKING"
+          }
+        ]
+      }
+    ],
     "test": {
+      "command": "jest -c {projectRoot}/jest.config.ts --forceExit",
+      "options": {
+        "env": {
+          "TS_NODE_COMPILER_OPTIONS": "{\"moduleResolution\":\"node10\",\"module\":\"commonjs\",\"customConditions\":null}"
+        }
+      },
       "cache": true,
       "inputs": ["default", "^production", "{workspaceRoot}/jest.preset.js"]
     },
     "lint": {
+      "command": "eslint \"{projectRoot}/**/*.ts\"",
       "cache": true,
       "inputs": [
         "default",
@@ -26,17 +66,17 @@
       "dependsOn": ["^build"],
       "inputs": ["production", "^production"]
     },
-    "@nx/webpack:webpack": {
-      "cache": true,
-      "dependsOn": ["^build"],
-      "inputs": ["production", "^production"],
-      "options": {
-        "sourceMap": true
-      }
-    },
     "@nx/js:node": {
       "options": {
         "runtimeArgs": ["--enable-source-maps"]
+      }
+    },
+    "e2e": {
+      "command": "jest -c {projectRoot}/jest.config.ts --forceExit",
+      "options": {
+        "env": {
+          "TS_NODE_COMPILER_OPTIONS": "{\"moduleResolution\":\"node10\",\"module\":\"commonjs\",\"customConditions\":null}"
+        }
       }
     }
   },
@@ -55,5 +95,8 @@
   "tui": {
     "enabled": false
   },
-  "analytics": false
+  "analytics": false,
+  "affected": {
+    "legacy": true
+  }
 }

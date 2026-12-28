@@ -6,11 +6,7 @@
   "tags": [],
   "targets": {
     "test": {
-      "executor": "@nx/jest:jest",
-      "outputs": ["{workspaceRoot}/coverage/{projectRoot}"],
-      "options": {
-        "jestConfig": "libs/nestjs-storage/jest.config.ts"
-      }
+      "outputs": ["{workspaceRoot}/coverage/{projectRoot}"]
     },
     "build": {
       "executor": "@nx/js:tsc",
@@ -23,12 +19,6 @@
         "assets": ["libs/nestjs-storage/*.md"]
       }
     },
-    "lint": {
-      "executor": "@nx/eslint:lint",
-      "outputs": ["{options.outputFile}"],
-      "options": {
-        "lintFilePatterns": ["libs/nestjs-storage/**/*.ts"]
-      }
-    }
+    "lint": {}
   }
 }

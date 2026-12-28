@@ -5,29 +5,21 @@
   "projectType": "application",
   "targets": {
     "build": {
-      "executor": "@nx/webpack:webpack",
+      "command": "webpack-cli build",
       "dependsOn": [],
-      "outputs": ["{options.outputPath}"],
+      "outputs": ["{workspaceRoot}/dist/apps/bptf-manager"],
       "options": {
-        "target": "node",
-        "compiler": "tsc",
-        "outputPath": "dist/apps/bptf-manager",
-        "main": "apps/bptf-manager/src/main.ts",
-        "tsConfig": "apps/bptf-manager/tsconfig.app.json",
-        "webpackConfig": "apps/bptf-manager/webpack.config.js",
-        "generatePackageJson": true
+        "cwd": "{projectRoot}"
       },
       "configurations": {
-        "production": {
-          "optimization": true,
-          "extractLicenses": true
-        }
+        "production": {}
       }
     },
     "serve": {
       "executor": "@nx/js:node",
       "options": {
-        "buildTarget": "bptf-manager:build"
+        "buildTarget": "bptf-manager:build",
+        "runBuildTargetDependencies": true
       },
       "configurations": {
         "production": {
@@ -39,26 +31,19 @@
       }
     },
     "lint": {
-      "executor": "@nx/eslint:lint",
-      "outputs": ["{options.outputFile}"],
       "options": {
-        "lintFilePatterns": [
-          "apps/bptf-manager/**/*.ts",
-          "apps/bptf-manager/package.json"
-        ]
+        "args": ["apps/bptf-manager/package.json"]
       }
     },
     "test": {
-      "executor": "@nx/jest:jest",
       "outputs": ["{workspaceRoot}/coverage/{projectRoot}"],
       "options": {
-        "jestConfig": "apps/bptf-manager/jest.config.ts",
         "passWithNoTests": true
       },
       "configurations": {
         "ci": {
           "ci": true,
-          "codeCoverage": true
+          "coverage": true
         }
       }
     }
