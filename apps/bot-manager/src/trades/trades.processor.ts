@@ -18,7 +18,7 @@ import {
   TradeErrorEvent,
   TradeFailedEvent,
 } from '@tf2-automatic/bot-manager-data';
-import { AxiosError, AxiosResponse } from 'axios';
+import { isAxiosError, AxiosResponse } from 'axios';
 import { Job, UnrecoverableError } from 'bullmq';
 import SteamUser from 'steam-user';
 import SteamID from 'steamid';
@@ -275,7 +275,7 @@ export class TradesProcessor extends CustomWorkerHost<TradeQueue> {
   }
 
   private handleError(err: Error) {
-    if (!(err instanceof AxiosError)) {
+    if (!isAxiosError(err)) {
       // Unknown error
       throw err;
     }

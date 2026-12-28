@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   Injectable,
+  Logger,
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -35,13 +36,12 @@ import {
   SteamTradeConfig,
 } from '../common/config/configuration';
 import { ConfigService } from '@nestjs/config';
-import { Logger } from '@nestjs/common/services';
 import { EventsService } from '../events/events.service';
 import fastq from 'fastq';
 import type { queueAsPromised } from 'fastq';
 import { EResult, ETradeOfferState } from 'steam-user';
 import { InjectMetric } from '@willsoto/nestjs-prometheus';
-import type { Counter, Gauge } from 'prom-client';
+import type { Counter, Gauge } from '@prometheus-io/client';
 import sizeof from 'object-sizeof';
 import {
   CounterTradeDto,
@@ -105,7 +105,7 @@ export class TradesService {
     @InjectMetric('bot_asset_cache_size_bytes')
     private readonly assetCacheSize: Gauge,
     @InjectMetric('bot_offers_active')
-    private readonly activeOffers: Gauge,
+    private readonly activeOffers: Gauge<'type'>,
   ) {
     const pullFullUpdateInterval =
       this.configService.getOrThrow<SteamTradeConfig>(

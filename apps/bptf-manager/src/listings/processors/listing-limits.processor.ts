@@ -6,7 +6,7 @@ import { Logger } from '@nestjs/common';
 import { ListingLimitsService } from '../listing-limits.service';
 import { TokensService } from '../../tokens/tokens.service';
 import { Job } from 'bullmq';
-import axios, { AxiosError } from 'axios';
+import axios, { isAxiosError } from 'axios';
 import { Token } from '@tf2-automatic/bptf-manager-data';
 import { ListingLimitsResponse } from '../interfaces/bptf.interface';
 import SteamID from 'steamid';
@@ -72,7 +72,7 @@ export class ListingLimitsProcessor extends AccountWorkerHost {
       `Failed to get listing limits for job ${job.id}: ${err.message}`,
     );
 
-    if (err instanceof AxiosError) {
+    if (isAxiosError(err)) {
       console.error('Status code ' + err.response?.status);
       console.error(err.response?.data);
     } else {

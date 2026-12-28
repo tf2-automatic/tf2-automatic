@@ -7,7 +7,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { RedisService } from '@liaoliaots/nestjs-redis';
 import { Redis as RedisConfig } from '@tf2-automatic/config';
-import { AxiosError } from 'axios';
+import { AxiosError, isAxiosError } from 'axios';
 import Bottleneck from 'bottleneck';
 import { DelayedError, Job } from 'bullmq';
 import Redis from 'ioredis';
@@ -213,7 +213,7 @@ export class RateLimitsService implements OnModuleInit, OnModuleDestroy {
     key: string,
     err: Error | AxiosError,
   ): Promise<never> {
-    if (!(err instanceof AxiosError)) {
+    if (!isAxiosError(err)) {
       throw err;
     }
 

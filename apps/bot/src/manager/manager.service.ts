@@ -11,7 +11,7 @@ import {
   HEARTBEAT_PATH,
 } from '@tf2-automatic/bot-manager-data';
 import { MetadataService } from '../metadata/metadata.service';
-import { AxiosError } from 'axios';
+import { isAxiosError } from 'axios';
 import { getEnv } from '@tf2-automatic/config';
 import { getAppNameAndVersion } from '@tf2-automatic/config';
 
@@ -101,7 +101,7 @@ export class ManagerService implements OnModuleDestroy {
       })
       .catch((err) => {
         let errorMessage = err.message;
-        if (err instanceof AxiosError && err.response) {
+        if (isAxiosError(err) && err.response) {
           errorMessage = err.response.data.message ?? err.message;
         }
 
@@ -141,7 +141,7 @@ export class ManagerService implements OnModuleDestroy {
         ),
       ),
     ).catch((err) => {
-      if (err instanceof AxiosError && err.response?.status === 404) {
+      if (isAxiosError(err) && err.response?.status === 404) {
         return;
       }
 

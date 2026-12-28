@@ -6,7 +6,7 @@ import { Logger } from '@nestjs/common';
 import { Job } from 'bullmq';
 import { TokensService } from '../tokens/tokens.service';
 import SteamID from 'steamid';
-import { AxiosError } from 'axios';
+import { isAxiosError } from 'axios';
 import { NotificationsService } from './notifications.service';
 import { JobData } from './interfaces/queue';
 import { RateLimitsService } from '../rate-limits/rate-limits.service';
@@ -90,7 +90,7 @@ export class NotificationsProcessor extends AccountWorkerHost {
       `Failed to get notifications for job ${job.id}: ${err.message}`,
     );
 
-    if (err instanceof AxiosError) {
+    if (isAxiosError(err)) {
       console.error('Status code ' + err.response?.status);
       console.error(err.response?.data);
     } else {

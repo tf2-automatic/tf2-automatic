@@ -15,7 +15,7 @@ import {
 import { BotService } from '../bot/bot.service';
 import { EventsService } from '../events/events.service';
 import { waitForEvent } from '@tf2-automatic/utils';
-import { Gauge } from 'prom-client';
+import { Gauge } from '@prometheus-io/client';
 import { InjectMetric } from '@willsoto/nestjs-prometheus';
 
 @Injectable()
@@ -28,7 +28,7 @@ export class FriendsService {
     private readonly botService: BotService,
     private readonly eventsService: EventsService,
     @InjectMetric('bot_friend_relationships')
-    private readonly friendRelationships: Gauge,
+    private readonly friendRelationships: Gauge<'relationship'>,
   ) {
     this.client.on('friendsList', () => {
       this.updateFriendRelationsMetric();
