@@ -61,5 +61,6 @@ jobs:
     needs: [affected, test, e2e]
     if: always()
     steps:
-      - name: Trace
-        run: echo "All jobs finished"
+      - name: Fail if a job failed
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1
