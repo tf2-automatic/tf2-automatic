@@ -10,7 +10,7 @@
     "test": "node ./scripts/nx.js test"
   },
   "private": true,
-  "packageManager": "pnpm@11.21.0",
+  "packageManager": "pnpm@12.31.0",
   "engines": {
     "node": "26.x"
   },
