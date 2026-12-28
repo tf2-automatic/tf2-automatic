@@ -14,6 +14,11 @@ const mockedPackageJson = JSON.stringify(
   2,
 );
 
+const mockedRootPackageJson = JSON.stringify({
+  name: 'tf2-automatic',
+  engines: { node: '24.x' },
+});
+
 const context: ExecutorContext = {
   root: '',
   projectName: 'mock-project',
@@ -44,7 +49,11 @@ const context: ExecutorContext = {
 
 jest.mock('fs', () => {
   return {
-    readFileSync: jest.fn(() => mockedPackageJson),
+    readFileSync: jest.fn((file: string) =>
+      String(file).includes('mock-project')
+        ? mockedPackageJson
+        : mockedRootPackageJson,
+    ),
     writeFileSync: jest.fn(),
   };
 });
@@ -116,7 +125,7 @@ describe('NPM Executor', () => {
     );
   });
 
-  it('writes the version and supported node versions', async () => {
+  it('copies engines from the root package.json', async () => {
     const options: NPMExecutorOptions = {
       'release-version': '1.0.0',
       'release-tag': 'latest',
@@ -125,7 +134,7 @@ describe('NPM Executor', () => {
     await executor(options, context);
 
     const written = JSON.parse(fs.writeFileSync.mock.calls[0][1]);
-    expect(written.engines).toEqual({ node: '>=22' });
+    expect(written.engines).toEqual({ node: '24.x' });
     expect(written.version).toBe('1.0.0');
   });
 
@@ -139,6 +148,7 @@ describe('NPM Executor', () => {
     const output = await executor(options, context);
     expect(output.success).toBe(true);
 
+    expect(fs.writeFileSync).toHaveBeenCalledTimes(0);
     expect(child_process.exec).toHaveBeenCalledWith(
       'npm publish --tag latest --dry-run',
       expect.any(Object),
