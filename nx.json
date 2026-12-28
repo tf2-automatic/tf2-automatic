@@ -90,7 +90,13 @@
       "!{projectRoot}/.eslintrc.json",
       "!{projectRoot}/eslint.config.js"
     ],
-    "sharedGlobals": []
+    "sharedGlobals": [
+      "{workspaceRoot}/Dockerfile",
+      {
+        "json": "{workspaceRoot}/package.json",
+        "fields": ["engines", "packageManager"]
+      }
+    ]
   },
   "tui": {
     "enabled": false
