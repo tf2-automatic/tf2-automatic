@@ -4,6 +4,8 @@ TF2 Automatic is made up of separate applications. The main ones are the [bot](.
 
 The applications communicate using HTTP APIs and events. They send the events to [RabbitMQ](https://www.rabbitmq.com/), and any application can receive them from there, including your own.
 
+Every application has Swagger documentation for its HTTP API. To see it, run the application and open `/docs`. See the [usage](usage.md#apis) page.
+
 ## Overview
 
 ![Overview diagram](./diagrams/overview.svg)
