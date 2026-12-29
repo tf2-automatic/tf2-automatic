@@ -43,7 +43,7 @@ Some applications and libraries have end-to-end tests. These tests use Docker Co
 
 ### Changes to tf2-format
 
-The most important thing in the `tf2-format` library is that the output is correct. Speed comes second. If you change the library:
+The output of the `tf2-format` library must be correct, and this is more important than speed. If you change the library:
 
 1. Run the unit tests. If you fix a bug, add a test for that specific bug, with the item that caused it.
 2. If you change a parser, run the [compare scripts](./benchmarks/tf2-format/README.md#compare-the-parsers). The same inventory can come from Steam Community, from TF2 using `node-tf2`, or from the TF2 API. The scripts make sure that the parsers give the same output for the same items.
@@ -65,7 +65,7 @@ In the pull request, describe what you tested live and what you could not test. 
 
 ## Releases in your fork
 
-You can fork the project and add your own features. If other people can use your change, create a pull request to add it to this repository. Then everyone can use it, and you do not have to maintain it alone. See [what belongs in this project](#what-belongs-in-this-project).
+You can fork the project and add your own features. If other people can also use your change, create a pull request to add it to this repository, so that you do not have to maintain it alone. See [what belongs in this project](#what-belongs-in-this-project).
 
 The release workflow also works in a fork, without extra setup:
 
@@ -99,29 +99,17 @@ Other types, for example `docs` and `chore`, do not create a release. The short 
 
 ### What belongs in this project
 
-TF2 Automatic is a platform to build trading bots. Most trading bots already use the same libraries, for example to connect to Steam. In the same way, they can share the same platform.
-
-Everyone who builds a trading bot has the same problems with these libraries, Steam and backpack.tf. The platform solves these problems once, so that you can focus on your own trading bot.
+TF2 Automatic is a platform to build trading bots. Everyone who builds a trading bot must solve the same problems with Steam, backpack.tf and the libraries that connect to them. The platform solves these problems once, so that you can focus on your own trading bot.
 
 Each application in the platform has one purpose. You build everything else in your own application, using the APIs and events.
 
-Before you add a feature, think about who needs it:
+If other people can also use your feature, add it to this project in a way that works for their trading bots too. If only your trading bot needs it, for example trading logic, chat commands or messages to other services, add it to your own application. If your own application needs an API or event that does not exist, add only that API or event to this project.
 
-- If other people can use it, add it to this project. Make it general, so that it is useful for more than one trading bot.
-- If only your bot needs it, add it to your own application. Examples are trading logic, chat commands and messages to other services.
-
-The [item-service](./apps/item-service) is a good example. It uses the APIs and events of the bots and the bot-manager, like a custom application does. It is part of the platform because it solves problems that everyone who trades TF2 items has. For example, it parses items, and it stores a pricelist with prices and stock limits. It does not decide which trades to accept, because that is different for each trading bot.
-
-If your own application needs an API or event that does not exist, add the API or event to this project. Keep the rest of the feature in your own application.
-
-We do this to keep the applications small. An application with many special features is slow, unreliable and difficult to change.
+For example, the [item-service](./apps/item-service) uses the APIs and events of the bots and the bot-manager, like a custom application does. It is part of the platform because everyone who trades TF2 items must parse items and store prices and stock limits. It does not decide which trades to accept, because that is different for each trading bot.
 
 ### Create an issue first
 
-Before you fix a bug or add a feature, create an [issue](https://github.com/tf2-automatic/tf2-automatic/issues/new/choose), or find the one that already exists. The issue describes the problem, and the pull request fixes it.
-
-- For a bug, describe what you expected, what happened, and the steps to reproduce it.
-- For a feature, describe the problem that it solves.
+Before you fix a bug or add a feature, create an [issue](https://github.com/tf2-automatic/tf2-automatic/issues/new/choose), or find the one that already exists. For a bug, describe what you expected, what happened, and the steps to reproduce it. For a feature, describe the problem that it solves. Then create a pull request that fixes the issue.
 
 You do not need an issue for small changes, for example a typo in the documentation. If you have a question, ask it on the [Discord server](https://discord.com/invite/dhd2EpbKyn).
 
