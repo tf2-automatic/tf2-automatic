@@ -1,6 +1,6 @@
 # Features
 
-This page explains how to load inventories and how to manage trades.
+This page explains how to load inventories, how to manage trades, and how to safely send a request again.
 
 ## Inventories
 
@@ -63,3 +63,15 @@ These are the types of jobs:
 To know which offer belongs to your job, use `trades.completed`. It contains the job, with the id that you got in step 1, and the offer that was sent. All later events contain the offer, so use the id of the offer from then on.
 
 If a job fails, the bot-manager publishes `trades.failed` and tries again. If it can't try again, it publishes `trades.error` instead. See the [list of events](events.md) for the contents of each event.
+
+## Send a request again safely
+
+If a request to a bot fails or times out, you do not always know if the bot handled it. If you send the request again, the bot can do the same thing twice, for example send the same trade offer twice.
+
+To prevent this, add an `X-Idempotency-Key` header with a unique value to `POST` requests to the bot. If you send the request again, use the same key. The bot then responds with the first result and does not do the work again. If the first request is still running, the second one waits for it.
+
+- Use a new key for each new action. If you use a key again with a different request, the bot responds with status 400.
+- The bot remembers a key for one hour, and forgets all keys when it restarts.
+- If the first request failed with a 5xx error, the result is not saved, so the bot tries again.
+
+Only the bot supports this header. If you send trades using the bot-manager, you do not need it for the requests to the bot, because the bot-manager adds the key when it creates an offer.

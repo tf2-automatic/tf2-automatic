@@ -8,9 +8,9 @@ The applications communicate with each other using HTTP APIs and events. The eve
 
 In order to better understand the communication between applications, the following diagram has been made.
 
-![Deployment diagram](./diagrams/deployment.svg)
+![Overview diagram](./diagrams/overview.svg)
 
-The diagram shows the applications in this repository and what they connect to. An arrow means that one part uses the other. The diagram is simplified, so the sections below describe the details. The [features](features.md) page shows step by step how inventories are loaded and how trades are sent.
+The diagram shows the applications and the published libraries in this repository, and what they connect to. An arrow means that one part uses the other. The diagram is simplified, so the sections below describe the details. The [features](features.md) page shows step by step how inventories are loaded and how trades are sent.
 
 ### Custom applications
 
