@@ -3,6 +3,9 @@
 actor "custom application" as client
 collections "bot" as bot
 agent "bot-manager" as bot_manager
+agent "item-service" as item_service
+agent "bptf-manager" as bptf_manager
+cloud "backpack.tf" as backpack_tf
 folder "object storage" as bot_storage
 database "redis" as redis
 queue "rabbitmq" as rabbitmq
@@ -14,8 +17,19 @@ bot --> rabbitmq : Publish events
 bot_manager <--> rabbitmq : Receive and publish events
 bot_manager <--> redis : Cache and queues
 
+item_service --> bot_manager : Get bots and inventories
+item_service --> bot : Get API key and inventory
+item_service --> bot_storage : Save schema files
+item_service <--> rabbitmq : Receive and publish events
+item_service <--> redis : Store data and queues
+
+bptf_manager <--> redis : Store data and queues
+bptf_manager --> backpack_tf : Manage listings
+
 client --> bot_manager : Get ip and port of bots
 client --> bot : Control bots
+client --> item_service : Get schema, items and prices
+client --> bptf_manager : Choose listings
 rabbitmq --> client : Receive events
 
 @enduml

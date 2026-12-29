@@ -35,9 +35,19 @@ Instead of having to write the same boilerplate code, you can use the bot and it
 
 The bot also saves different files, such as [polldata](https://github.com/DoctorMcKay/node-steam-tradeoffer-manager/wiki/Polling#poll-data), item descriptions, and sentry files. It can be configured to save these files to either a local folder, or an [S3](https://docs.aws.amazon.com/AmazonS3/latest/userguide/Welcome.html) compatible bucket.
 
+### Item service
+
+The [item service](../apps/item-service) is an optional part of the system. It keeps the TF2 schema up to date, loads inventories and parses their items into a common format, and stores item prices. Other applications can get this data using its HTTP API, and it publishes events when the data changes.
+
+The item service needs the bot manager. It uses the bot manager to find running bots and to load inventories. It gets the inventory of a bot directly from that bot, and it uses the Steam API key of a running bot to get the schema from Steam. The schema files are saved in an S3 compatible bucket.
+
+### Backpack.tf manager
+
+The [backpack.tf manager](../apps/bptf-manager) is an optional and standalone application that manages listings on [backpack.tf](https://backpack.tf/) for one or more accounts. Custom applications use its HTTP API to choose the listings that they want, and the manager creates, updates and deletes the listings on backpack.tf to match. It does not use the bot, the bot manager or RabbitMQ.
+
 ### Redis
 
-[Redis](https://redis.io/) is used by the bot manager for caching and queuing.
+[Redis](https://redis.io/) is used by the bot manager, the item service and the backpack.tf manager to store data and to queue jobs. The bot does not use Redis.
 
 ### RabbitMQ
 
