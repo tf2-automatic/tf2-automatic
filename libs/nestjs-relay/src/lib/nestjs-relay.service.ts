@@ -25,6 +25,7 @@ export class RelayService implements OnApplicationBootstrap, OnModuleDestroy {
   private isLeader = false;
   private working = false;
   private timeout: NodeJS.Timeout | null = null;
+  private electTimeout: NodeJS.Timeout | undefined;
 
   private readonly outboxChannel: string;
 
@@ -35,7 +36,7 @@ export class RelayService implements OnApplicationBootstrap, OnModuleDestroy {
   constructor(
     private readonly eventsService: NestEventsService,
     private readonly redisService: RedisService,
-    @Inject('RELAY_CONFIG') config: RelayModuleConfig,
+    @Inject('RELAY_CONFIG') private readonly config: RelayModuleConfig,
     private readonly cls: ClsService,
   ) {
     this.subscriber = new Redis(config.redis);
@@ -89,6 +90,16 @@ export class RelayService implements OnApplicationBootstrap, OnModuleDestroy {
       this.demoted();
     });
 
+    this.leader.on('error', (err?: Error) => {
+      this.logger.error(`Leader election failed: ${err?.message}`);
+
+      // The leader stops its own timers on errors, so start the election again
+      clearTimeout(this.electTimeout);
+      this.electTimeout = setTimeout(() => {
+        this.leader.elect();
+      }, this.config.relay.leaderRenewTimeout);
+    });
+
     // TODO: Subscribe to channel unique to the specific application.
 
     await this.subscriber.subscribe(this.outboxChannel);
@@ -110,6 +121,7 @@ export class RelayService implements OnApplicationBootstrap, OnModuleDestroy {
 
   async onModuleDestroy() {
     this.clearTimeout();
+    clearTimeout(this.electTimeout);
 
     await this.leader.shutdown();
 
@@ -147,6 +159,9 @@ export class RelayService implements OnApplicationBootstrap, OnModuleDestroy {
     this.getMessageAndPublish()
       .then((processed) => {
         repeat = processed;
+      })
+      .catch((err) => {
+        this.logger.error(`Failed to process outbox: ${err.message}`);
       })
       .finally(() => {
         this.working = false;
