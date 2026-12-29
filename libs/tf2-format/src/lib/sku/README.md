@@ -1,6 +1,6 @@
 # SKUs
 
-A SKU is a short text that identifies a type of TF2 item, for example `5021;6` for a Mann Co. Supply Crate Key. [marketplace.tf](https://marketplace.tf) was the first to use this format, as far as we know. [prices.tf](https://prices.tf) and [tf2autobot](https://github.com/tf2autobot/tf2autobot) also use it.
+A SKU is a short text that identifies a type of TF2 item, for example `5021;6` for a Mann Co. Supply Crate Key. [marketplace.tf](https://marketplace.tf) was the first to use this format, as far as we know. [tf2autobot](https://github.com/tf2autobot/tf2autobot) also uses it.
 
 ## Usage
 
