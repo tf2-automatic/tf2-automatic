@@ -22,7 +22,7 @@ The diagram shows the applications and the main libraries in this repository, an
 
 - Write your trading logic in your own application.
 - Use the APIs to do something. Use the events to know when something happened.
-- Expect to receive the same event more than once. The [design](design.md#handling-events) page explains why.
+- Expect to receive the same event more than once. See [events](design.md#events).
 - If an API or event is missing, [create an issue](../CONTRIBUTING.md#create-an-issue-first).
 
 ### Don't

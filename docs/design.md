@@ -1,16 +1,18 @@
 # Design
 
-This page explains how the system works in more detail. It starts with what your own application must handle.
+This page describes the main design patterns of the system. Some of them affect how you write your own application.
 
-## Handling events
+## Events
 
-The same event can be published more than once. Your application must handle this correctly. For example, if you receive the same accepted offer twice, only handle it once.
+The applications publish an event when something changes, so your application does not need to ask for changes regularly. The same event can be published more than once, so your application must handle this correctly. For example, if you receive the same accepted offer twice, only handle it once.
+
+## Asynchronous jobs
+
+Loading an inventory or sending a trade can take some time. When you add a job, you get a response before the job is done. The result is published as an event. See [inventories and trades](features.md) for examples.
 
 ## Queues
 
-The system uses queues of jobs for actions that can fail, for example to send a trade or load an inventory. If a job fails, the system tries again.
-
-Before you queue a trade again yourself, make sure that the offer was not already accepted. The bot-manager only finds identical offers that are still active.
+Jobs are saved in a queue. If a job fails, the system tries again.
 
 When you add a job, you can set these retry options. All times are in milliseconds. The options are defined by `RetryOptions` in [jobs.ts](../libs/common-data/src/lib/jobs.ts).
 
@@ -20,20 +22,26 @@ When you add a job, you can set these retry options. All times are in millisecon
 - maxDelay: The maximum wait time between attempts.
 - jitter: The fraction, from 0 to 1, that the wait time is randomly reduced by. It spreads out retries of jobs that failed at the same time.
 
-## Heartbeats
+## Idempotency
 
-Each bot sends heartbeats to the bot-manager at a fixed interval. If a bot stops sending heartbeats, the bot-manager marks it as stopped and publishes `bots.stopped`. The bot stays in the list of bots with `running` set to `false` until it sends a new heartbeat or you delete it using the API.
+If you do not know whether a request to a bot succeeded, use an idempotency key to safely send it again. See [send a request again safely](features.md#send-a-request-again-safely).
+
+The bot-manager does not send the same offer again while it is still active. If the offer was already accepted, the bot-manager sends a new one, so make sure that it was not accepted before you queue the trade again.
+
+## Transactional outbox
+
+The bot-manager and the item-service use a transactional outbox to publish events about bots, inventories and prices.
+
+The bot does not use an outbox. It regularly gets its offers from Steam, compares them with the last state that it published, and publishes the changes.
+
+## Locks
+
+The bot-manager, item-service and bptf-manager use locks in Redis, so that two processes do not change the same data at the same time.
 
 ## Caching
 
-The bot-manager caches inventories and escrow durations (how many days Steam holds a trade). This makes responses faster and sends fewer requests to Steam. The cached data expires after some time.
+The bot-manager caches inventories and escrow durations (how many days Steam holds a trade), to send fewer requests to Steam. The cached data expires after some time.
 
-## How changes to offers are published
+## Heartbeats
 
-Your application needs to know when an offer is received, accepted or changed in another way, so the bot must not miss a change.
-
-The bot gets its offers from Steam at a fixed interval. It also gets them when something happens, for example when it accepts a confirmation or when Steam notifies it about a new offer. For each offer, the bot compares the current state with the last state that it published. If they are different, it publishes an event. If publishing fails, the bot tries again later.
-
-Because of this, the same change can be published more than once.
-
-The bot-manager and the item-service work differently. When they change a bot, a cached inventory or a price in Redis, they save the event together with the change, and then publish it from there. This is called a transactional outbox.
+Each bot regularly sends a heartbeat to the bot-manager. If the heartbeats stop, the bot-manager marks the bot as stopped and publishes `bots.stopped`.
