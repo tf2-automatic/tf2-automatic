@@ -2,6 +2,8 @@
 
 This is a fast, stateless, and extensible library for working with Team Fortress 2 item formats. It uses a single, unified schema, to convert item data across different formats. It is designed for speed, reliability, and interoperability - it has no hardcoded values, no internal state, and doesn't assume where your data comes from. It makes working with TF2 items simple, efficient, and dependable.
 
+The library works by itself, so you can use it in any TypeScript or JavaScript project without the TF2 Automatic applications. You only need to give it the schema data, for example from the item-service or from your own source.
+
 The library is well suitable for distributed environments where a centralized schema registry is used, such as [@tf2-automatic/item-service](../../apps/item-service).
 
 ## Why another library?
