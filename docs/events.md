@@ -300,7 +300,7 @@ Event made when the bot receives a new trade offer. If the offer is no longer ac
 
 ### trades.sent (bot)
 
-Event made when the bot sends a trade offer.
+Event made when the bot sends a trade offer. The items in this event can be without details such as the name, so use their `assetid`, `appid` and `contextid`.
 
 `TRADE_SENT_EVENT`
 
