@@ -5,8 +5,10 @@ The different applications publishes events. All events are stored as JSON and h
 - `type` - The type of the event (same as the routing key)
 - `data` - An object containing data depending on the event type
 - `metadata` - An object containing metadata
-  - `steamid64` SteamID64 of the bot that made / triggered this event. May be null.
-  - `time` - The unix epoch time that the event was made
+  - `id` - A UUID generated for each published event
+  - `steamid64` - SteamID64 of the bot that made / triggered this event. May be null.
+  - `time` - The unix epoch time in seconds that the event was made
+  - `userAgent` - User agent of the request that triggered the event. May be undefined.
 
 Because multiple bots can run at the same time there needs to be a way to distinguish between bots. This is done using `steamid64` in `metadata`.
 
@@ -20,7 +22,7 @@ Event made when the bot connects to Steam.
 
 `STEAM_CONNECTED_EVENT`
 
-- `type` - `bot.connected`
+- `type` - `steam.connected`
 - `data` - Empty object
 
 ### steam.disconnected (bot)
@@ -33,6 +35,19 @@ Event made when the bot unexpectedly disconnects from Steam.
 - `data`
   - `eresult`
   - `msg` - May be undefined
+
+### steam.limitations (bot)
+
+Event made when Steam sends the limitations of the account.
+
+`STEAM_LIMITATIONS_EVENT`
+
+- `type` - `steam.limitations`
+- `data`
+  - `limited`
+  - `communityBanned`
+  - `locked`
+  - `canInviteFriends`
 
 ## Bot
 
@@ -56,11 +71,12 @@ Event made when the bot makes a heartbeat that is received by the bot-manager.
 - `type` - `bots.heartbeat`
 - `data`
   - `steamid64`
-  - `ip`
+  - `host`
   - `port`
   - `interval`
+  - `version` - May be null
   - `running`
-  - `latseSeen`
+  - `lastSeen`
 
 ### bots.stopped (bot-manager)
 
@@ -71,11 +87,12 @@ Event made when the bot is no longer running/responsive.
 - `type` - `bots.stopped`
 - `data`
   - `steamid64`
-  - `ip`
+  - `host`
   - `port`
   - `interval`
+  - `version` - May be null
   - `running`
-  - `latseSeen`
+  - `lastSeen`
 
 ### bots.deleted (bot-manager)
 
@@ -86,11 +103,12 @@ Event made when the bot is removed from the bots list.
 - `type` - `bots.deleted`
 - `data`
   - `steamid64`
-  - `ip`
+  - `host`
   - `port`
   - `interval`
+  - `version` - May be null
   - `running`
-  - `latseSeen`
+  - `lastSeen`
 
 ## Friends
 
@@ -132,6 +150,18 @@ Event made when a friend is typing a message.
   - `steamid64`
   - `timestamp`
   - `ordinal`
+
+## Notifications
+
+### notifications.received (bot)
+
+Event made when the bot receives Steam notifications.
+
+`NOTIFICATIONS_RECEIVED_EVENT`
+
+- `type` - `notifications.received`
+- `data`
+  - `notifications` - List of `SteamNotification` objects, refer to the type
 
 ## Inventories
 
@@ -175,6 +205,21 @@ Event made when a inventory load job fails and won't be retried.
   - `error` - Error message
   - `response` - Response body associated with the error
 
+### inventories.changed (bot-manager)
+
+Event made when items are added to or removed from a cached inventory.
+
+`INVENTORY_CHANGED_EVENT`
+
+- `type` - `inventories.changed`
+- `data`
+  - `steamid64`
+  - `appid`
+  - `contextid`
+  - `gained` - List of items added to the inventory
+  - `lost` - List of items removed from the inventory
+  - `reason` - `TRADE`, `EXCHANGE_DETAILS` or `TF2`
+
 ## Trades
 
 The trade events are used to react to new trades being made and changes made to them. They are also used to react to errors with trade offer jobs.
@@ -206,7 +251,8 @@ Event made when a new trade offer not made by the current bot appears in the pol
 `TRADE_RECEIVED_EVENT`
 
 - `type` - `trades.received`
-- `data` - The trade offer
+- `data`
+  - `offer` - The trade offer
 
 ### trades.sent (bot)
 
@@ -215,7 +261,8 @@ Event made when a new trade offer made by the current bot appears in the polldat
 `TRADE_SENT_EVENT`
 
 - `type` - `trades.sent`
-- `data` - The trade offer
+- `data`
+  - `offer` - The trade offer
 
 ### trades.changed (bot)
 
@@ -238,6 +285,16 @@ Event made when a trade offer changes state.
 - `data`
   - `offer` - The trade offer
  
+### trades.polled (bot)
+
+Event made when the bot has polled its trade offers.
+
+`TRADES_POLLED_EVENT`
+
+- `type` - `trades.polled`
+- `data`
+  - `full` - If all trade offers were polled
+
 ### trades.exchange_details (bot-manager)
 
 Event made when the exchange details of a trade are received  
@@ -253,6 +310,17 @@ The bot manager keeps track of it's own inventory, but should you want to do any
     - `tradeInitTime`
     - `receivedItems`
     - `sentItems`
+
+### trades.completed (bot-manager)
+
+Event made when a trade offer job succeeds.
+
+`TRADE_COMPLETED_EVENT`
+
+- `type` - `trades.completed`
+- `data`
+  - `job` - The job that succeeded
+  - `response` - The trade offer returned by the bot
 
 ### trades.failed (bot-manager)
 
@@ -306,3 +374,37 @@ Event made when the TF2 GC notifies clients of a new schema.
 - `data`
   - `version` - The version of the current schema
   - `itemsGameUrl` - The url for the VDF schema
+
+## Prices
+
+### prices.created (item-service)
+
+Event made when a price is saved.
+
+`PRICE_CREATED_EVENT`
+
+- `type` - `prices.created`
+- `data` - a `Price` object, refer to the type
+
+### prices.deleted (item-service)
+
+Event made when a price is deleted.
+
+`PRICE_DELETED_EVENT`
+
+- `type` - `prices.deleted`
+- `data` - a `Price` object, refer to the type
+
+## Schema
+
+### schema.updated (item-service)
+
+Event made when the item service has updated its TF2 schema.
+
+`SCHEMA_EVENT`
+
+- `type` - `schema.updated`
+- `data`
+  - `version` - The URL to the items game
+  - `time` - The time the schema started being fetched
+  - `consistent` - If the schema version was the same before and after fetching it

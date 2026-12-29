@@ -36,8 +36,9 @@ The item service is configured using environment variables. Below is a list of t
 | STORAGE_TYPE | Type of storage the app will use (only s3) | Yes |  |
 | STORAGE_S3_ENDPOINT | Endpoint of the S3 service | If "s3" storage type |  |
 | STORAGE_S3_PORT | Port of the S3 service | If "s3" storage type |  |
+| STORAGE_S3_USE_SSL | If the connection to the S3 service should use SSL | If "s3" storage type |  |
 | STORAGE_S3_PATH | Path to storage directory inside S3 bucket | If "s3" storage type |  |
 | STORAGE_S3_BUCKET | Name of the S3 bucket | If "s3" storage type |  |
-| STORAGE_ACCESS_KEY_ID | Access key used to authenticate with S3 service | If "s3" storage type |  |
-| STORAGE_SECRET_ACCESS_KEY | Secret key used to authenticate with S3 service | If "s3" storage type |  |
+| STORAGE_S3_ACCESS_KEY_ID | Access key used to authenticate with S3 service | If "s3" storage type |  |
+| STORAGE_S3_SECRET_ACCESS_KEY | Secret key used to authenticate with S3 service | If "s3" storage type |  |
 | BOT_MANAGER_URL | URL of the bot-manager | Yes |  |

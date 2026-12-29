@@ -23,7 +23,7 @@ Caching is used to reduce the amount of requests sent to Steam and to decrease l
 
 ## Handling events
 
-Because of it being possible for events to be published multiple times, it is important that consumers are indempotent in order to reliably handle events.
+Because of it being possible for events to be published multiple times, it is important that consumers are idempotent in order to reliably handle events.
 
 ## Ensuring offer state changes are published
 
