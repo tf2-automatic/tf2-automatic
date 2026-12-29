@@ -5,6 +5,7 @@ An open-source platform to automate Team Fortress 2 trading. It is made up of se
 ## Highlights
 
 - Control Steam accounts using an HTTP API
+- Swagger documentation for all HTTP APIs
 - Send and accept trade offers, and get an event when an offer changes
 - Use more than one Steam account
 - Receive events using RabbitMQ

@@ -9,6 +9,10 @@ The item-service loads the TF2 schema, converts inventories to a common format, 
 - Load inventories using the bot-manager and the bots, and convert the items to a common format.
 - Store prices for a type of item or for one specific item.
 
+## API
+
+To see the Swagger documentation of the HTTP API, run the application and open `/docs`, for example `http://localhost:3000/docs`.
+
 ## Prerequisites
 
 The item-service needs:

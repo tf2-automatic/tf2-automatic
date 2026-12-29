@@ -10,6 +10,10 @@ The bot-manager keeps track of many bots, and uses them to send trades and load 
 - Get how many days Steam holds a trade with an account, and cache the result.
 - Show which items an account gains and loses if its active offers are accepted.
 
+## API
+
+To see the Swagger documentation of the HTTP API, run the application and open `/docs`, for example `http://localhost:3000/docs`.
+
 ## Prerequisites
 
 The bot-manager needs a RabbitMQ server and a Redis server. The Redis server can be standalone or use sentinel, and must use the `noeviction` memory policy.

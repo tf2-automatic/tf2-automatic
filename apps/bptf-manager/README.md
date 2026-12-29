@@ -22,6 +22,10 @@ The manager never deletes desired listings unless you tell it to using the API. 
 
 You do not need to keep track of new ids. A buy listing is identified by its item object, and a sell listing is identified by its item id. Because of this, always use the same item format (v1 or v2) for buy listings. If you use both formats for the same item, the manager handles them as two different listings.
 
+## API
+
+To see the Swagger documentation of the HTTP API, run the application and open `/docs`, for example `http://localhost:3000/docs`.
+
 ## Prerequisites
 
 The bptf-manager needs a Redis server. It can be standalone or use sentinel, and must use the `noeviction` memory policy.

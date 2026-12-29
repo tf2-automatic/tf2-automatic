@@ -12,6 +12,10 @@ To use more than one Steam account, run one bot for each account. The [bot-manag
 - Publish events, for example when an offer changes.
 - And more, for example manage friends, chat messages and the Steam profile.
 
+## API
+
+To see the Swagger documentation of the HTTP API, run the application and open `/docs`, for example `http://localhost:3000/docs`.
+
 ## Events
 
 Events are published to RabbitMQ. See the [list of events](../../docs/events.md).

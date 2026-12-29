@@ -4,7 +4,7 @@ This page explains how to use the APIs, events and types after you [set up](setu
 
 ## APIs
 
-Each application has its own API documentation. Run the application and go to `/docs` on its port, for example `http://localhost:3000/docs`. The page lists all requests, with examples.
+Every application has [Swagger](https://swagger.io/) documentation for its HTTP API. To see it, run the application and open `/docs` on its port, for example `http://localhost:3000/docs`. The page lists all requests of that application, and you can also send requests from it.
 
 ## Events
 
