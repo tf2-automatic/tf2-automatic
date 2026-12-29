@@ -18,16 +18,15 @@ The diagram shows the applications and the main libraries in this repository, an
 
 ### Do
 
-- Put your trading logic, and everything else that is specific to you, in your own application.
-- Use the APIs to do something, and use the events to know when something happened.
-- Make sure that your application still works correctly if it receives the same event twice, or if data is lost. See the [design](design.md) page.
-- [Create an issue](../CONTRIBUTING.md#create-an-issue-first) if something is missing in the APIs or events.
+- Write your trading logic in your own application.
+- Use the APIs to do something. Use the events to know when something happened.
+- Expect to receive the same event more than once. The [design](design.md#handling-events) page explains why.
+- If an API or event is missing, [create an issue](../CONTRIBUTING.md#create-an-issue-first).
 
 ### Don't
 
-- Don't call Steam or backpack.tf from your own application. If you need to, you are most likely doing something wrong, or an API is missing. The applications can't handle retries and rate limits for requests that they do not know about.
-- Don't add your own trading logic or integrations to the applications. Your version becomes different from this repository, and each update becomes more difficult. See [what belongs in this project](../CONTRIBUTING.md#what-belongs-in-this-project).
-- Don't use TF2 Automatic as the only place where you store prices and desired listings. Keep your own copy.
+- Do not call Steam or backpack.tf from your own application. If you need to, you are most likely doing something wrong, or an API is missing.
+- Do not add your trading logic to the applications in this repository. If you do, it is difficult to update to a new version.
 
 ## Applications
 

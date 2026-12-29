@@ -65,7 +65,7 @@ In the pull request, describe what you tested live and what you could not test. 
 
 ## Releases in your fork
 
-You can fork the project and add your own features. If a change is also useful for others, please submit it to this repository too, so that everyone benefits from it and you do not have to maintain it alone. See [what belongs in this project](#what-belongs-in-this-project).
+You can fork the project and add your own features. If other people can use your change, create a pull request to add it to this repository. Then everyone can use it, and you do not have to maintain it alone. See [what belongs in this project](#what-belongs-in-this-project).
 
 The release workflow also works in a fork, without extra setup:
 
@@ -99,14 +99,16 @@ Other types, for example `docs` and `chore`, do not create a release. The short 
 
 ### What belongs in this project
 
-TF2 Automatic is a platform that many different trading bots can use. Each application has a specific scope, and the APIs and events exist so that you can build everything else outside of it.
+TF2 Automatic is a platform for many different trading bots. Each application has one purpose. You build everything else in your own application, using the APIs and events.
 
-Before you add a feature, ask if it is useful for other people who use the platform:
+Before you add a feature, think about who needs it:
 
-- If it is, add it here in a general way, so that everyone benefits from it. For example, add a new API, a new event or a new option.
-- If it is specific to your bot, put it in your own application. Examples are trading logic, chat commands, and sending messages to another service.
+- If other people can use it, add it to this project. Make it general, so that it works for different trading bots.
+- If only your bot needs it, add it to your own application. Examples are trading logic, chat commands and messages to other services.
 
-If an application gets a feature for every specific need, it becomes difficult to change, slow and unreliable. If your own application can't do something because an API or event is missing, add that API or event, and not the specific feature.
+If your own application needs an API or event that does not exist, add the API or event to this project. Keep the rest of the feature in your own application.
+
+We do this to keep the applications small. An application with many special features is slow, unreliable and difficult to change.
 
 ### Create an issue first
 
