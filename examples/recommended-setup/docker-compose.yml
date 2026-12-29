@@ -137,6 +137,7 @@ services:
     environment:
       DEBUG: true
       # Input your bot's credentials here
+      # Fill in all of these, the bot does not start if one is empty
       STEAM_USERNAME: ''
       STEAM_PASSWORD: ''
       STEAM_API_KEY: ''

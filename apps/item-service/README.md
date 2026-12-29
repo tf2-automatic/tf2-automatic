@@ -1,44 +1,33 @@
 # item-service
 
-The item service stores information about items, such as their prices, stock levels, and stock limits. It also tracks exchanges and maintains a history of bought and sold items. It integrates with the bot and bot-manager applications to monitor stock and trades.
+The item-service loads the TF2 schema, converts inventories to a common format, and stores item prices.
 
 ## Features
 
-- <del>Tracks current item prices</del>
-- <del>Monitors stock levels</del>
-- <del>Keeps a list of items currently in offers to avoid offering the same item multiple times</del>
-- <del>Records the history of bought and sold items</del>
-- Periodically updates TF2 schema definitions
-- Loads and parses inventories into a common format and caches the result
-- <del>Integrates with bot and bot-manager applications to oversee stock and trading activities</del>
+- Get the TF2 schema from Steam, and update it when TF2 has a new version.
+- Look up items, qualities, effects, paints and more in the schema.
+- Load inventories using the bot-manager and the bots, and convert the items to a common format.
+- Store prices for a type of item or for one specific item.
+
+## API
+
+To see the Swagger documentation of the HTTP API, run the application and open `/docs` on its port.
 
 ## Prerequisites
 
-The service needs a standalone Redis server or sentinel with `noeviction` memory policy and a Postgres server.
+The item-service needs:
+
+- A Redis server. It can be standalone or use sentinel, and must use the `noeviction` memory policy.
+- A RabbitMQ server.
+- An S3 compatible bucket.
+- The [bot-manager](../bot-manager) with at least one running bot.
 
 ## Configuration
 
-The item service is configured using environment variables. Below is a list of the environment variables.
+You configure the item-service using environment variables. It uses the shared variables for [general](../../docs/configuration.md#general), [RabbitMQ](../../docs/configuration.md#rabbitmq), [Redis](../../docs/configuration.md#redis), [storage](../../docs/configuration.md#storage), [leader election](../../docs/configuration.md#leader-election) and [locks](../../docs/configuration.md#locks). It also has these variables:
 
 | Environment variable | Description | Required | Default |
 |---|---|---|---|
-| DEBUG | Enable/disable debugging logging | No | `false` |
-| RABBITMQ_HOST | Address of the RabbitMQ server | Yes |  |
-| RABBITMQ_PORT | Port of the RabbitMQ server | Yes |  |
-| RABBITMQ_USERNAME | Username to authenticate with the RabbitMQ server | Yes |  |
-| RABBITMQ_PASSWORD | Password to authenticate with the RabbitMQ server | Yes |  |
-| RABBITMQ_VHOST | Virtual host to use with the Rabbitmq server | Yes |  |
-| REDIS_HOST | Address of the Redis server | Yes |  |
-| REDIS_PORT | Port of the Redis server | Yes |  |
-| REDIS_PASSWORD | Password to authenticate with the Redis server | Yes |  |
-| REDIS_DB | Database to use with the Redis server | No |  |
-| REDIS_KEY_PREFIX | A prefix for all keys saved in Redis | No |  |
-| STORAGE_TYPE | Type of storage the app will use (only s3) | Yes |  |
-| STORAGE_S3_ENDPOINT | Endpoint of the S3 service | If "s3" storage type |  |
-| STORAGE_S3_PORT | Port of the S3 service | If "s3" storage type |  |
-| STORAGE_S3_USE_SSL | If the connection to the S3 service should use SSL | If "s3" storage type |  |
-| STORAGE_S3_PATH | Path to storage directory inside S3 bucket | If "s3" storage type |  |
-| STORAGE_S3_BUCKET | Name of the S3 bucket | If "s3" storage type |  |
-| STORAGE_S3_ACCESS_KEY_ID | Access key used to authenticate with S3 service | If "s3" storage type |  |
-| STORAGE_S3_SECRET_ACCESS_KEY | Secret key used to authenticate with S3 service | If "s3" storage type |  |
 | BOT_MANAGER_URL | URL of the bot-manager | Yes |  |
+| SCHEMA_UPDATE_TIMEOUT | Minimum milliseconds between checks for a new schema. A forced update ignores it | No | 5 minutes |
+| SCHEMA_LIMITER_DURATION | Minimum milliseconds between requests that fetch the schema | No | 1000 |
