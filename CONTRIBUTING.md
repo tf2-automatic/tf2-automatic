@@ -81,7 +81,7 @@ All applications use the same Dockerfile, and the application is built as part o
 
 ## Contributing
 
-Commit messages must use the [conventional commit format](https://www.conventionalcommits.org/en/v1.0.0/). If the format is wrong, the commit fails. For help with the format, stage your changes and run `pnpm run commit`. It asks questions and creates the message for you.
+Commit messages must use the [conventional commit format](https://www.conventionalcommits.org/en/v1.0.0/). If the format is wrong, the commit fails. For help with the format, stage your changes and run `pnpm commit`. It asks questions and creates the message for you.
 
 Keep the commit message to one line and the pull request description short. Use the same format for the title of the pull request, because it becomes the commit message when the pull request is squashed. The commit type decides the version of the next release: `fix`, `perf` and `refactor` create a patch release, and `feat` creates a minor release. For a breaking change, also add a footer that starts with `BREAKING CHANGE:` to the commit message. Do not use `feat!:` or the `refactor` type for a breaking change, because the release tool does not create a major release for them.
 
@@ -90,7 +90,7 @@ To make a change and submit it on GitHub:
 1. **Fork** the repository
 2. **Clone** the fork to your computer
 3. Create a **Branch** from the `main` branch
-4. **Commit** changes to your branch (using `pnpm run commit`)
+4. **Commit** changes to your branch (using `pnpm commit`)
 5. **Push** your work back to your fork
 6. Submit a **Pull request** to the `main` branch
 
