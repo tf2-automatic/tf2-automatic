@@ -83,7 +83,15 @@ All applications use the same Dockerfile, and the application is built as part o
 
 Commit messages must use the [conventional commit format](https://www.conventionalcommits.org/en/v1.0.0/). If the format is wrong, the commit fails. For help with the format, stage your changes and run `pnpm commit`. It asks questions and creates the message for you.
 
-Keep the commit message to one line and the pull request description short. Use the same format for the title of the pull request, because it becomes the commit message when the pull request is squashed. The commit type decides the version of the next release: `fix`, `perf` and `refactor` create a patch release, and `feat` creates a minor release. For a breaking change, also add a footer that starts with `BREAKING CHANGE:` to the commit message. Do not use `feat!:` or the `refactor` type for a breaking change, because the release tool does not create a major release for them.
+Keep the commit message to one line and the pull request description short. Use the same format for the title of the pull request, because it becomes the commit message when the pull request is squashed.
+
+The commit message decides the version of the next release:
+
+- Patch release: `fix`, `perf` or `refactor`
+- Minor release: `feat`
+- Major release: a `feat` or `fix` commit for a breaking change, with a footer that starts with `BREAKING CHANGE:` and describes what breaks
+
+Other types, for example `docs` and `chore`, do not create a release. The short form `feat!:` is not supported yet, so use the footer.
 
 To make a change and submit it on GitHub:
 
