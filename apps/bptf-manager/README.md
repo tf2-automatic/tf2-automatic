@@ -1,6 +1,6 @@
 # bptf-manager
 
-The bptf-manager manages listings on backpack.tf. It is a standalone application, so you can use it without the other applications. Use it instead of managing listings directly with the backpack.tf APIs.
+The bptf-manager manages listings on backpack.tf. Use it instead of managing listings directly with the backpack.tf APIs.
 
 ## Features
 

@@ -2,7 +2,7 @@
 
 The bot controls a Steam account using an HTTP API. One bot can control one Steam account.
 
-To use more than one Steam account, run one bot for each account. The [bot-manager](../bot-manager) can keep track of them if you set `BOT_MANAGER_ENABLED` to `true` and set `BOT_MANAGER_URL` for each bot.
+Run one bot for each Steam account, and use them together with the [bot-manager](../bot-manager). To connect a bot to the bot-manager, set `BOT_MANAGER_ENABLED` to `true` and set `BOT_MANAGER_URL`.
 
 ## Features
 

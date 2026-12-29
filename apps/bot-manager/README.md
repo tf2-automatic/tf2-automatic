@@ -1,6 +1,6 @@
 # bot-manager
 
-The bot-manager keeps track of many bots, and uses them to send trades and load inventories. Other applications can use it to find the address of each bot.
+The bot-manager keeps track of all bots, and uses them to send trades and load inventories. Other applications can use it to find the address of each bot.
 
 ## Features
 

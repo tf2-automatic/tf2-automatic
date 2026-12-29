@@ -1,14 +1,25 @@
 # Setup
 
-## Minimum setup
+Run these applications and services:
 
-The minimum setup is one bot and RabbitMQ.
+- One bot for each Steam account
+- bot-manager
+- item-service
+- Redis
+- RabbitMQ
+- An S3 compatible bucket
+
+The [sample docker compose file](../examples/recommended-setup/) contains all of them. To also manage listings on backpack.tf, add the [bptf-manager](../apps/bptf-manager).
+
+You configure the applications using environment variables. See the [configuration](configuration.md) page and the README of each application.
+
+## Run only a bot
+
+If you want to try the bot by itself, you only need one bot and RabbitMQ.
 
 You can run RabbitMQ locally using Docker. See the [docker compose file](../apps/bot/docker-compose.yml).
 
-You configure the bot using environment variables. See the [bot README](../apps/bot/README.md#configuration) and the [shared configuration](configuration.md) for all of them.
-
-You must set at least these environment variables. If you do not use the Docker image, also set `NODE_ENV` and `PORT`.
+You must set at least these environment variables for the bot. If you do not use the Docker image, also set `NODE_ENV` and `PORT`.
 
 - STEAM_USERNAME
 - STEAM_PASSWORD
@@ -24,13 +35,7 @@ You must set at least these environment variables. If you do not use the Docker 
 
 See the [sample docker compose file](../examples/minimum-setup/).
 
-## Recommended setup
-
-The recommended setup is one or more bots, the bot-manager, Redis, RabbitMQ and an S3 compatible bucket.
-
-See the [sample docker compose file](../examples/recommended-setup/).
-
-### Move from MinIO to SeaweedFS
+## Move from MinIO to SeaweedFS
 
 Earlier versions of the sample used MinIO, but its Docker images are no longer available. The sample now uses SeaweedFS, which starts with an empty bucket. If you have data in MinIO, copy it before you start the bots:
 
