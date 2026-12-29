@@ -12,7 +12,7 @@ The diagram shows the applications and the main libraries in this repository, an
 
 ### Custom applications
 
-A custom application is an application that you write. It contains your trading logic, for example which offers to accept. It uses the APIs of the other applications, and receives events from RabbitMQ.
+A custom application is an application that you write. It contains your trading logic, for example which offers to accept. It uses the HTTP APIs of the other applications, and receives their events from RabbitMQ. You can write it in any programming language.
 
 ### Bot manager
 
@@ -53,7 +53,7 @@ RabbitMQ receives the events from the applications and puts them in queues. To r
 
 ## Libraries
 
-The repository also contains [libraries](../libs) that you can use in a custom application:
+The repository also contains [libraries](../libs) that you can use if you write your custom application in TypeScript or JavaScript:
 
 - The `*-data` libraries, for example [bot-data](../libs/bot-data), contain the types, URLs and event names for the applications.
 - [tf2-format](../libs/tf2-format) is a fast library to parse TF2 items and convert them between different formats.
