@@ -11,7 +11,7 @@ Do these steps before you run a benchmark:
 
 ## Item parsers
 
-To run the Econ, TF2, or Bptf parser benchmarks, use the following command `pnpm ts-node <econ/tf2-gc/tf2-api/bptf>-parser.ts <item-service-url>` where you replace `<item-service-url>` with the base url to item-service (e.g `http://localhost:3000`).
+To run the Econ, TF2, or Bptf parser benchmarks, use the following command `pnpm ts-node <econ/tf2-gc/tf2-api/bptf>-parser.ts <item-service-url>` where you replace `<item-service-url>` with the URL of the item-service. Run the item-service on port 3003, because the scripts always use this port to look up spells and strange parts.
 
 You also need to create a file called `<econ/tf2-gc/tf2-api/bptf>-data.json` with the econ or tf2 items for the benchmark. The `tf2-gc` benchmark is an exception, because it reads `tf2-data.json`.
 
@@ -32,7 +32,7 @@ These scripts are not benchmarks. They parse the same inventory from two sources
 | `compare-tf2-api-and-econ.ts` | Steam Community and the TF2 API | `econ-edgecases-data.json` and `tf2-api-data.json` |
 
 1. Get the inventory of one account from both sources at the same time, and save each list of items as JSON in the files from the table. Both files must contain the same items.
-2. Run the item-service on port 3003. The scripts always use this port to look up spells and strange parts.
+2. Run the item-service on port 3003.
 3. Run the script, for example `pnpm ts-node compare-tf2-gc-and-econ.ts http://localhost:3003`.
 
 If all items are equal, the script prints nothing. If an item is different, the script prints `Not equal` and both versions of the item, and then stops.

@@ -81,6 +81,8 @@ All applications use the same Dockerfile, and the application is built as part o
 
 ## Contributing
 
+### Commit messages and releases
+
 Commit messages must use the [conventional commit format](https://www.conventionalcommits.org/en/v1.0.0/). If the format is wrong, the commit fails. For help with the format, stage your changes and run `pnpm commit`. It asks questions and creates the message for you.
 
 Keep the commit message to one line and the pull request description short. Use the same format for the title of the pull request, because it becomes the commit message when the pull request is squashed.
@@ -93,6 +95,17 @@ The commit message decides the version of the next release:
 
 Other types, for example `docs` and `chore`, do not create a release. The short form `feat!:` is not supported yet, so use the footer.
 
+### Create an issue first
+
+Before you fix a bug or add a feature, create an [issue](https://github.com/tf2-automatic/tf2-automatic/issues/new/choose), or find the one that already exists. The issue describes the problem, and the pull request fixes it.
+
+- For a bug, describe what you expected, what happened, and the steps to reproduce it.
+- For a feature, describe the problem that it solves.
+
+You do not need an issue for small changes, for example a typo in the documentation. If you have a question, ask it on the [Discord server](https://discord.com/invite/dhd2EpbKyn).
+
+### Create a pull request
+
 To make a change and submit it on GitHub:
 
 1. **Fork** the repository
@@ -100,6 +113,6 @@ To make a change and submit it on GitHub:
 3. Create a **Branch** from the `main` branch
 4. **Commit** changes to your branch (using `pnpm commit`)
 5. **Push** your work back to your fork
-6. Submit a **Pull request** to the `main` branch
+6. Submit a **Pull request** to the `main` branch. If it fixes an issue, write `Closes #<issue number>` in the description, so that the issue closes when the pull request is merged
 
 Keep your fork up to date with this repository.
