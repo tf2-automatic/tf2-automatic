@@ -105,7 +105,7 @@ export class RelayService implements OnApplicationBootstrap, OnModuleDestroy {
     await this.subscriber.subscribe(this.outboxChannel);
 
     this.subscriber.on('message', (channel) => {
-      if (channel !== OUTBOX_KEY) {
+      if (channel !== this.outboxChannel) {
         return;
       }
 
