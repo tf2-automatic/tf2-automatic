@@ -27,7 +27,7 @@
   <rect x="680" y="140" width="130" height="44" rx="7" fill="#dcebfa" stroke="#4a7fb5"/>
   <text x="745" y="167">Pending assets</text>
   <rect x="40" y="240" width="770" height="44" rx="7" fill="#dcebfa" stroke="#4a7fb5"/>
-  <text x="425" y="267">Bots and heartbeats</text>
+  <text x="425" y="267">Heartbeats</text>
   <rect x="50" y="380" width="510" height="40" rx="7" fill="#fff" stroke="#4a7fb5"/>
   <rect x="45" y="375" width="510" height="40" rx="7" fill="#fff" stroke="#4a7fb5"/>
   <rect x="40" y="370" width="510" height="40" rx="7" fill="#fff" stroke="#4a7fb5"/>

@@ -8,7 +8,7 @@ The bot manager keeps track of many bots, and does work using any bot or a speci
 
 An arrow means that one part uses the other, or sends something to it. The diagram is simplified.
 
-- Bots and heartbeats: Each bot sends heartbeats. The bot-manager uses them to know which bots are running and where to find them.
+- Heartbeats: Each bot regularly tells the bot-manager that it is running and what its address is. The other parts use this to find a bot that can do the work.
 - Trades: A queue of jobs to create, accept, confirm, counter, delete and refresh offers. A job runs on the bot that you choose, and waits if that bot is offline.
 - Inventories: Loads inventories using the bots and caches them.
 - Exchange details: Gets the items that were exchanged in an accepted trade, and uses them to update the cached inventories.
