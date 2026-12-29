@@ -20,7 +20,12 @@ To test the setup, build everything using `node ./scripts/nx.js run-many -t buil
 
 First, run `docker compose up -d` in the root of the repository to start the services that the applications need, for example RabbitMQ and Redis. Then use `node ./scripts/nx.js serve bot` to run the bot, or `node ./scripts/nx.js run-many -t serve -p bot,bot-manager` to run both the bot and the bot-manager.
 
-To configure an application, create a file called `.env.local` in the directory of the application. Nx loads the environment variables from it. See the [Nx documentation](https://nx.dev/recipes/environment-variables/define-environment-variables) for other files that it loads. Git ignores these files, but make sure that you do not commit secret values.
+To configure an application, create these files in the directory of the application. Nx loads the environment variables from them:
+
+- `.env.local`: secrets, for example the password of the Steam account
+- `.env`: everything else, for example the port
+
+If a variable is in both files, Nx uses the value from `.env.local`. Git ignores both files, so they are not committed. See the [Nx documentation](https://nx.dev/recipes/environment-variables/define-environment-variables) for other files that Nx loads.
 
 ## Testing changes
 
