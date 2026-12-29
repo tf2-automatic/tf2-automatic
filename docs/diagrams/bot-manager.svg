@@ -47,7 +47,6 @@
   <path class="line" d="M185,310 V368"/>
   <path class="line" d="M405,370 V286"/>
   <path class="line" d="M705,310 V368"/>
-  <text class="label" x="433" y="82" text-anchor="start">events</text>
   <text class="label" x="193" y="345" text-anchor="start">requests</text>
   <text class="label" x="413" y="345" text-anchor="start">heartbeats</text>
 </svg>

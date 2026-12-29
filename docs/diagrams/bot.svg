@@ -58,5 +58,4 @@
   <path class="line" d="M248,284 V368"/>
   <path class="line" d="M686,284 V368"/>
   <path class="line" d="M967,284 V368"/>
-  <text class="label" x="100" y="82" text-anchor="start">events</text>
 </svg>
