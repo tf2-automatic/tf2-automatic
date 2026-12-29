@@ -113,7 +113,6 @@
     "object-hash": "^3.0.0",
     "object-sizeof": "^2.6.5",
     "opossum": "^10.0.0",
-    "path": "^0.12.7",
     "promise-retry": "^2.0.1",
     "protobufjs": "^8.7.2",
     "redlock": "5.0.0-beta.2",
