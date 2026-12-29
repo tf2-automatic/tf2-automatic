@@ -35,7 +35,7 @@ Use `node ./scripts/nx.js test <project>` to run the unit tests of a project, an
 
 Unit tests do not connect to real services. If the code uses Redis, use the mocks in [libs/testing](./libs/testing/src/mocks).
 
-The pre-commit hook lints the projects that your changes affect. CI builds and tests the affected projects, but it does not lint them.
+The pre-commit hook lints the projects that your changes affect. CI builds and tests the affected projects.
 
 ### End-to-end tests
 
