@@ -104,7 +104,7 @@ Each application in the platform has one purpose. You build everything else in y
 
 We welcome pull requests for features that most trading bots need. Add features that are specific to your trading bot, for example trading logic or chat commands, to your own application.
 
-For example, the [item-service](./apps/item-service) uses the APIs and events of the bots and the bot-manager, like a custom application does. It is part of the platform because everyone who trades TF2 items must parse items and store prices and stock limits. It does not decide which trades to accept, because that is different for each trading bot.
+For example, the [item-service](./apps/item-service) uses the APIs and events of the bots and the bot-manager, like a custom application does. It is part of the platform because everyone who trades TF2 items must parse items and store prices and stock limits.
 
 ### Create an issue first
 
