@@ -6,6 +6,8 @@ Thank you for your interest in the project! This guide explains how to set up th
 
 All applications and libraries are in this one repository, and [Nx](https://nx.dev/) is used to build, test and run them. If you do not know Nx, read its [documentation](https://nx.dev/getting-started) and [core concepts](https://nx.dev/core-features).
 
+The commands in this guide use `node ./scripts/nx.js`. This is a small wrapper for Nx that runs as many tasks at the same time as your computer has CPU cores. You can also use Nx directly, for example `pnpm nx serve bot`.
+
 ## Set up the project
 
 This is a normal TypeScript project, so you can use any editor, for example Neovim or Visual Studio Code. If you use Visual Studio Code, there is a list of [recommended extensions](./.vscode/extensions.json).
