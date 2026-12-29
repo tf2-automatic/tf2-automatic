@@ -10,7 +10,7 @@ In order to better understand the communication between applications, the follow
 
 ![Overview diagram](./diagrams/overview.svg)
 
-The diagram shows the applications and the published libraries in this repository, and what they connect to. An arrow means that one part uses the other. The diagram is simplified, so the sections below describe the details. The [features](features.md) page shows step by step how inventories are loaded and how trades are sent.
+The diagram shows the applications and the main libraries in this repository, and what they connect to. An arrow means that one part uses the other. The diagram is simplified, so the sections below describe the details. The [features](features.md) page shows step by step how inventories are loaded and how trades are sent.
 
 ### Custom applications
 
@@ -55,13 +55,12 @@ RabbitMQ is a message broker that allows for messages to be published and routed
 
 ## Libraries
 
-The repository also contains [libraries](../libs). These are published to npm, so you can use them in a custom application:
+The repository also contains [libraries](../libs) that you can use in a custom application:
 
-- [bot-data](../libs/bot-data), [bot-manager-data](../libs/bot-manager-data), [bptf-manager-data](../libs/bptf-manager-data) and [item-service-data](../libs/item-service-data) contain the types and constants for the API of each application. If the application publishes events, the library contains those too.
-- [common-data](../libs/common-data) contains types that the other data libraries share.
-- [tf2-format](../libs/tf2-format) converts TF2 items between different formats.
+- The `*-data` libraries, for example [bot-data](../libs/bot-data), contain the types, URLs and event names for the applications.
+- [tf2-format](../libs/tf2-format) is a fast library to parse TF2 items and convert them between different formats.
 
-The other libraries contain code that the applications share, such as configuration, events, storage and job queues.
+The other libraries are only used inside this repository.
 
 ## Continue reading
 
