@@ -12,6 +12,14 @@ The different applications publishes events. All events are stored as JSON and h
 
 Because multiple bots can run at the same time there needs to be a way to distinguish between bots. This is done using `steamid64` in `metadata`.
 
+Each application publishes its events to its own topic exchange in RabbitMQ:
+
+- `bot` - `tf2-automatic.bot`
+- `bot-manager` - `tf2-automatic.bot-manager`
+- `item-service` - `tf2-automatic.item-service`
+
+Some event types, such as `inventories.loaded`, are published by more than one application. Use the exchange to know which application published the event.
+
 ## Steam
 
 React to when the bot is logged in or disconnects due to errors.
@@ -219,6 +227,42 @@ Event made when items are added to or removed from a cached inventory.
   - `gained` - List of items added to the inventory
   - `lost` - List of items removed from the inventory
   - `reason` - `TRADE`, `EXCHANGE_DETAILS` or `TF2`
+
+### inventories.loaded (item-service)
+
+Event made when the item service has parsed an inventory and saved it to the cache.
+
+`INVENTORY_LOADED_EVENT`
+
+- `type` - `inventories.loaded`
+- `data`
+  - `steamid64`
+  - `timestamp`
+  - `itemCount`
+
+### inventories.failed (item-service)
+
+Event made when an inventory job in the item service fails and will be retried.
+
+`INVENTORY_FAILED_EVENT`
+
+- `type` - `inventories.failed`
+- `data`
+  - `job` - The options of the job that failed
+  - `error` - Error message
+  - `response` - Response associated with the error. May be null.
+
+### inventories.error (item-service)
+
+Event made when an inventory job in the item service fails and won't be retried.
+
+`INVENTORY_ERROR_EVENT`
+
+- `type` - `inventories.error`
+- `data`
+  - `job` - The options of the job that failed
+  - `error` - Error message
+  - `response` - Response associated with the error. May be null.
 
 ## Trades
 

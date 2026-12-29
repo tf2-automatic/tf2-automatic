@@ -8,10 +8,13 @@ Events are published to RabbitMQ. See the [list of events](../../docs/events.md)
 
 ## Configuration
 
-The bot is configured using environment variables. Below is a list of the environment variables.
+The bot is configured using environment variables. Below is a list of the environment variables. The Docker image sets `NODE_ENV` to `production` and `PORT` to `3000`.
 
 | Environment variable | Description | Required | Default |
 |---|---|---|---|
+| NODE_ENV | Environment that the application runs in (development, production or test) | Yes |  |
+| PORT | Port of the HTTP API | Yes |  |
+| KEEP_ALIVE_TIMEOUT | Milliseconds an idle HTTP connection is kept open. Use `0` to never close it | No | 0 |
 | DEBUG | Enable/disable debugging logging | No | `false` |
 | STEAM_USERNAME | Username of the Steam account | Yes |  |
 | STEAM_PASSWORD | Password of the Steam account | Yes |  |
@@ -20,6 +23,7 @@ The bot is configured using environment variables. Below is a list of the enviro
 | STEAM_API_KEY | Manually set the Steam API key of the account. See issue [#346](https://github.com/tf2-automatic/tf2-automatic/issues/345) | No |  |
 | STEAM_PROXY_URL | Proxy used for all communications with Steam | No |  |
 | STEAM_DEFAULT_GAME | The game to play when no list of games to has been set | No |  |
+| WEB_SESSION_REFRESH_INTERVAL | Milliseconds between checks of the Steam web session. The minimum is 60000 | No | 10 minutes |
 | TF2_ENABLED | Enable/disable TF2 module | No | `true` |
 | TRADE_CANCEL_TIME | Milliseconds a sent offer may be active for before it is canceled. Disabled if no value | No |  |
 | TRADE_PENDING_CANCEL_TIME | Milliseconds a sent offer may be pending for before it is canceled. Disabled if no value | No |  |
@@ -41,8 +45,11 @@ The bot is configured using environment variables. Below is a list of the enviro
 | STORAGE_S3_BUCKET | Name of the S3 bucket | If "s3" storage type |  |
 | STORAGE_S3_ACCESS_KEY_ID | Access key used to authenticate with S3 service | If "s3" storage type |  |
 | STORAGE_S3_SECRET_ACCESS_KEY | Secret key used to authenticate with S3 service | If "s3" storage type |  |
+| STORAGE_READ_CONCURRENCY | Maximum number of files read at the same time | No | 64 |
+| STORAGE_WRITE_CONCURRENCY | Maximum number of files written at the same time | No | 64 |
 | BOT_MANAGER_ENABLED | If the bot should register itself with a bot-manager | No | `false` |
-| BOT_MANAGER_URL | URL of the bot-manager | No |  |
+| BOT_MANAGER_URL | URL of the bot-manager | If `BOT_MANAGER_ENABLED` is `true` |  |
 | BOT_MANAGER_HEARTBEAT_INTERVAL | Milliseconds between heartbeats sent to the bot-manager | No | 20 seconds |
 | HOST | Manually set host of the bot in bot-manager heartbeats | No |  |
+| IP_ADDRESS | Deprecated, use `HOST` instead | No |  |
 | CACHE_RECENT_THRESHOLD | Maximum age in milliseconds of a cached resource for it to be used without refetching | No | 5000 |
