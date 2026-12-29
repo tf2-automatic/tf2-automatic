@@ -29,7 +29,7 @@
   <rect x="700" y="250" width="130" height="44" rx="7" fill="#fff" stroke="#4a7fb5"/>
   <rect x="695" y="245" width="130" height="44" rx="7" fill="#fff" stroke="#4a7fb5"/>
   <rect x="690" y="240" width="130" height="44" rx="7" fill="#fff" stroke="#4a7fb5"/>
-  <text x="755" y="267">bots</text>
+  <text x="755" y="267">bot × N</text>
   <rect x="40" y="370" width="190" height="40" rx="7" fill="#eee" stroke="#888"/>
   <text x="135" y="395">Steam</text>
   <rect x="250" y="370" width="190" height="40" rx="7" fill="#fce9d4" stroke="#c98a45"/>

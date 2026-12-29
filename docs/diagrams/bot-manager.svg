@@ -31,7 +31,7 @@
   <rect x="50" y="380" width="510" height="40" rx="7" fill="#fff" stroke="#4a7fb5"/>
   <rect x="45" y="375" width="510" height="40" rx="7" fill="#fff" stroke="#4a7fb5"/>
   <rect x="40" y="370" width="510" height="40" rx="7" fill="#fff" stroke="#4a7fb5"/>
-  <text x="295" y="395">bots</text>
+  <text x="295" y="395">bot × N</text>
   <rect x="600" y="370" width="210" height="40" rx="7" fill="#fce9d4" stroke="#c98a45"/>
   <text x="705" y="395">Redis</text>
 
