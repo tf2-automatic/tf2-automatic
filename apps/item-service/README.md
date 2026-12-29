@@ -2,16 +2,12 @@
 
 The item service loads the TF2 schema, converts inventories to a common format, and stores item prices.
 
-## Overview
+## Features
 
-![Parts of the item-service](../../docs/diagrams/item-service.svg)
-
-An arrow means that one part uses the other, or sends something to it. The diagram is simplified.
-
-- Schema: Gets the TF2 schema from Steam, updates it when TF2 has a new version, and has an API to look up items, qualities, effects, paints and more.
-- Inventories: Gets inventories from the bot-manager and the bots, and converts the items to the common format using the schema. Caches the result.
-- Prices: Stores prices that are added using the API. A price can be for a type of item or for one specific item.
-- Bots: Finds running bots using the bot-manager, and sends requests to them.
+- Get the TF2 schema from Steam, and update it when TF2 has a new version.
+- Look up items, qualities, effects, paints and more in the schema.
+- Load inventories using the bot-manager and the bots, and convert the items to a common format.
+- Store prices for a type of item or for one specific item.
 
 ## Prerequisites
 

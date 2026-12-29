@@ -2,18 +2,13 @@
 
 The bot manager keeps track of many bots, and does work using any bot or a specific bot. Other applications can use it to find the address of each bot.
 
-## Overview
+## Features
 
-![Parts of the bot-manager](../../docs/diagrams/bot-manager.svg)
-
-An arrow means that one part uses the other, or sends something to it. The diagram is simplified.
-
-- Heartbeats: Each bot regularly tells the bot-manager that it is running and what its address is. The other parts use this to find a bot that can do the work.
-- Trades: A queue of jobs to create, accept, confirm, counter, delete and refresh offers. A job runs on the bot that you choose, and waits if that bot is offline.
-- Inventories: Loads inventories using the bots and caches them.
-- Exchange details: Gets the items that were exchanged in an accepted trade, and uses them to update the cached inventories.
-- Escrow: Gets how many days Steam holds a trade with an account, and caches the result.
-- Pending assets: Shows which items an account gains and loses if its active offers are accepted.
+- Keep track of which bots are running and where to find them.
+- Queue jobs to create, accept, confirm, counter, delete and refresh offers. If the bot is offline, the job waits.
+- Load inventories using any running bot, and cache them. Cached inventories are updated when items are traded.
+- Get how many days Steam holds a trade with an account, and cache the result.
+- Show which items an account gains and loses if its active offers are accepted.
 
 ## Prerequisites
 

@@ -13,21 +13,6 @@ The backpack.tf manager is responsible for interacting with backpack.tf with the
 - Repeatedly requests inventories to be refreshed until they are
 - Uses the newest backpack.tf APIs
 
-## Overview
-
-![Parts of the bptf-manager](../../docs/diagrams/bptf-manager.svg)
-
-An arrow means that one part uses the other, or sends something to it. The diagram is simplified.
-
-- Desired listings: The listings that you want.
-- Listing manager: Compares the desired listings with the current listings, and creates, updates and deletes listings so that they match.
-- Current listings: The listings that are on backpack.tf.
-- Listing limits: How many listings the account can have and how many it uses.
-- Inventories: Asks backpack.tf to refresh the inventory of an account.
-- Agents: Tells backpack.tf that the account is active. Listings are only created and updated for accounts with an active agent. If you unregister the agent, all listings of the account are deleted from backpack.tf.
-- Notifications: Gets the backpack.tf notifications of an account.
-- Tokens: The backpack.tf access token of each account.
-
 ## Desired listings
 
 A desired listing is a listing that you want to create on backpack.tf. It can be very tedious to manage listings on backpack.tf. Instead of you manually creating and deleting listings on backpack.tf, you create and delete desired listings. The manager creates and deletes the listings on backpack.tf for you based on your desired listings.
