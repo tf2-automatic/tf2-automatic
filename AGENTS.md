@@ -10,10 +10,14 @@
 | Add or change an event | [Events](./docs/events.md), and update the page |
 | Add or change an environment variable | [Configuration](./docs/configuration.md) and the README of the application, and update them |
 
+## Plans
+
+If you write a plan to a file, put it in `plans/`. Git ignores this directory.
+
 ## Running tests
 
 - If a task succeeds, Nx can hide its output. To see it, add `--output-style=static`.
-- If no file matches `--testPathPatterns`, the command still succeeds, so make sure that the tests ran.
+- If no file matches `--testPathPatterns`, the command can still succeed, so make sure that the tests ran.
 
 ## Issues and pull requests
 
