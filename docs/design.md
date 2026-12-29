@@ -30,18 +30,24 @@ The bot-manager does not send the same offer again while it is still active. If 
 
 ## Transactional outbox
 
-The bot-manager and the item-service use a transactional outbox to publish events about bots, inventories and prices.
+The bot-manager and the item-service use a transactional outbox to publish events about bots, inventories and prices. If RabbitMQ is not available, the events are published later.
 
-The bot does not use an outbox. It regularly gets its offers from Steam, compares them with the last state that it published, and publishes the changes.
+The bot does not use an outbox. It regularly gets its offers from Steam, compares them with the last state that it published, and publishes the changes. If it can't publish a change, it tries again later.
 
 ## Locks
 
-The bot-manager, item-service and bptf-manager use locks in Redis, so that two processes do not change the same data at the same time.
+The bot-manager, item-service and bptf-manager use locks in Redis, so that two processes do not change the same data at the same time. For example, a bot can't be updated and deleted at the same time. If you add code that reads data from Redis and then changes it, use a lock from the [locking](../libs/locking) library.
 
 ## Caching
 
-The bot-manager caches inventories and escrow durations (how many days Steam holds a trade), to send fewer requests to Steam. The cached data expires after some time.
+Steam limits how many requests you can send, so the applications cache the data that they get from it:
+
+- The bot-manager caches inventories for 10 minutes by default. You can set a different time (`ttl`) when you load an inventory, or skip the cache when you fetch one. The cached inventory is updated when items are traded. See [how cached inventories are updated](features.md#how-cached-inventories-are-updated).
+- The bot-manager caches escrow durations (how many days Steam holds a trade) for 2 minutes by default.
+- The item-service saves parsed inventories, and updates them when the bot-manager publishes that an inventory was loaded or changed.
 
 ## Heartbeats
 
-Each bot regularly sends a heartbeat to the bot-manager. If the heartbeats stop, the bot-manager marks the bot as stopped and publishes `bots.stopped`.
+Each bot regularly sends a heartbeat to the bot-manager, with its address and its Steam account. The bot-manager uses the heartbeats to know which bots it can send requests to.
+
+If the heartbeats stop, the bot-manager marks the bot as stopped and publishes `bots.stopped`. Jobs for that bot wait until it sends a heartbeat again, or until they are too old.
