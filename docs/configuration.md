@@ -30,7 +30,7 @@ The applications publish their [events](events.md) to RabbitMQ.
 
 ## Redis
 
-Redis must use the `noeviction` memory policy. See [stored data is temporary](design.md#stored-data-is-temporary).
+Redis must use the `noeviction` memory policy. With other policies, Redis deletes keys when its memory is full, and this can break the applications.
 
 | Environment variable | Description | Required | Default |
 |---|---|---|---|

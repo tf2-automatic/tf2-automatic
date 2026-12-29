@@ -41,6 +41,16 @@ If you do not use the sample, you must set at least these environment variables 
 - STORAGE_TYPE - Use `local`
 - STORAGE_LOCAL_PATH - Full path to the folder where files are saved
 
+## Maintenance
+
+Do not delete the data in Redis or in the object storage without a reason. If the data is lost, the system continues to work, and you can create the data again:
+
+- Bots and inventories are loaded again automatically or when they are needed.
+- Prices, and the tokens, agents and desired listings of the bptf-manager, must be added again by your own application.
+- The TF2 schema must be updated using the API of the item-service. Use the option to force the update.
+
+Queued jobs are lost, and the bot can publish events for old offers again.
+
 ## Continue reading
 
 Continue with the [usage](usage.md).
