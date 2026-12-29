@@ -2,6 +2,24 @@
 
 The bot allows a Steam account to be controlled using a HTTP API. One bot can control one Steam account.
 
+The system is made for many bots. To use more than one Steam account, run one bot for each account, and use the [bot-manager](../bot-manager) to keep track of them.
+
+## Overview
+
+![Parts of the bot](../../docs/diagrams/bot.svg)
+
+An arrow means that one part uses the other, or sends something to it. The diagram is simplified.
+
+- Steam account: Logs in to Steam and stays connected. All other parts use this connection.
+- Trades: Sends, accepts, confirms, counters and cancels offers, and publishes events when offers change.
+- Inventories: Loads the inventory of any account.
+- Escrow: Gets how many days Steam holds a trade with an account.
+- Friends: Manages friends and chat messages.
+- TF2: Connects to TF2 to get the backpack, and to craft, use, delete and sort items.
+- Profile: Changes the profile, the trade offer URL, the games that are played and the online status.
+- Notifications: Publishes Steam notifications as events and marks them as read.
+- Heartbeats: Tells the bot-manager that the bot is running, if this is enabled.
+
 ## Events
 
 Events are published to RabbitMQ. See the [list of events](../../docs/events.md).

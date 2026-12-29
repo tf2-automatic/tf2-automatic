@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 850 480" width="850" height="480" font-family="sans-serif" font-size="14" text-anchor="middle">
+  <title>Parts of the bptf-manager</title>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#555"/>
+    </marker>
+  </defs>
+  <style>
+    .title { font-weight: bold; fill: #333; }
+    .label { font-size: 12px; fill: #555; }
+    .line { fill: none; stroke: #555; stroke-width: 1.5; marker-end: url(#arrow); }
+  </style>
+  <rect width="850" height="480" fill="#fff"/>
+
+  <rect x="20" y="20" width="810" height="330" rx="10" fill="#f7fafd" stroke="#9aa5b1"/>
+  <text class="title" x="34" y="44" text-anchor="start">bptf-manager</text>
+  <rect x="40" y="70" width="130" height="44" rx="7" fill="#dcebfa" stroke="#4a7fb5"/>
+  <text x="105" y="97">Desired listings</text>
+  <rect x="200" y="70" width="450" height="44" rx="7" fill="#dcebfa" stroke="#4a7fb5"/>
+  <text x="425" y="97">Listing manager</text>
+  <rect x="680" y="70" width="130" height="44" rx="7" fill="#dcebfa" stroke="#4a7fb5"/>
+  <text x="745" y="97">Current listings</text>
+  <rect x="40" y="175" width="130" height="44" rx="7" fill="#dcebfa" stroke="#4a7fb5"/>
+  <text x="105" y="202">Notifications</text>
+  <rect x="200" y="175" width="130" height="44" rx="7" fill="#dcebfa" stroke="#4a7fb5"/>
+  <text x="265" y="202">Agents</text>
+  <rect x="360" y="175" width="130" height="44" rx="7" fill="#dcebfa" stroke="#4a7fb5"/>
+  <text x="425" y="202">Listing limits</text>
+  <rect x="520" y="175" width="130" height="44" rx="7" fill="#dcebfa" stroke="#4a7fb5"/>
+  <text x="585" y="202">Inventories</text>
+  <rect x="40" y="280" width="770" height="44" rx="7" fill="#dcebfa" stroke="#4a7fb5"/>
+  <text x="425" y="307">Tokens</text>
+  <rect x="40" y="410" width="770" height="40" rx="7" fill="#eee" stroke="#888"/>
+  <text x="425" y="435">backpack.tf</text>
+
+  <path class="line" d="M170,92 H198"/>
+  <path class="line" d="M650,92 H678"/>
+  <path class="line" d="M265,175 V116"/>
+  <path class="line" d="M425,114 V173"/>
+  <path class="line" d="M585,114 V173"/>
+  <path class="line" d="M200,197 H172"/>
+  <path class="line" d="M105,219 V278"/>
+  <path class="line" d="M265,219 V278"/>
+  <path class="line" d="M425,219 V278"/>
+  <path class="line" d="M585,219 V278"/>
+  <path class="line" d="M745,114 V278"/>
+  <path class="line" d="M425,350 V408"/>
+</svg>

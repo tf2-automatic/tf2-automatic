@@ -1,16 +1,17 @@
 # item-service
 
-The item service stores information about items, such as their prices, stock levels, and stock limits. It also tracks exchanges and maintains a history of bought and sold items. It integrates with the bot and bot-manager applications to monitor stock and trades.
+The item service loads the TF2 schema, converts inventories to a common format, and stores item prices.
 
-## Features
+## Overview
 
-- Stores item prices that are added using the API
-- <del>Monitors stock levels</del>
-- <del>Keeps a list of items currently in offers to avoid offering the same item multiple times</del>
-- <del>Records the history of bought and sold items</del>
-- Periodically updates TF2 schema definitions
-- Loads and parses inventories into a common format and caches the result
-- <del>Integrates with bot and bot-manager applications to oversee stock and trading activities</del>
+![Parts of the item-service](../../docs/diagrams/item-service.svg)
+
+An arrow means that one part uses the other, or sends something to it. The diagram is simplified.
+
+- Schema: Gets the TF2 schema from Steam, updates it when TF2 has a new version, and has an API to look up items, qualities, effects, paints and more.
+- Inventories: Gets inventories from the bot-manager and the bots, and converts the items to the common format using the schema. Caches the result.
+- Prices: Stores prices that are added using the API. A price can be for a type of item or for one specific item.
+- Bots: Finds running bots using the bot-manager, and sends requests to them.
 
 ## Prerequisites
 
