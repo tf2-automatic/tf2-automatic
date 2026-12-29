@@ -30,8 +30,10 @@
   <text x="585" y="202">Inventories</text>
   <rect x="40" y="280" width="770" height="44" rx="7" fill="#dcebfa" stroke="#4a7fb5"/>
   <text x="425" y="307">Tokens</text>
-  <rect x="40" y="410" width="770" height="40" rx="7" fill="#eee" stroke="#888"/>
-  <text x="425" y="435">backpack.tf</text>
+  <rect x="40" y="410" width="520" height="40" rx="7" fill="#eee" stroke="#888"/>
+  <text x="300" y="435">backpack.tf</text>
+  <rect x="600" y="410" width="210" height="40" rx="7" fill="#fce9d4" stroke="#c98a45"/>
+  <text x="705" y="435">Redis</text>
 
   <path class="line" d="M170,92 H198"/>
   <path class="line" d="M650,92 H678"/>
@@ -44,5 +46,6 @@
   <path class="line" d="M425,219 V278"/>
   <path class="line" d="M585,219 V278"/>
   <path class="line" d="M745,114 V278"/>
-  <path class="line" d="M425,350 V408"/>
+  <path class="line" d="M300,350 V408"/>
+  <path class="line" d="M705,350 V408"/>
 </svg>

@@ -28,10 +28,12 @@
   <text x="745" y="167">Pending assets</text>
   <rect x="40" y="240" width="770" height="44" rx="7" fill="#dcebfa" stroke="#4a7fb5"/>
   <text x="425" y="267">Bots and heartbeats</text>
-  <rect x="50" y="380" width="760" height="40" rx="7" fill="#fff" stroke="#4a7fb5"/>
-  <rect x="45" y="375" width="760" height="40" rx="7" fill="#fff" stroke="#4a7fb5"/>
-  <rect x="40" y="370" width="760" height="40" rx="7" fill="#fff" stroke="#4a7fb5"/>
-  <text x="420" y="395">bots</text>
+  <rect x="50" y="380" width="510" height="40" rx="7" fill="#fff" stroke="#4a7fb5"/>
+  <rect x="45" y="375" width="510" height="40" rx="7" fill="#fff" stroke="#4a7fb5"/>
+  <rect x="40" y="370" width="510" height="40" rx="7" fill="#fff" stroke="#4a7fb5"/>
+  <text x="295" y="395">bots</text>
+  <rect x="600" y="370" width="210" height="40" rx="7" fill="#fce9d4" stroke="#c98a45"/>
+  <text x="705" y="395">Redis</text>
 
   <path class="line" d="M425,60 V138"/>
   <path class="line" d="M585,60 V138"/>
@@ -42,9 +44,10 @@
   <path class="line" d="M585,184 V238"/>
   <path class="line" d="M745,184 V238"/>
   <path class="line" d="M520,162 H492"/>
-  <path class="line" d="M265,310 V368"/>
-  <path class="line" d="M585,370 V286"/>
+  <path class="line" d="M185,310 V368"/>
+  <path class="line" d="M405,370 V286"/>
+  <path class="line" d="M705,310 V368"/>
   <text class="label" x="433" y="82" text-anchor="start">events</text>
-  <text class="label" x="273" y="345" text-anchor="start">requests</text>
-  <text class="label" x="593" y="345" text-anchor="start">heartbeats</text>
+  <text class="label" x="193" y="345" text-anchor="start">requests</text>
+  <text class="label" x="413" y="345" text-anchor="start">heartbeats</text>
 </svg>

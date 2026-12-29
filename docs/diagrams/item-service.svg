@@ -34,6 +34,8 @@
   <text x="135" y="395">Steam</text>
   <rect x="250" y="370" width="190" height="40" rx="7" fill="#fce9d4" stroke="#c98a45"/>
   <text x="345" y="395">Object storage</text>
+  <rect x="500" y="370" width="100" height="40" rx="7" fill="#fce9d4" stroke="#c98a45"/>
+  <text x="550" y="395">Redis</text>
 
   <path class="line" d="M65,60 V238"/>
   <path class="line" d="M365,60 V138"/>
@@ -46,5 +48,6 @@
   <path class="line" d="M600,262 H688"/>
   <path class="line" d="M135,284 V368"/>
   <path class="line" d="M345,284 V368"/>
+  <path class="line" d="M550,310 V368"/>
   <text class="label" x="73" y="82" text-anchor="start">events</text>
 </svg>
