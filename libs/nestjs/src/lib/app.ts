@@ -1,4 +1,4 @@
-import { INestApplication } from '@nestjs/common';
+import { INestApplication, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 
@@ -19,4 +19,12 @@ export function setupApp(
   app.getHttpServer().keepAliveTimeout = app
     .get(ConfigService)
     .getOrThrow<number>('keepAliveTimeout');
+}
+
+export async function startApp(app: INestApplication): Promise<void> {
+  const port = app.get(ConfigService).getOrThrow<number>('port');
+
+  await app.listen(port);
+
+  Logger.log(`Application is running on: http://localhost:${port}/`);
 }
