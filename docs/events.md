@@ -6,7 +6,7 @@ The different applications publishes events. All events are stored as JSON and h
 - `data` - An object containing data depending on the event type
 - `metadata` - An object containing metadata
   - `id` - A UUID generated for each published event
-  - `steamid64` - SteamID64 of the bot that made / triggered this event. May be null.
+  - `steamid64` - SteamID64 of the account that the event is about. For inventory events, this is the owner of the inventory. For other events, this is the bot. May be null.
   - `time` - The unix epoch time in seconds that the event was made
   - `userAgent` - User agent of the request that triggered the event. May be undefined.
 
@@ -63,7 +63,7 @@ Events made to know the state of a bot.
 
 ### bot.ready (bot)
 
-Event made when the bot is ready and listening for HTTP requests.
+Event made when the bot has logged in to Steam and is ready. The HTTP API starts right after this event.
 
 `BOT_READY_EVENT`
 
@@ -199,7 +199,7 @@ Event made when a inventory load job fails and will be retried.
 - `data`
   - `job` - The job that failed
   - `error` - Error message
-  - `response` - Response body associated with the error
+  - `response` - Response body associated with the error. May be null.
 
 ### inventories.error (bot-manager)
 
@@ -211,7 +211,7 @@ Event made when a inventory load job fails and won't be retried.
 - `data`
   - `job` - The job that failed
   - `error` - Error message
-  - `response` - Response body associated with the error
+  - `response` - Response body associated with the error. May be null.
 
 ### inventories.changed (bot-manager)
 
@@ -317,11 +317,11 @@ Event made when a trade offer changes state.
 - `type` - `trades.changed`
 - `data`
   - `offer` - The trade offer
-  - `oldState` - The old state of the trade offer
+  - `oldState` - The old state of the trade offer. May be null.
  
 ### trades.confirmation_needed (bot)
 
-Event made when a trade offer changes state.
+Event made when a trade offer needs to be confirmed.
 
 `TRADE_CONFIRMATION_NEEDED_EVENT`
 
@@ -342,7 +342,7 @@ Event made when the bot has polled its trade offers.
 ### trades.exchange_details (bot-manager)
 
 Event made when the exchange details of a trade are received  
-The bot manager keeps track of it's own inventory, but should you want to do anything with the data you can
+The details contain the items that were moved in the trade. The bot-manager uses them to update cached inventories.
 
 `EXCHANGE_DETAILS_EVENT`
 
@@ -376,7 +376,7 @@ Event made when a trade offer job fails and will be retried.
 - `data`
   - `job` - The job that failed
   - `error` - Error message
-  - `response` - Response body associated with the error
+  - `response` - Response body associated with the error. May be null.
 
 ### trades.error (bot-manager)
 
@@ -388,7 +388,7 @@ Event made when a trade offer job fails and won't be retried.
 - `data`
   - `job` - The job that failed
   - `error` - Error message
-  - `response` - Response body associated with the error
+  - `response` - Response body associated with the error. May be null.
 
 ## TF2
 

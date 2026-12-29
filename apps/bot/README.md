@@ -2,7 +2,7 @@
 
 The bot allows a Steam account to be controlled using a HTTP API. One bot can control one Steam account.
 
-The system is made for many bots. To use more than one Steam account, run one bot for each account, and use the [bot-manager](../bot-manager) to keep track of them.
+To use more than one Steam account, run one bot for each account. The [bot-manager](../bot-manager) can keep track of them if you set `BOT_MANAGER_ENABLED` to `true` and set `BOT_MANAGER_URL` for each bot.
 
 ## Features
 
@@ -30,15 +30,15 @@ The bot is configured using environment variables. Below is a list of the enviro
 | STEAM_PASSWORD | Password of the Steam account | Yes |  |
 | STEAM_SHARED_SECRET | Shared secret of the Steam account | Yes |  |
 | STEAM_IDENTITY_SECRET | Identity secret of the Steam account | Yes |  |
-| STEAM_API_KEY | Manually set the Steam API key of the account. See issue [#346](https://github.com/tf2-automatic/tf2-automatic/issues/345) | No |  |
-| STEAM_PROXY_URL | Proxy used for all communications with Steam | No |  |
+| STEAM_API_KEY | Manually set the Steam API key of the account. See issue [#345](https://github.com/tf2-automatic/tf2-automatic/issues/345) | No |  |
+| STEAM_PROXY_URL | Proxy used for all communications with Steam. Must be an `http://` URL | No |  |
 | STEAM_DEFAULT_GAME | The game to play when no list of games to has been set | No |  |
 | WEB_SESSION_REFRESH_INTERVAL | Milliseconds between checks of the Steam web session. The minimum is 60000 | No | 10 minutes |
 | TF2_ENABLED | Enable/disable TF2 module | No | `true` |
 | TRADE_CANCEL_TIME | Milliseconds a sent offer may be active for before it is canceled. Disabled if no value | No |  |
 | TRADE_PENDING_CANCEL_TIME | Milliseconds a sent offer may be pending for before it is canceled. Disabled if no value | No |  |
 | TRADE_POLL_INTERVAL | Milliseconds between getting the current state of recent trades. Use `-1` to disable | No | 30 seconds |
-| TRADE_POLL_FULL_UPDATE_INTERVAL | Milliseconds between getting the current state of all trades. Disabled if no value | No | 2 minutes |
+| TRADE_POLL_FULL_UPDATE_INTERVAL | Milliseconds between getting the current state of all trades | No | 2 minutes |
 | TRADE_POLL_DATA_FORGET_TIME | Milliseconds a trade has not seen during a full poll before removing it from the polldata | No | 14 days |
 | EVENTS_TYPE | How events should be published, can only be "rabbitmq" right now | No | `rabbitmq` |
 | RABBITMQ_HOST | Address of the RabbitMQ server | Yes |  |
@@ -59,7 +59,7 @@ The bot is configured using environment variables. Below is a list of the enviro
 | STORAGE_WRITE_CONCURRENCY | Maximum number of files written at the same time | No | 64 |
 | BOT_MANAGER_ENABLED | If the bot should register itself with a bot-manager | No | `false` |
 | BOT_MANAGER_URL | URL of the bot-manager | If `BOT_MANAGER_ENABLED` is `true` |  |
-| BOT_MANAGER_HEARTBEAT_INTERVAL | Milliseconds between heartbeats sent to the bot-manager | No | 20 seconds |
+| BOT_MANAGER_HEARTBEAT_INTERVAL | Milliseconds between heartbeats sent to the bot-manager. The minimum is 1000 and the maximum is 60000 | No | 20 seconds |
 | HOST | Manually set host of the bot in bot-manager heartbeats | No |  |
 | IP_ADDRESS | Deprecated, use `HOST` instead | No |  |
 | CACHE_RECENT_THRESHOLD | Maximum age in milliseconds of a cached resource for it to be used without refetching | No | 5000 |

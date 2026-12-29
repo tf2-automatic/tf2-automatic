@@ -11,7 +11,7 @@ The item service loads the TF2 schema, converts inventories to a common format, 
 
 ## Prerequisites
 
-The service needs a standalone Redis server or sentinel with `noeviction` memory policy, a RabbitMQ server, an S3 compatible bucket, and the [bot-manager](../bot-manager).
+The service needs a standalone Redis server or sentinel with `noeviction` memory policy, a RabbitMQ server, an S3 compatible bucket, and the [bot-manager](../bot-manager) with at least one running bot.
 
 ## Configuration
 

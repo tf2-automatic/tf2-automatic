@@ -5,7 +5,7 @@ The bot manager keeps track of many bots, and does work using any bot or a speci
 ## Features
 
 - Keep track of which bots are running and where to find them.
-- Queue jobs to create, accept, confirm, counter, delete and refresh offers. If the bot is offline, the job waits.
+- Queue jobs to create, accept, confirm, counter, delete and refresh offers. If the bot is offline, the job waits for a limited time.
 - Load inventories using any running bot, and cache them. Cached inventories are updated when items are traded.
 - Get how many days Steam holds a trade with an account, and cache the result.
 - Show which items an account gains and loses if its active offers are accepted.
