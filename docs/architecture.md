@@ -22,7 +22,7 @@ The bot manager is an optional part of the system, but it makes it possible to k
 
 ### Bot
 
-The bot acts as a Steam client and is controlled using a HTTP API. The bot also publishes events to RabbitMQ, such as friend requests, messages received, trades received, etc.
+The bot acts as a Steam client and is controlled using a HTTP API. One bot runs one Steam account. The system is made for many bots, so run one bot for each account that you want to use. The bot also publishes events to RabbitMQ, such as friend requests, messages received, trades received, etc.
 
 Under the hood, the bot uses all the "standard" NPM packages used to create a Steam bot, such as:
 

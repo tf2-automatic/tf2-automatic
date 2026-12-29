@@ -29,8 +29,10 @@
   <text class="title" x="460" y="135">Applications</text>
   <rect x="270" y="155" width="140" height="44" rx="7" fill="#dcebfa" stroke="#4a7fb5"/>
   <text x="340" y="182">item-service</text>
+  <rect x="280" y="255" width="140" height="44" rx="7" fill="#dcebfa" stroke="#4a7fb5"/>
+  <rect x="275" y="250" width="140" height="44" rx="7" fill="#dcebfa" stroke="#4a7fb5"/>
   <rect x="270" y="245" width="140" height="44" rx="7" fill="#dcebfa" stroke="#4a7fb5"/>
-  <text x="340" y="272">bot</text>
+  <text x="340" y="272">bots</text>
   <rect x="270" y="335" width="140" height="44" rx="7" fill="#dcebfa" stroke="#4a7fb5"/>
   <text x="340" y="362">bptf-manager</text>
   <rect x="510" y="245" width="140" height="44" rx="7" fill="#dcebfa" stroke="#4a7fb5"/>
@@ -64,5 +66,5 @@
   <path class="line" d="M270,357 H167"/>
   <path class="line" d="M340,199 V243"/>
   <path class="line" d="M410,177 H580 V243"/>
-  <path class="line" d="M510,267 H412"/>
+  <path class="line" d="M510,267 H422"/>
 </svg>
