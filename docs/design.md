@@ -24,6 +24,21 @@ Caching is used to reduce the amount of requests sent to Steam and to decrease l
 
 Because of it being possible for events to be published multiple times, it is important that consumers are idempotent in order to reliably handle events.
 
+## Stored data is temporary
+
+The data in Redis and in the object storage is a working copy. The applications continue to work if it is lost, but do not delete it without a reason, because they can miss changes or publish the same event again.
+
+Your custom application must be able to recover from lost data:
+
+- Generate prices and desired listings outside the system, and add them again if they are missing. If you set prices manually, keep your own copy.
+- Add the tokens and agents of the bptf-manager again.
+- Regularly compare the trades that you expect with the offers of the bot, because queued jobs and events can be lost.
+- Before you queue a trade again, make sure that the offer was not already accepted. The bot-manager only finds identical offers that are still active.
+
+Bots, inventories and the TF2 schema are loaded again automatically or when they are needed. If poll data is lost, the bot can publish offers again that it already published. This is one more reason why consumers must be idempotent.
+
+Redis must use the `noeviction` memory policy. With other policies, Redis deletes single keys when its memory is full. The applications do not expect this, and it can break the job queues.
+
 ## Ensuring offer state changes are published
 
 It is very important that the system detects changes made to offers. This is used by consumers to, for example, know when a new offer is received, or an offer is accepted. The bot does not use transactional outbox like the bot-manager does, but it ensures the offers are published in a different way.
