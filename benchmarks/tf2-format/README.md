@@ -22,6 +22,21 @@ There are some things to consider with the benchmark:
 - The performance of the tf2-format library depends on the event loop because it uses promises. The benchmark is the best-case performance for the given list of items.
 - The cache becomes populated by the initial sample. This means that the results do not consider the time to fetch the schema values from the item-service.
 
+## Compare the parsers
+
+These scripts are not benchmarks. They parse the same inventory from two sources, and make sure that the output is the same for each item.
+
+| Script | Compares | Files |
+|---|---|---|
+| `compare-tf2-gc-and-econ.ts` | Steam Community and `node-tf2` | `econ-data.json` and `tf2-data.json` |
+| `compare-tf2-api-and-econ.ts` | Steam Community and the TF2 API | `econ-edgecases-data.json` and `tf2-api-data.json` |
+
+1. Get the inventory of one account from both sources at the same time, and save each list of items as JSON in the files from the table. Both files must contain the same items.
+2. Run the item-service on port 3003. The scripts always use this port to look up spells and strange parts.
+3. Run the script, for example `pnpm ts-node compare-tf2-gc-and-econ.ts http://localhost:3003`.
+
+If all items are equal, the script prints nothing. If an item is different, the script prints `Not equal` and both versions of the item, and then stops.
+
 ## SKU parser
 
 This benchmark compares the SKU parsing performance of [@tf2autobot/tf2-sku](https://github.com/tf2autobot/node-tf2-sku) and [tf2-item-format](https://github.com/danocmx/node-tf2-item-format).

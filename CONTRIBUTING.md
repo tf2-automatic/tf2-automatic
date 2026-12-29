@@ -41,6 +41,14 @@ The pre-commit hook lints the projects that your changes affect. CI builds and t
 
 Some applications and libraries have end-to-end tests. These tests use Docker Compose to start real services, for example Redis, and remove them when the tests are done. CI runs them, and you can also run them locally using `node ./scripts/nx.js e2e <project>-e2e`. Before you run them, stop the services from `docker compose up -d`, because they can use the same ports.
 
+### Changes to tf2-format
+
+The most important thing in the `tf2-format` library is that the output is correct. Speed comes second. If you change the library:
+
+1. Run the unit tests. If you fix a bug, add a test for that specific bug, with the item that caused it.
+2. If you change a parser, run the [compare scripts](./benchmarks/tf2-format/README.md#compare-the-parsers). The same inventory can come from Steam Community, from TF2 using `node-tf2`, or from the TF2 API. The scripts make sure that the parsers give the same output for the same items.
+3. Run the [benchmarks](./benchmarks/tf2-format) before and after the change, to make sure that the library did not become slower.
+
 ### Live tests
 
 CI has no Steam credentials, so it never tests a real bot. If you change how an application behaves, run the application and test the full flow. For example, send the request to the API of the bot, look at the result on Steam, and make sure that the bot publishes the event.
@@ -53,7 +61,7 @@ In the pull request, describe what you tested live and what you could not test. 
 
 - The `libs/*-data` libraries and `libs/tf2-format` are published to npm. A change to their exports can break projects that use them.
 - Some dependencies are different from the versions on npm. The changes are in [patches](./patches) and [.pnpmfile.cjs](./.pnpmfile.cjs). Look there before you upgrade or debug a dependency.
-- The `tf2-format` library is optimized for performance. If you change it, run the [benchmarks](./benchmarks/tf2-format) before and after the change.
+- The output of the `tf2-format` library must be correct, and the library must stay fast. See [changes to tf2-format](#changes-to-tf2-format).
 
 ## Releases in your fork
 
