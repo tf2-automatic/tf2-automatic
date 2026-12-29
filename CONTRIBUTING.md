@@ -103,7 +103,7 @@ TF2 Automatic is a platform to build trading bots. Everyone who builds a trading
 
 Each application in the platform has one purpose. You build everything else in your own application, using the APIs and events.
 
-We welcome contributions. If a feature solves a problem that most trading bots have, and you build it for the platform and not only for your own trading bot, create a pull request for it. This includes new APIs and events that your own application needs. If you are not sure, create an issue and ask before you write the code.
+We welcome contributions. If a feature solves a problem that most trading bots have, and you build it for the platform and not only for your own trading bot, create a pull request for it. This includes new APIs and events that your own application needs. If you are not sure, you can still create a pull request, and we will decide if we want to add the feature. If the feature is a lot of work, ask in an issue first, so that you do not spend time on something that we do not add.
 
 Add features that are specific to your trading bot to your own application. Examples are trading logic, chat commands and messages to other services.
 
@@ -111,7 +111,7 @@ For example, the [item-service](./apps/item-service) uses the APIs and events of
 
 ### Create an issue first
 
-Before you fix a bug or add a feature, create an [issue](https://github.com/tf2-automatic/tf2-automatic/issues/new/choose), or find the one that already exists. For a bug, describe what you expected, what happened, and the steps to reproduce it. For a feature, describe the problem that it solves. Then create a pull request that fixes the issue.
+Before you fix a bug or add a feature, we prefer that you create an [issue](https://github.com/tf2-automatic/tf2-automatic/issues/new/choose), or find the one that already exists. For a bug, describe what you expected, what happened, and the steps to reproduce it. For a feature, describe the problem that it solves. Then create a pull request that fixes the issue.
 
 You do not need an issue for small changes, for example a typo in the documentation. If you have a question, ask it on the [Discord server](https://discord.com/invite/dhd2EpbKyn).
 
