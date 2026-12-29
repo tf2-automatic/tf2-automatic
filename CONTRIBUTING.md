@@ -65,7 +65,7 @@ In the pull request, describe what you tested live and what you could not test. 
 
 ## Releases in your fork
 
-You can fork the project and add your own features. If other people can also use your change, create a pull request to add it to this repository, so that you do not have to maintain it alone. See [what belongs in this project](#what-belongs-in-this-project).
+You can fork the project and add your own features. If a feature [belongs in this project](#what-belongs-in-this-project), we suggest that you create a pull request for it, so that you do not have to maintain it alone.
 
 The release workflow also works in a fork, without extra setup:
 
@@ -103,7 +103,9 @@ TF2 Automatic is a platform to build trading bots. Everyone who builds a trading
 
 Each application in the platform has one purpose. You build everything else in your own application, using the APIs and events.
 
-If other people can also use your feature, add it to this project in a way that works for their trading bots too. If only your trading bot needs it, for example trading logic, chat commands or messages to other services, add it to your own application. If your own application needs an API or event that does not exist, add only that API or event to this project.
+We welcome contributions. If a feature solves a core problem of trading bots, and you build it for the platform and not only for your own trading bot, create a pull request for it. This includes new APIs and events that your own application needs.
+
+Features that are specific to your trading bot belong in your own application. Examples are trading logic, chat commands and messages to other services.
 
 For example, the [item-service](./apps/item-service) uses the APIs and events of the bots and the bot-manager, like a custom application does. It is part of the platform because everyone who trades TF2 items must parse items and store prices and stock limits. It does not decide which trades to accept, because that is different for each trading bot.
 
