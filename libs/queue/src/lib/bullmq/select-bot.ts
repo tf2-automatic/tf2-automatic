@@ -1,5 +1,5 @@
 import assert from 'assert';
-import { AxiosError } from 'axios';
+import { isAxiosError } from 'axios';
 import { ClsService } from 'nestjs-cls';
 import { BotsAttemptedState, CustomJob, JobData } from './types';
 import { Bot } from '@tf2-automatic/bot-manager-data';
@@ -7,7 +7,7 @@ import { Bot } from '@tf2-automatic/bot-manager-data';
 export async function botAttemptErrorHandler<
   JobDataType extends JobData<unknown, BotsAttemptedState>,
 >(cls: ClsService, err: unknown, job: CustomJob<JobDataType>) {
-  if (err instanceof AxiosError && err.response !== undefined) {
+  if (isAxiosError(err) && err.response !== undefined) {
     const botsAttempted = job.data.state.botsAttempted ?? {};
 
     const bot: string | undefined = cls.get('bot');

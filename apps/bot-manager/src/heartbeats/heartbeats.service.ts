@@ -30,7 +30,7 @@ import { HeartbeatsQueue } from './interfaces/queue.interface';
 import { LockDuration, Locker } from '@tf2-automatic/locking';
 import { pack, unpack } from 'msgpackr';
 import { RelayService } from '@tf2-automatic/nestjs-relay';
-import { AxiosError } from 'axios';
+import { isAxiosError } from 'axios';
 import { getBotUrl } from './heartbeats.utils';
 import {
   CustomHttpException,
@@ -325,7 +325,7 @@ export class HeartbeatsService implements BotStatus {
 
       let errorMessage: string | null = null;
 
-      if (err instanceof AxiosError && err.response) {
+      if (isAxiosError(err) && err.response) {
         errorMessage = err.response.data.message ?? err.message;
       }
 

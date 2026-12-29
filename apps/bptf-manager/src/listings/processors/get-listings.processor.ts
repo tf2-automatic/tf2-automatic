@@ -7,7 +7,7 @@ import { Job } from 'bullmq';
 import { CurrentListingsService } from '../current-listings.service';
 import { TokensService } from '../../tokens/tokens.service';
 import SteamID from 'steamid';
-import { AxiosError } from 'axios';
+import { isAxiosError } from 'axios';
 import { JobData, JobType } from '../interfaces/get-listings.queue.interface';
 import { GetListingsResponse } from '../interfaces/bptf.interface';
 import { RateLimitedEndpoint } from '../../common/config/configuration';
@@ -120,7 +120,7 @@ export class GetListingsProcessor extends AccountWorkerHost {
       `Failed to refresh listings for job ${job.id}: ${err.message}`,
     );
 
-    if (err instanceof AxiosError) {
+    if (isAxiosError(err)) {
       console.error('Status code ' + err.response?.status);
       console.error(err.response?.data);
     } else {

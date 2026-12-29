@@ -1,9 +1,9 @@
 import {
   Injectable,
   Logger,
+  OnModuleDestroy,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import { OnModuleDestroy } from '@nestjs/common/interfaces';
 import SteamUser from 'steam-user';
 import SteamCommunity from 'steamcommunity';
 import SteamTradeOfferManager from 'steam-tradeoffer-manager';
@@ -34,7 +34,7 @@ import request from 'request';
 import { ShutdownService } from '../shutdown/shutdown.service';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { InjectMetric } from '@willsoto/nestjs-prometheus';
-import { Summary, register } from 'prom-client';
+import { Summary, register } from '@prometheus-io/client';
 import jwt from 'jsonwebtoken';
 import objectHash from 'object-hash';
 import path from 'path';
@@ -105,7 +105,9 @@ export class BotService implements OnModuleDestroy {
     private metadataService: MetadataService,
     private eventEmitter: EventEmitter2,
     @InjectMetric('steam_api_request_duration_seconds')
-    private readonly steamApiRequestDuration: Summary,
+    private readonly steamApiRequestDuration: Summary<
+      'method' | 'url' | 'status'
+    >,
   ) {
     // eslint-disable-next-line @typescript-eslint/ban-ts-comment
     // @ts-ignore

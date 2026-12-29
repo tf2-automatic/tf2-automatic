@@ -1,11 +1,11 @@
 import { ClsWorkerHost } from '@tf2-automatic/queue';
-import { AxiosError } from 'axios';
+import { isAxiosError } from 'axios';
 import { Job, UnrecoverableError, Worker } from 'bullmq';
 import { ClsService } from 'nestjs-cls';
 
 // A 4xx from backpack.tf won't change on a retry; 429 is delayed by the rate limiter
 export function failOnClientError(err: unknown): never {
-  const status = err instanceof AxiosError ? err.response?.status : undefined;
+  const status = isAxiosError(err) ? err.response?.status : undefined;
 
   if (status !== undefined && status >= 400 && status < 500 && status !== 429) {
     throw new UnrecoverableError(

@@ -49,7 +49,7 @@ import {
 } from '@tf2-automatic/item-service-data';
 import { ManagerService } from '../manager/manager.service';
 import { Item as EconItem } from '@tf2-automatic/bot-data';
-import { AxiosError } from 'axios';
+import { isAxiosError } from 'axios';
 import { RelayService } from '@tf2-automatic/nestjs-relay';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
@@ -451,7 +451,7 @@ export class InventoriesService
     const bot = await this.managerService
       .getBotBySteamID(steamid)
       .catch((err) => {
-        if (err instanceof AxiosError && err.response?.status === 404) {
+        if (isAxiosError(err) && err.response?.status === 404) {
           return null;
         }
 
@@ -476,7 +476,7 @@ export class InventoriesService
     try {
       parsed = await this.getAndParseTF2Inventory(bot);
     } catch (err) {
-      if (!(err instanceof AxiosError)) {
+      if (!isAxiosError(err)) {
         throw err;
       }
 

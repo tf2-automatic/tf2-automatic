@@ -4,7 +4,7 @@ import { ClsService } from 'nestjs-cls';
 import SteamID from 'steamid';
 import type { CustomJob, CustomWorker, JobData } from './types';
 import { customBackoffStrategy } from './backoff-strategy';
-import { AxiosError } from 'axios';
+import { AxiosError, isAxiosError } from 'axios';
 import {
   CustomError,
   CustomHttpException,
@@ -91,7 +91,7 @@ export abstract class CustomWorkerHost<
     status: number;
     response: string | object;
   } | null {
-    if (err instanceof AxiosError) {
+    if (isAxiosError(err)) {
       const response = err.response satisfies AxiosError<HttpError>['response'];
 
       if (response === undefined) {
@@ -230,7 +230,7 @@ export abstract class CustomWorkerHost<
 
         await this.jobFailed(job, err);
 
-        if (err instanceof AxiosError && err.response !== undefined) {
+        if (isAxiosError(err) && err.response !== undefined) {
           // Not a unrecoverable error, and is an axios error, throw custom error with axios response
           throw new CustomError(err.response.data.message, err.response.data);
         }
@@ -258,7 +258,7 @@ export abstract class CustomWorkerHost<
   @OnWorkerEvent('failed')
   private onFailed(job: Job, err: Error): void {
     this.logger.warn(`Failed job ${job.id}: ${err.message}`);
-    if (err instanceof AxiosError) {
+    if (isAxiosError(err)) {
       if (err.response !== undefined) {
         console.log(err.response.data);
       }

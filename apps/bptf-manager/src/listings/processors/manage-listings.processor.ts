@@ -6,7 +6,7 @@ import { Logger } from '@nestjs/common';
 import { Job, Worker } from 'bullmq';
 import SteamID from 'steamid';
 import { TokensService } from '../../tokens/tokens.service';
-import { AxiosError } from 'axios';
+import { isAxiosError } from 'axios';
 import {
   JobData,
   JobName,
@@ -293,7 +293,7 @@ export class ManageListingsProcessor extends AccountWorkerHost<
   onFailed(job: Job, err: Error): void {
     this.logger.warn(`Failed to ${job.name} listings: ${err.message}`);
 
-    if (err instanceof AxiosError) {
+    if (isAxiosError(err)) {
       console.error(err.response?.data);
     } else {
       console.error(err);
