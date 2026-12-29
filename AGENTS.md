@@ -31,4 +31,4 @@ Before you write an issue, a pull request or a comment, read these:
 - [Issue templates](./.github/ISSUE_TEMPLATE): use the one that matches your issue. Write the name of each field as a heading, for example "Steps to reproduce". If you have push access, set the issue type to the `type` of the template.
 - [Pull request template](./.github/pull_request_template.md): use it for the description of the pull request.
 
-GitHub only fills in the templates on its website, so use them yourself if you create an issue or pull request in another way.
+If you do not use the GitHub website, the templates are usually not filled in for you, so use them yourself.
