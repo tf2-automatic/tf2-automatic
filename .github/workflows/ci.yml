@@ -32,6 +32,8 @@ jobs:
           persist-credentials: false
       - name: Setup Node
         uses: ./.github/actions/setup-node
+      - name: Lint
+        run: node ./scripts/nx.js run "$PROJECT:lint"
       - name: Build
         run: node ./scripts/nx.js run "$PROJECT:build"
       - name: Test
