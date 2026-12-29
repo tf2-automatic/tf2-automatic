@@ -12,7 +12,7 @@
 
 ## Plans
 
-If you write a plan to a file, put it in `plans/`. Git ignores this directory.
+If you want to write a plan file, you can put it in `./plans`. Git ignores this directory.
 
 ## Running tests
 
