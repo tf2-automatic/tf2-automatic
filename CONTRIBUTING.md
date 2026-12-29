@@ -12,7 +12,7 @@ It is recommended to use [Visual Studio Code](https://code.visualstudio.com/) an
 
 The project uses [pnpm](https://pnpm.io/) instead of npm. Install the dependencies using `pnpm install`.
 
-Test if project is properly set up by attempting to build everything in the project using the following command: `node ./scripts/nx.js run-many -t build --all`. A graph of all applications and libraries can be seen using `mode ./scripts/nx.js graph`.
+Test if project is properly set up by attempting to build everything in the project using the following command: `node ./scripts/nx.js run-many -t build --all`. A graph of all applications and libraries can be seen using `node ./scripts/nx.js graph`.
 
 ## Running applications locally
 
@@ -22,7 +22,7 @@ Nx automatically loads environment variables from [different files](https://nx.d
 
 ## Building docker images
 
-If you want to build a docker image of an application, then you first need to build the application. For example, if you want to build an image for the bot, then first use `node ./scripts/nx.js build bot` to build it and then use `docker build -f ./Dockerfile -t bot --build-arg SOURCE_DIR="./dist/apps/bot" --build-arg VERSION="0.0.1" .` in the root of the repository to build an image. The `SOURCE_DIR` build arg is used to define where the built source code is located, and the `VERSION` build arg is used to set the version field in the package.json file. All applications use the same Dockerfile.
+All applications use the same Dockerfile, and the application is built as part of building the image. For example, to build an image for the bot, use `docker build -t bot --build-arg APP=bot --build-arg VERSION="0.0.1" .` in the root of the repository. The `APP` build arg is the name of the application, and the optional `VERSION` build arg sets the version field in the package.json file.
 
 ## Contributing
 
