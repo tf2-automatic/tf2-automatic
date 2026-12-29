@@ -12,12 +12,12 @@ The data in Redis and in the object storage is a working copy. The applications 
 
 Your custom application must be able to recover from lost data:
 
-- Generate prices and desired listings outside the system, and add them again if they are missing. If you set prices manually, keep your own copy.
-- Add the tokens and agents of the bptf-manager again.
+- Generate prices outside the system, and add them again if they are missing. If you set prices manually, keep your own copy.
+- If you use the [bptf-manager](../apps/bptf-manager), add your backpack.tf tokens, agents and desired listings again if they are missing.
 - Regularly compare the trades that you expect with the offers of the bot, because queued jobs and events can be lost.
 - Before you queue a trade again, make sure that the offer was not already accepted. The bot-manager only finds identical offers that are still active.
 
-Bots and inventories are loaded again automatically or when they are needed. If the TF2 schema is missing, force an update using the API of the item-service. If poll data is lost, the bot can publish offers again that it already published. This is one more reason why your application must work correctly if it receives the same event twice.
+Bots and inventories are loaded again automatically or when they are needed. If the TF2 schema is missing, force an update using the API of the item-service. If poll data is lost, the bot can publish offers again that it already published.
 
 Redis must use the `noeviction` memory policy. With other policies, Redis deletes single keys when its memory is full. The applications do not expect this, and it can break the job queues.
 
@@ -39,7 +39,7 @@ Each bot sends heartbeats to the bot-manager at a fixed interval. If a bot stops
 
 ## Caching
 
-The bot-manager caches inventories and escrow durations (how many days Steam holds a trade). This makes responses faster and sends fewer requests to Steam. The cached data expires after some time, so that it does not get too old.
+The bot-manager caches inventories and escrow durations (how many days Steam holds a trade). This makes responses faster and sends fewer requests to Steam. The cached data expires after some time.
 
 ## How changes to offers are published
 
@@ -47,6 +47,6 @@ Your application needs to know when an offer is received, accepted or changed in
 
 The bot gets its offers from Steam at a fixed interval. It also gets them when something happens, for example when it accepts a confirmation or when Steam notifies it about a new offer. For each offer, the bot compares the current state with the last state that it published. If they are different, it publishes an event. If publishing fails, the bot tries again later.
 
-Because of this, a change is always published, but it can be published more than once.
+Because of this, the same change can be published more than once.
 
-The bot-manager and the item-service work differently. When they change data in Redis, for example a cached inventory or a price, they save the event in Redis together with the change, and then publish it from there. This is called a transactional outbox.
+The bot-manager and the item-service work differently. When they change a bot, a cached inventory or a price in Redis, they save the event together with the change, and then publish it from there. This is called a transactional outbox.

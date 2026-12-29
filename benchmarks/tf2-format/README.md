@@ -11,7 +11,7 @@ Do these steps before you run a benchmark:
 
 ## Item parsers
 
-To run the Econ, TF2, or Bptf parser benchmarks, use the following command `pnpm ts-node <econ/tf2-gc/tf2-api/bptf>-parser.ts <item-service-url>` where you replace `<item-service-url>` with the URL of the item-service. Run the item-service on port 3003, because the scripts always use this port to look up spells and strange parts.
+To run a parser benchmark, use `pnpm ts-node <econ/tf2-gc/tf2-api/bptf>-parser.ts <item-service-url>`. Replace `<item-service-url>` with the URL of the item-service. Run the item-service on port 3003, because the scripts always use this port to look up spells and strange parts.
 
 You also need to create a file called `<econ/tf2-gc/tf2-api/bptf>-data.json` with the econ or tf2 items for the benchmark. The `tf2-gc` benchmark is an exception, because it reads `tf2-data.json`.
 

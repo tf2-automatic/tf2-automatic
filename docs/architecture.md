@@ -1,6 +1,10 @@
 # Architecture
 
-TF2 Automatic consists of separate applications that you use together. The main ones are the [bot](../apps/bot), the [bot-manager](../apps/bot-manager/) and the [item-service](../apps/item-service). The [bptf-manager](../apps/bptf-manager) is different, because you can also use it without the rest of the system.
+TF2 Automatic is a platform to build trading bots. It does all communication with Steam and backpack.tf, so that your custom application does not have to.
+
+For example, it logs in to Steam, tries again when a request fails, keeps track of offers, and follows the rate limits of backpack.tf. Every trading bot needs this, so you do not have to write it again and can focus on your trading logic.
+
+It consists of separate applications that you use together. The main ones are the [bot](../apps/bot), the [bot-manager](../apps/bot-manager/) and the [item-service](../apps/item-service). The [bptf-manager](../apps/bptf-manager) is different, because you can also use it without the rest of the system.
 
 The applications communicate using HTTP APIs and events. They send the events to [RabbitMQ](https://www.rabbitmq.com/), and any application can receive them from there, including your own.
 
@@ -9,10 +13,6 @@ Every application has Swagger documentation for its HTTP API. To see it, run the
 ## Overview
 
 ![Overview diagram](./diagrams/overview.svg)
-
-TF2 Automatic is a platform to build trading bots. It does all communication with Steam and backpack.tf, so that your custom application does not have to.
-
-For example, it logs in to Steam, tries again when a request fails, keeps track of offers, and follows the rate limits of backpack.tf. Every trading bot needs this, so you do not have to write it again and can focus on your trading logic.
 
 The diagram shows the applications and the main libraries in this repository, and what they connect to. An arrow means that one part uses the other. The diagram is simplified, so the sections below describe the details. The [inventories and trades](features.md) page shows step by step how inventories are loaded and how trades are sent.
 

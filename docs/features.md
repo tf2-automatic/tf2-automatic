@@ -4,7 +4,9 @@ This page explains how to load inventories, how to manage trades, and how to saf
 
 ## Inventories
 
-Use the bot-manager to load inventories. It chooses a bot to load the inventory from Steam, tries again if the request fails, and caches the result. By default, an inventory stays in the cache for 10 minutes.
+Use the bot-manager to load inventories as Steam returns them. If you want TF2 items that are already parsed, use the item-service instead. It loads the inventories using the bot-manager.
+
+The bot-manager chooses a bot to load the inventory from Steam, tries again if the request fails, and caches the result. By default, an inventory stays in the cache for 10 minutes.
 
 There are two ways to get an inventory from the bot-manager.
 
@@ -49,7 +51,7 @@ These are the types of jobs:
 - `CONFIRM` - Accept the mobile confirmation of an offer
 - `COUNTER` - Answer an offer with a different offer
 - `DELETE` - Decline an offer that the bot received, or cancel an offer that it sent
-- `REFRESH` - Get the current state of an offer from Steam
+- `REFRESH` - Get the current state of an offer from Steam, and publish it again even if it did not change
 
 ### Send a trade
 
@@ -62,7 +64,7 @@ These are the types of jobs:
 
 To know which offer belongs to your job, use `trades.completed`. It contains the job, with the id that you got in step 1, and the offer that was sent. All later events contain the offer, so use the id of the offer from then on.
 
-`trades.completed` only means that the job is done. The other person accepted the offer when you receive `trades.changed` and the state of the offer is `Accepted`.
+`trades.completed` only means that the job is done. The other person accepted the offer when you receive `trades.changed` and the `state` of the offer is `3` ([`Accepted`](https://github.com/DoctorMcKay/node-steam-tradeoffer-manager/blob/master/resources/ETradeOfferState.js)).
 
 If a job fails, the bot-manager publishes `trades.failed` and tries again. If it can't try again, it publishes `trades.error` instead. See the [list of events](events.md) for the contents of each event.
 
@@ -76,7 +78,7 @@ To prevent this, add an `X-Idempotency-Key` header with a unique value to `POST`
 - The bot remembers a key for one hour, and forgets all keys when it restarts.
 - If the first request failed with a 5xx error, the result is not saved, so the bot tries again.
 
-Only the bot supports this header. If you send trades using the bot-manager, you do not need it for the requests to the bot, because the bot-manager adds the key when it creates an offer.
+Only the bot supports this header. If you send trades using the bot-manager, you do not need it, because the bot-manager adds the key itself when it creates an offer.
 
 ## Continue reading
 

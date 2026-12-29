@@ -12,7 +12,7 @@ The commands in this guide use `node ./scripts/nx.js`. This is a small wrapper f
 
 This is a normal TypeScript project, so you can use any editor, for example Neovim or Visual Studio Code. If you use Visual Studio Code, there is a list of [recommended extensions](./.vscode/extensions.json).
 
-The project uses [pnpm](https://pnpm.io/) instead of npm. You can find the required versions of Node.js and pnpm in [package.json](./package.json). Install the dependencies using `pnpm install`.
+The project uses [pnpm](https://pnpm.io/) instead of npm. You can find the required versions of Node.js and pnpm in [package.json](./package.json). Fork and clone the repository, and then install the dependencies using `pnpm install`.
 
 To test the setup, build everything using `node ./scripts/nx.js run-many -t build --all`. To see a graph of all applications and libraries, use `node ./scripts/nx.js graph`.
 
@@ -61,7 +61,6 @@ In the pull request, describe what you tested live and what you could not test. 
 
 - The `libs/*-data` libraries and `libs/tf2-format` are published to npm. A change to their exports can break projects that use them.
 - Some dependencies are different from the versions on npm. The changes are in [patches](./patches) and [.pnpmfile.cjs](./.pnpmfile.cjs). Look there before you upgrade or debug a dependency.
-- The output of the `tf2-format` library must be correct, and the library must stay fast. See [changes to tf2-format](#changes-to-tf2-format).
 
 ## Releases in your fork
 
