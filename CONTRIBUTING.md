@@ -39,7 +39,7 @@ The pre-commit hook lints the projects that your changes affect. CI builds and t
 
 ### End-to-end tests
 
-The projects `queue-e2e` and `bptf-manager-e2e` test against a real Redis server. Use `node ./scripts/nx.js e2e queue-e2e` to run one of them. The tests need Docker, and they start and remove their own services. Before you run them, stop the services from `docker compose up -d`, because both use port 6379.
+Some applications and libraries have end-to-end tests. These tests use Docker Compose to start real services, for example Redis, and remove them when the tests are done. CI runs them, and you can also run them locally using `node ./scripts/nx.js e2e <project>-e2e`. Before you run them, stop the services from `docker compose up -d`, because they can use the same ports.
 
 ### Live tests
 
