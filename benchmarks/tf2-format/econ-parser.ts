@@ -134,13 +134,11 @@ const itemLoader = new DataLoader<string, number | null>(
 
 const spellLoader = new DataLoader<string, Spell | null>(
   ([spell]) => {
-    return axios
-      .get(itemServiceUrl + '/schema/spells/' + spell)
-      .then((res) => {
-        const result: Spell = [res.data.attribute, res.data.value];
-        cache.set('spell:' + spell, result);
-        return [result];
-      });
+    return axios.get(itemServiceUrl + '/schema/spells/' + spell).then((res) => {
+      const result: Spell = [res.data.attribute, res.data.value];
+      cache.set('spell:' + spell, result);
+      return [result];
+    });
   },
   {
     batch: false,
