@@ -110,6 +110,8 @@ Before you add a feature, think about who needs it:
 - If other people can use it, add it to this project. Make it general, so that it is useful for more than one trading bot.
 - If only your bot needs it, add it to your own application. Examples are trading logic, chat commands and messages to other services.
 
+The [item-service](./apps/item-service) is a good example. It uses the APIs and events of the bots and the bot-manager, like a custom application does. It is part of the platform because it solves problems that everyone who trades TF2 items has. For example, it parses items, and it stores a pricelist with prices and stock limits. It does not decide which trades to accept, because that is different for each trading bot.
+
 If your own application needs an API or event that does not exist, add the API or event to this project. Keep the rest of the feature in your own application.
 
 We do this to keep the applications small. An application with many special features is slow, unreliable and difficult to change.
