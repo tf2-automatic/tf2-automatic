@@ -1,6 +1,6 @@
 # Features
 
-This page explains how to load inventories, how to manage trades, and how to safely send a request again.
+This page explains how to load inventories, how to manage trades, and how to safely send a request again. For all requests that you can make, see the [API documentation](usage.md#apis).
 
 ## Inventories
 
@@ -40,7 +40,7 @@ When a bot gets a new TF2 item without a trade, the item is not added, because T
 
 ## Trades
 
-The bot-manager handles trades using a queue of jobs. If a job fails, the bot-manager tries again. You can add a job even if the bot is offline, and the job runs when the bot is back.
+The bot-manager handles trades using a queue of jobs. If a job fails, the bot-manager tries again. You can add a job even if the bot is offline. The job waits for the bot, but it fails if it is older than `maxTime`, which is 2 minutes by default. See the [retry options](design.md#queues).
 
 These are the types of jobs:
 
@@ -61,6 +61,8 @@ These are the types of jobs:
 4. When the state of the offer changes, for example because the other person accepts it, the bot publishes `trades.changed`.
 
 To know which offer belongs to your job, use `trades.completed`. It contains the job, with the id that you got in step 1, and the offer that was sent. All later events contain the offer, so use the id of the offer from then on.
+
+`trades.completed` only means that the job is done. The other person accepted the offer when you receive `trades.changed` and the state of the offer is `Accepted`.
 
 If a job fails, the bot-manager publishes `trades.failed` and tries again. If it can't try again, it publishes `trades.error` instead. See the [list of events](events.md) for the contents of each event.
 

@@ -9,7 +9,7 @@ Many different features depend on queueing, such as sending trades or loading in
 The retry options are defined by `RetryOptions` in [jobs.ts](../libs/common-data/src/lib/jobs.ts). Different retry strategies can be used, and different delays and timings can be used.
 
 - strategy: Affects how the wait time is calculated when an attempt fails.
-- maxTime: The maximum time that the job is allowed to be in the queue. If a job is older than max time then it will be removed.
+- maxTime: The maximum time that the job is allowed to be in the queue. If a job is older than max time then it fails and is removed. The default is 2 minutes.
 - delay: The delay used as part of the retry strategy. It is the minimum delay between attempts, before jitter is applied.
 - maxDelay: The maximum wait time between attempts.
 - jitter: The fraction, from 0 to 1, that the wait time is randomly reduced by. It spreads out retries of jobs that failed at the same time.
@@ -35,7 +35,7 @@ Your custom application must be able to recover from lost data:
 - Regularly compare the trades that you expect with the offers of the bot, because queued jobs and events can be lost.
 - Before you queue a trade again, make sure that the offer was not already accepted. The bot-manager only finds identical offers that are still active.
 
-Bots, inventories and the TF2 schema are loaded again automatically or when they are needed. If poll data is lost, the bot can publish offers again that it already published. This is one more reason why consumers must be idempotent.
+Bots and inventories are loaded again automatically or when they are needed. If the TF2 schema is missing, force an update using the API of the item service. If poll data is lost, the bot can publish offers again that it already published. This is one more reason why consumers must be idempotent.
 
 Redis must use the `noeviction` memory policy. With other policies, Redis deletes single keys when its memory is full. The applications do not expect this, and it can break the job queues.
 

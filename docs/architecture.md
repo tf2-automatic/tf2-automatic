@@ -14,7 +14,7 @@ The diagram shows the applications and the main libraries in this repository, an
 
 ### Custom applications
 
-Custom applications can communicate with the bot and bot-manager, and receive events from RabbitMQ. The custom applications contains business logic to create custom trading logic that uses the APIs and events of the system and its different services.
+Custom applications can communicate with all applications, and receive events from RabbitMQ. The custom applications contains business logic to create custom trading logic that uses the APIs and events of the system and its different services.
 
 ### Bot manager
 
@@ -33,7 +33,7 @@ Under the hood, the bot uses all the "standard" NPM packages used to create a St
 
 Instead of having to write the same boilerplate code, you can use the bot and its APIs..
 
-The bot also saves different files, such as [polldata](https://github.com/DoctorMcKay/node-steam-tradeoffer-manager/wiki/Polling#poll-data), item descriptions, and sentry files. It can be configured to save these files to either a local folder, or an [S3](https://docs.aws.amazon.com/AmazonS3/latest/userguide/Welcome.html) compatible bucket.
+The bot also saves different files, such as [polldata](https://github.com/DoctorMcKay/node-steam-tradeoffer-manager/wiki/Polling#poll-data), item descriptions, and login tokens. It can be configured to save these files to either a local folder, or an [S3](https://docs.aws.amazon.com/AmazonS3/latest/userguide/Welcome.html) compatible bucket.
 
 ### Item service
 
