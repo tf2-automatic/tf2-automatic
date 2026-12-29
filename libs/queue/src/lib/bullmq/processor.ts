@@ -214,7 +214,7 @@ export abstract class CustomWorkerHost<
       })
       .catch(async (err) => {
         // Check if job will be too old when it can be retried again
-        const delay = customBackoffStrategy(job.attemptsMade, job);
+        const delay = customBackoffStrategy(job.attemptsMade + 1, job);
         const tooOld = job.timestamp < Date.now() + delay - maxTime;
 
         // Only rewrite the error if the job would otherwise have been retried

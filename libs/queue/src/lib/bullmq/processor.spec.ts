@@ -154,6 +154,17 @@ describe('CustomWorkerHost', () => {
     expect(err.message).toBe('Job is too old to be retried');
   });
 
+  it('counts the failed attempt when it checks if the next retry is too late', async () => {
+    const processor = new TestProcessor(new Error('Bot not found'));
+
+    // 5s left, next retry at least 6.4s out
+    await expect(
+      processor.process(
+        makeJob({ timestamp: Date.now() - 115000, attemptsMade: 3 }),
+      ),
+    ).rejects.toThrow('Job is too old to be retried');
+  });
+
   it('keeps an unrecoverable error instead of rewriting it as too old', async () => {
     const processor = new TestProcessor(axios404());
 
