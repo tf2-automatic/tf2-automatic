@@ -26,8 +26,8 @@ services:
     ports:
       - '9000:8333'
     environment:
-      AWS_ACCESS_KEY_ID: minioadmin
-      AWS_SECRET_ACCESS_KEY: minioadmin
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
       S3_BUCKET: tf2-automatic
     healthcheck:
       test: ['CMD', 'curl', '-f', 'http://localhost:8333/healthz']
