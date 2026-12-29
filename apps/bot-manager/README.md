@@ -12,7 +12,7 @@ The bot-manager keeps track of all bots, and uses them to send trades and load i
 
 ## API
 
-To see the Swagger documentation of the HTTP API, run the application and open `/docs`, for example `http://localhost:3000/docs`.
+To see the Swagger documentation of the HTTP API, run the application and open `/docs` on its port.
 
 ## Prerequisites
 

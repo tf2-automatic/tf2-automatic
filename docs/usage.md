@@ -4,7 +4,13 @@ This page explains how to use the APIs, events and types after you [set up](setu
 
 ## APIs
 
-Every application has [Swagger](https://swagger.io/) documentation for its HTTP API. To see it, run the application and open `/docs` on its port, for example `http://localhost:3000/docs`. The page lists all requests of that application, and you can also send requests from it.
+Every application has [Swagger](https://swagger.io/) documentation for its HTTP API. To see it, run the application and open `/docs` on its port. The page lists all requests of that application, and you can also send requests from it.
+
+If you use the sample from the [setup](setup.md), these are the addresses:
+
+- bot: `http://localhost:3000/docs`
+- bot-manager: `http://localhost:3001/docs`
+- item-service: `http://localhost:3003/docs`
 
 ## Events
 

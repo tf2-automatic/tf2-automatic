@@ -1,6 +1,6 @@
 # TF2 Automatic
 
-An open-source platform to automate Team Fortress 2 trading. It is made up of separate applications that communicate using HTTP APIs and events. You can run many bots, and add your own applications.
+An open-source platform to build Team Fortress 2 trading bots. It does all communication with Steam and backpack.tf, so that you only write your own trading logic.
 
 ## Highlights
 
@@ -9,7 +9,6 @@ An open-source platform to automate Team Fortress 2 trading. It is made up of se
 - Send and accept trade offers, and get an event when an offer changes
 - Use more than one Steam account
 - Receive events using RabbitMQ
-- Add your own trading logic using the APIs and events
 
 ## How does it work?
 

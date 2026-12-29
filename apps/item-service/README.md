@@ -11,7 +11,7 @@ The item-service loads the TF2 schema, converts inventories to a common format, 
 
 ## API
 
-To see the Swagger documentation of the HTTP API, run the application and open `/docs`, for example `http://localhost:3000/docs`.
+To see the Swagger documentation of the HTTP API, run the application and open `/docs` on its port.
 
 ## Prerequisites
 

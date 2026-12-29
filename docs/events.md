@@ -197,7 +197,7 @@ Event made when a job to load an inventory fails and will be tried again.
 
 - `type` - `inventories.failed`
 - `data`
-  - `job` - The job that failed
+  - `job` - The options of the job that failed
   - `error` - Error message
   - `response` - Response body associated with the error. May be null.
 
@@ -209,7 +209,7 @@ Event made when a job to load an inventory fails and will not be tried again.
 
 - `type` - `inventories.error`
 - `data`
-  - `job` - The job that failed
+  - `job` - The options of the job that failed
   - `error` - Error message
   - `response` - Response body associated with the error. May be null.
 
@@ -310,14 +310,14 @@ Event made when the bot sends a trade offer.
 
 ### trades.changed (bot)
 
-Event made when a trade offer changes state.
+Event made when a trade offer changes state, or when you refresh it.
 
 `TRADE_CHANGED_EVENT`
 
 - `type` - `trades.changed`
 - `data`
   - `offer` - The trade offer
-  - `oldState` - The old state of the trade offer. May be null.
+  - `oldState` - The old state of the trade offer. May be null. If you refresh an offer that did not change, it is the same as the current state.
 
 ### trades.confirmation_needed (bot)
 

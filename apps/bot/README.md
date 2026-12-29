@@ -14,7 +14,7 @@ Run one bot for each Steam account, and use them together with the [bot-manager]
 
 ## API
 
-To see the Swagger documentation of the HTTP API, run the application and open `/docs`, for example `http://localhost:3000/docs`.
+To see the Swagger documentation of the HTTP API, run the application and open `/docs` on its port.
 
 ## Events
 
@@ -36,8 +36,8 @@ You configure the bot using environment variables. It uses the shared variables 
 | STEAM_DEFAULT_GAME | App id of the game to play if you did not set a list of games using the API | No |  |
 | WEB_SESSION_REFRESH_INTERVAL | Milliseconds between checks of the Steam web session. The minimum is 60000 | No | 10 minutes |
 | TF2_ENABLED | `false` to not connect to TF2 | No | `true` |
-| TRADE_CANCEL_TIME | Milliseconds before a sent offer that is still active is canceled. If it is not set, offers are not canceled | No |  |
-| TRADE_PENDING_CANCEL_TIME | Milliseconds before a sent offer that still needs a mobile confirmation is canceled. If it is not set, offers are not canceled | No |  |
+| TRADE_CANCEL_TIME | Milliseconds after which a sent offer is canceled if it is still active. If it is not set, offers are not canceled | No |  |
+| TRADE_PENDING_CANCEL_TIME | Milliseconds after which a sent offer is canceled if it still needs a mobile confirmation. If it is not set, offers are not canceled | No |  |
 | TRADE_POLL_INTERVAL | Milliseconds between requests to Steam for the state of recent offers. Use `-1` to disable | No | 30 seconds |
 | TRADE_POLL_FULL_UPDATE_INTERVAL | Milliseconds between requests to Steam for the state of all offers | No | 2 minutes |
 | TRADE_POLL_DATA_FORGET_TIME | Milliseconds before a completed offer that Steam no longer returns is removed from the poll data | No | 14 days |

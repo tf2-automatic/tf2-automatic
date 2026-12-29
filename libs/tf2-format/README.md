@@ -38,7 +38,7 @@ import {
   TF2APIParser,
   TF2APIItem,
   SKU,
-  Item,
+  RequiredItemAttributes,
   InventoryItem,
   ItemsGameItem,
 } from '@tf2-automatic/tf2-format';
@@ -96,7 +96,7 @@ const parsed: InventoryItem = await parser.parse(extracted, context);
 const sku: string = SKU.fromObject(parsed);
 
 // Convert string back into common format
-const object: Item = SKU.fromString(sku);
+const object: RequiredItemAttributes = SKU.fromString(sku);
 ```
 
 This example demonstrates how to define a schema, create a parser using that schema, and convert between item formats and SKUs.

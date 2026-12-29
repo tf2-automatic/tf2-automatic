@@ -84,4 +84,4 @@ Locks in Redis prevent two processes from changing the same data at the same tim
 | LOCK_RETRY_COUNT | Number of times to try again when a lock is taken. Use `-1` for no limit | No | 10 |
 | LOCK_RETRY_DELAY | Milliseconds between attempts to get a lock | No | 200 |
 | LOCK_RETRY_JITTER | Maximum milliseconds that are randomly added to or removed from the retry delay | No | 100 |
-| LOCK_AUTOMATIC_EXTENSION_THRESHOLD | Milliseconds before a lock expires that it is extended. Must be at least 100 less than the lock durations | No | 500 |
+| LOCK_AUTOMATIC_EXTENSION_THRESHOLD | How long before a lock expires it is extended, in milliseconds. Must be at least 100 less than the lock durations | No | 500 |

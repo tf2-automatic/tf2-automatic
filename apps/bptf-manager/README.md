@@ -11,8 +11,17 @@ It works by itself, so you do not need the other TF2 Automatic applications. You
 - Set a priority to choose which listings are created first.
 - Update existing listings before new listings are created, so that they stay up to date.
 - Regularly get the listings from backpack.tf and make sure that they match the desired listings.
-- Try again if a listing can't be created, if the error allows it.
+- Try again when a listing can't be created, if the error allows it.
 - Ask backpack.tf to refresh an inventory, and ask again until it is refreshed.
+
+## Add an account
+
+Do this for each backpack.tf account before you add desired listings:
+
+1. Save the backpack.tf access token of the account using `POST /tokens`.
+2. Register an agent for the account using `POST /agents/<steamid64>/register`. The agent tells backpack.tf that the trading bot is online.
+
+If the account has no agent, the manager saves the desired listings but does not create them on backpack.tf. If you unregister the agent, the manager deletes all listings of the account from backpack.tf.
 
 ## Desired listings
 
@@ -26,7 +35,7 @@ You do not need to keep track of new ids. A buy listing is identified by its ite
 
 ## API
 
-To see the Swagger documentation of the HTTP API, run the application and open `/docs`, for example `http://localhost:3000/docs`.
+To see the Swagger documentation of the HTTP API, run the application and open `/docs` on its port.
 
 ## Prerequisites
 
