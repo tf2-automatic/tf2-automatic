@@ -65,7 +65,9 @@ In the pull request, describe what you tested live and what you could not test. 
 
 ## Releases in your fork
 
-You can use your own version of the project without extra setup, because the release workflow also works in a fork:
+You can fork the project and add your own features. If a change is also useful for others, please submit it to this repository too, so that everyone benefits from it and you do not have to maintain it alone. See [what belongs in this project](#what-belongs-in-this-project).
+
+The release workflow also works in a fork, without extra setup:
 
 1. Fork the repository.
 2. Open the Actions tab of your fork and enable the workflows. GitHub disables them in new forks.
@@ -94,6 +96,17 @@ The commit message decides the version of the next release:
 - Major release: a `feat` or `fix` commit for a breaking change, with a footer that starts with `BREAKING CHANGE:` and describes what breaks
 
 Other types, for example `docs` and `chore`, do not create a release. The short form `feat!:` is not supported yet, so use the footer.
+
+### What belongs in this project
+
+TF2 Automatic is a platform that many different trading bots can use. Each application has a specific scope, and the APIs and events exist so that you can build everything else outside of it.
+
+Before you add a feature, ask if it is useful for other people who use the platform:
+
+- If it is, add it here in a general way, so that everyone benefits from it. For example, add a new API, a new event or a new option.
+- If it is specific to your bot, put it in your own application. Examples are trading logic, chat commands, and sending messages to another service.
+
+If an application gets a feature for every specific need, it becomes difficult to change, slow and unreliable. If your own application can't do something because an API or event is missing, add that API or event, and not the specific feature.
 
 ### Create an issue first
 

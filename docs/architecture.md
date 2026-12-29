@@ -10,13 +10,24 @@ Every application has Swagger documentation for its HTTP API. To see it, run the
 
 ![Overview diagram](./diagrams/overview.svg)
 
-Your custom application does not need to connect to Steam or backpack.tf. TF2 Automatic does that for you. It handles the parts that every trading bot needs, for example logging in to Steam, trying again when a request fails, keeping track of offers and staying within the rate limits of backpack.tf. You do not need to write this code again for each bot, so you can focus on your trading logic.
+TF2 Automatic does all communication with Steam and backpack.tf, so that your custom application does not have to. It handles the parts that every trading bot needs, for example logging in to Steam, trying again when a request fails, keeping track of offers and staying within the rate limits of backpack.tf. You do not need to write this code again for each bot, so you can focus on your trading logic.
 
 The diagram shows the applications and the main libraries in this repository, and what they connect to. An arrow means that one part uses the other. The diagram is simplified, so the sections below describe the details. The [inventories and trades](features.md) page shows step by step how inventories are loaded and how trades are sent.
 
 ### Custom applications
 
 A custom application is an application that you write. It contains your trading logic, for example which offers to accept. It uses the HTTP APIs of the other applications, and receives their events from RabbitMQ. You can write it in any programming language.
+
+Do:
+
+- Put your trading logic, and everything else that is specific to you, in your own application.
+- Use the APIs to do something, and use the events to know when something happened.
+- If something is missing in the APIs or events, [create an issue](../CONTRIBUTING.md#create-an-issue-first).
+
+Do not:
+
+- Do not call Steam or backpack.tf from your own application. If you need to, you are most likely doing something wrong, or an API is missing. The applications also can't handle retries and rate limits for requests that they do not know about.
+- Do not change the applications to add your own trading logic or integrations. Your version becomes different from this repository, and each update becomes more difficult.
 
 ### Bot manager
 
