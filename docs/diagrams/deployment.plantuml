@@ -1,32 +1,70 @@
 @startuml Overview diagram
 
-skinparam linetype ortho
-skinparam nodesep 50
-skinparam ranksep 50
+skinparam shadowing false
+skinparam defaultFontName sans-serif
+skinparam roundCorner 12
+skinparam ArrowColor #555555
+skinparam ArrowThickness 1.3
+skinparam rectangle {
+  BorderColor #9AA5B1
+  FontColor #333333
+}
+skinparam agent {
+  BackgroundColor #DCEBFA
+  BorderColor #4A7FB5
+}
+skinparam collections {
+  BackgroundColor #DCEBFA
+  BorderColor #4A7FB5
+}
+skinparam cloud {
+  BackgroundColor #EEEEEE
+  BorderColor #888888
+}
+skinparam queue {
+  BackgroundColor #FCE9D4
+  BorderColor #C98A45
+}
+skinparam database {
+  BackgroundColor #FCE9D4
+  BorderColor #C98A45
+}
+skinparam folder {
+  BackgroundColor #FCE9D4
+  BorderColor #C98A45
+}
 
-actor "custom application" as client
+agent "Custom application" as client #FFFFFF
 
-rectangle "TF2 Automatic" as system {
+rectangle "Applications" as apps #F7FAFD {
+  agent "bptf-manager" as bptf_manager
   agent "item-service" as item_service
   agent "bot-manager" as bot_manager
   collections "bot" as bot
 }
 
-rectangle "Infrastructure" as infrastructure {
-  queue "RabbitMQ" as rabbitmq
-  database "Redis" as redis
-  folder "object storage" as storage
-}
-
+cloud "backpack.tf" as backpack_tf
 cloud "Steam" as steam
 
-client -down-> system
-item_service -right-> bot_manager
+rectangle "Infrastructure" as infrastructure #FFFBF5 {
+  queue "RabbitMQ" as rabbitmq
+  database "Redis" as redis
+  folder "Object storage" as storage
+}
+
+client -down-> apps
+item_service -down-> bot_manager
+item_service -down-> bot
+bptf_manager -down[hidden]- bot_manager
+bptf_manager -right[hidden]- item_service
 bot_manager -right-> bot
+bptf_manager -left-> backpack_tf
 bot -right-> steam
-system -down-> infrastructure
+apps -down-> infrastructure
 
 rabbitmq -right[hidden]- redis
 redis -right[hidden]- storage
-
+bot_manager -down[hidden]- rabbitmq
+bot_manager -down[hidden]- redis
+bot -down[hidden]- storage
 @enduml

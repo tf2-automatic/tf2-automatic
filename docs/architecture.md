@@ -10,7 +10,7 @@ In order to better understand the communication between applications, the follow
 
 ![Deployment diagram](./diagrams/deployment.svg)
 
-Diagram of the core architecture. An arrow means that one part uses the other. The diagram is simplified, so the sections below describe the details. It does not show the [backpack.tf manager](#backpacktf-manager), because that application works on its own. The [features](features.md) page shows step by step how inventories are loaded and how trades are sent.
+The diagram shows the applications in this repository and what they connect to. An arrow means that one part uses the other. The diagram is simplified, so the sections below describe the details. The [features](features.md) page shows step by step how inventories are loaded and how trades are sent.
 
 ### Custom applications
 
@@ -52,6 +52,16 @@ The [backpack.tf manager](../apps/bptf-manager) is an optional and standalone ap
 ### RabbitMQ
 
 RabbitMQ is a message broker that allows for messages to be published and routed to different queues. Applications can consume the messages in the queue. Examples on how to use RabbitMQ can be found [here](https://www.rabbitmq.com/tutorials/tutorial-one-javascript.html).
+
+## Libraries
+
+The repository also contains [libraries](../libs). These are published to npm, so you can use them in a custom application:
+
+- [bot-data](../libs/bot-data), [bot-manager-data](../libs/bot-manager-data), [bptf-manager-data](../libs/bptf-manager-data) and [item-service-data](../libs/item-service-data) contain the types and constants for the API of each application. If the application publishes events, the library contains those too.
+- [common-data](../libs/common-data) contains types that the other data libraries share.
+- [tf2-format](../libs/tf2-format) converts TF2 items between different formats.
+
+The other libraries contain code that the applications share, such as configuration, events, storage and job queues.
 
 ## Continue reading
 
