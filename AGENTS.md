@@ -17,6 +17,8 @@
 
 ## Issues and pull requests
 
+Keep issues, pull requests and comments specific and short. Before you write one, read [Communication](./CONTRIBUTING.md#communication).
+
 GitHub only shows the issue forms on its website. If you create an issue in another way, use the matching form in [.github/ISSUE_TEMPLATE](./.github/ISSUE_TEMPLATE). Write each `label` as a heading, and set the issue type to the `type` of the form.
 
 For the description of a pull request, use the [pull request template](./.github/pull_request_template.md).

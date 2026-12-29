@@ -67,4 +67,4 @@ body:
   - type: textarea
     attributes:
       label: 'Additional information'
-      description: 'Anything else relevant? eg: Logs, OS version, NodeJS version, environment etc.'
+      description: 'Anything else relevant? If there is an error, include the stack trace. eg: Logs, OS version, NodeJS version, environment etc.'

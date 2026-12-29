@@ -116,11 +116,18 @@ Before you fix a bug or add a feature, we prefer that you create an [issue](http
 
 You do not need an issue for small changes, for example a typo in the documentation. If you have a question, ask it on the [Discord server](https://discord.com/invite/dhd2EpbKyn).
 
+### Communication
+
+These rules apply to everyone, and also to AI agents that write for you:
+
+- Be respectful, concise and precise in issues, pull requests and comments.
+- Describe one specific problem in each issue. If there is an error, include the full error message, the stack trace and the relevant logs. Remove passwords and tokens from them first.
+- Keep each pull request focused on one change. If it becomes large, split it into smaller pull requests.
+- Only write a comment if it adds something new, for example an answer or more details about a bug.
+
 ### Using AI agents
 
-You can use AI coding agents, for example Claude Code or Codex, to work on this project. They can read [AGENTS.md](./AGENTS.md), which tells them which documentation to read.
-
-You are responsible for the changes that you submit. Before you create a pull request, read all the changes, make sure that you understand them, and [test them](#testing-changes) yourself.
+We welcome contributions that are made with AI agents, but we do not want to review AI slop. You choose how your agent works and which tools it uses. The [AGENTS.md](./AGENTS.md) file only tells it where to find context, for example the documentation and the templates.
 
 ### Create a pull request
 
