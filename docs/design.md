@@ -4,7 +4,7 @@ This page describes the main design patterns of the system. Some of them affect 
 
 ## Events
 
-The applications publish an event when something changes, so your application does not need to ask for changes regularly. The same event can be published more than once, so your application must handle this correctly. For example, if you receive the same accepted offer twice, only handle it once.
+The applications publish an event when something changes. Events are delivered at least once, so your application must be idempotent. For example, if you receive the same accepted offer twice, only handle it once.
 
 ## Asynchronous jobs
 
