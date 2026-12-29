@@ -1,6 +1,6 @@
 # Architecture
 
-TF2 Automatic is made up of separate applications. They are made to be used together. The main ones are the [bot](../apps/bot), the [bot-manager](../apps/bot-manager/) and the [item-service](../apps/item-service).
+TF2 Automatic is made up of separate applications. They are made to be used together. The main ones are the [bot](../apps/bot), the [bot-manager](../apps/bot-manager/) and the [item-service](../apps/item-service). The [bptf-manager](../apps/bptf-manager) is different, because you can also use it without the rest of the system.
 
 The applications communicate using HTTP APIs and events. They send the events to [RabbitMQ](https://www.rabbitmq.com/), and any application can receive them from there, including your own.
 
@@ -43,7 +43,7 @@ The item-service needs the bot-manager and at least one running bot, because it 
 
 ### Backpack.tf manager
 
-The [bptf-manager](../apps/bptf-manager) manages listings on [backpack.tf](https://backpack.tf/) for one or more accounts. You use its HTTP API to choose the listings that you want, and it creates, updates and deletes listings on backpack.tf to match. It does not use the bot, the bot-manager or RabbitMQ.
+The [bptf-manager](../apps/bptf-manager) manages listings on [backpack.tf](https://backpack.tf/) for one or more accounts. You use its HTTP API to choose the listings that you want, and it creates, updates and deletes listings on backpack.tf to match. It does not use the other applications or RabbitMQ, so you can also use it with a trading bot that is not built with TF2 Automatic.
 
 ### Redis
 
