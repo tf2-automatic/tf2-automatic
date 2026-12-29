@@ -1,4 +1,3 @@
-import { RedisModule } from '@liaoliaots/nestjs-redis';
 import { Module } from '@nestjs/common';
 import { DiscoveryModule } from '@nestjs/core';
 import { BotStatus, OfflineBotJobsService } from '@tf2-automatic/queue';
@@ -9,7 +8,6 @@ import { HeartbeatsProcessor } from './heartbeats.processor';
 
 @Module({
   imports: [
-    RedisModule,
     DiscoveryModule,
     BullModule.registerQueue({
       name: 'heartbeats',
