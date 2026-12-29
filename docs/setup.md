@@ -2,13 +2,13 @@
 
 ## Minimum setup
 
-The minimum setup, consists of a bot and RabbitMQ.
+The minimum setup is one bot and RabbitMQ.
 
-RabbitMQ can be set up locally using Docker. See the [docker compose file](../apps/bot/docker-compose.yml).
+You can run RabbitMQ locally using Docker. See the [docker compose file](../apps/bot/docker-compose.yml).
 
-The bot is configured using environment variables. See the [list of environment variables](../apps/bot/README.md#configuration).
+You configure the bot using environment variables. See the [bot README](../apps/bot/README.md#configuration) and the [shared configuration](configuration.md) for all of them.
 
-As a minimum, you need to set the following environment variables. If you do not use the Docker image, also set `NODE_ENV` and `PORT`.
+You must set at least these environment variables. If you do not use the Docker image, also set `NODE_ENV` and `PORT`.
 
 - STEAM_USERNAME
 - STEAM_PASSWORD
@@ -19,22 +19,22 @@ As a minimum, you need to set the following environment variables. If you do not
 - RABBITMQ_USERNAME
 - RABBITMQ_PASSWORD
 - RABBITMQ_VHOST
-- STORAGE_TYPE - Choose "local"
-- STORAGE_LOCAL_PATH - Full path to folder with where files will be saved
+- STORAGE_TYPE - Use `local`
+- STORAGE_LOCAL_PATH - Full path to the folder where files are saved
 
-A sample docker compose file can be found [here](../examples/minimum-setup/).
+See the [sample docker compose file](../examples/minimum-setup/).
 
 ## Recommended setup
 
-The recommended setup consists of one or more bots, the bot manager, Redis, RabbitMQ, and an S3 bucket.
+The recommended setup is one or more bots, the bot-manager, Redis, RabbitMQ and an S3 compatible bucket.
 
-A sample docker compose file can be found [here](../examples/recommended-setup/).
+See the [sample docker compose file](../examples/recommended-setup/).
 
 ### Move from MinIO to SeaweedFS
 
 Earlier versions of the sample used MinIO, but its Docker images are no longer available. The sample now uses SeaweedFS, which starts with an empty bucket. If you have data in MinIO, copy it before you start the bots:
 
-1. Stop the bots and the item service. Keep the `minio` container running.
+1. Stop the bots and the item-service. Keep the `minio` container running.
 2. Update the compose file, and then run `docker compose up -d seaweedfs`. Do not use `--remove-orphans`, because it removes the `minio` container.
 3. Copy the data. Replace `<network>` with the Docker network of the project, and replace the credentials if you changed them:
 

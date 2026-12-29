@@ -1,55 +1,43 @@
 # bptf-manager
 
-The backpack.tf manager is responsible for interacting with backpack.tf with the focus of managing listings. It is a standalone application that can be used as a replacement for directly managing listings using the backpack.tf APIs.
+The bptf-manager manages listings on backpack.tf. It is a standalone application, so you can use it without the other applications. Use it instead of managing listings directly with the backpack.tf APIs.
 
 ## Features
 
-- Simple API for managing multiple accounts on backpack.tf
-- Efficiently manage thousands of listings using [desired listings](#desired-listings)
-- Ability to prioritize listings to be created before other listings
-- Prioritizes updating listings over creating new listings to ensure listings are up to date
-- Periodically gets listings from backpack.tf and ensures that they match the desired listings
-- Handles listing errors when creating listings and retries if possible
-- Repeatedly requests inventories to be refreshed until they are
-- Uses the newest backpack.tf APIs
+- Manage multiple backpack.tf accounts using one API.
+- Manage thousands of listings using [desired listings](#desired-listings).
+- Set a priority to choose which listings are created first.
+- Update existing listings before new listings are created, so that they stay up to date.
+- Regularly get the listings from backpack.tf and make sure that they match the desired listings.
+- Try again if a listing can't be created, if the error allows it.
+- Ask backpack.tf to refresh an inventory, and ask again until it is refreshed.
 
 ## Desired listings
 
-A desired listing is a listing that you want to create on backpack.tf. It can be very tedious to manage listings on backpack.tf. Instead of you manually creating and deleting listings on backpack.tf, you create and delete desired listings. The manager creates and deletes the listings on backpack.tf for you based on your desired listings.
+A desired listing is a listing that you want to have on backpack.tf. You add and delete desired listings, and the manager creates and deletes the listings on backpack.tf to match.
 
-A desired listing contains the raw listing object that will be sent to backpack.tf to create a listing. It is important to note that the manager does not validate the raw listing objects, it simply attempts to create it using the backpack.tf API and keeps track of the results; be it a new listing, or an error. Because of this, it is very easy to modify existing programs to use the manager and its APIs instead of directly using the backpack.tf APIs.
+A desired listing contains the listing object that the manager sends to backpack.tf. The manager only does basic validation of this object, for example that the currencies are valid. It then tries to create the listing, and saves the result, which is a new listing or an error. The object has the same format as in the backpack.tf API, so it is easy to change an existing program to use the manager.
 
-The manager never deletes desired listings unless you tell it to using the API. This means that if you create a desired listing for an item you would like to sell, then you need to tell the manager to delete the desired listing when you sell the item.
+The manager never deletes desired listings unless you tell it to using the API. For example, if you add a desired listing for an item that you want to sell, you must delete the desired listing when the item is sold.
 
-A desired listing is internally id'd using a hash of either the item object for buy listings or the item id for sell listings. The item object, or item id, is used as the id for a desired listing. This means that you don't need to keep track of new ids to manage the listings. But as a side-effect it also means that you should be consistent in using the v1 or v2 item formats when creating buy orders.
+You do not need to keep track of new ids. A buy listing is identified by its item object, and a sell listing is identified by its item id. Because of this, always use the same item format (v1 or v2) for buy listings. If you use both formats for the same item, the manager handles them as two different listings.
 
 ## Prerequisites
 
-The manager needs a standalone Redis server or sentinel with `noeviction` memory policy.
+The bptf-manager needs a Redis server. It can be standalone or use sentinel, and must use the `noeviction` memory policy.
 
 ## Configuration
 
-The manager is configured using environment variables. Below is a list of the environment variables.
+You configure the bptf-manager using environment variables. It uses the shared variables for [general](../../docs/configuration.md#general), [Redis](../../docs/configuration.md#redis) and [locks](../../docs/configuration.md#locks). It also has these variables:
 
 | Environment variable | Description | Required | Default |
 |---|---|---|---|
-| DEBUG | Enable/disable debugging logging | No | `false` |
-| NODE_ENV | `development`, `production` or `test`. The Docker image sets it to `production` | Yes |  |
-| PORT | Port of the HTTP API. The Docker image sets it to `3000` | Yes |  |
-| KEEP_ALIVE_TIMEOUT | Milliseconds that an idle HTTP connection stays open | No | 1 minute |
-| REDIS_TYPE | Type of the Redis server (standalone or sentinel) | No | `standalone` |
-| REDIS_HOST | Address of the Redis server | If "standalone" Redis type |  |
-| REDIS_PORT | Port of the Redis server | If "standalone" Redis type |  |
-| REDIS_SENTINELS | Comma-separated URLs of the sentinels, for example `redis://sentinel-1:26379,redis://sentinel-2:26379` | If "sentinel" Redis type |  |
-| REDIS_SENTINEL_NAME | Name of the master group in the sentinels | If "sentinel" Redis type |  |
-| REDIS_PASSWORD | Password to authenticate with the Redis server. With sentinel, it is the password of the sentinels | No |  |
-| REDIS_DB | Database to use with the Redis server | No |  |
-| REDIS_KEY_PREFIX | A prefix for all keys saved in Redis. The name of the application is added after it | No | `tf2-automatic` |
+| DEBUG | `true` to also write debug messages to the log | No | `false` |
 | AGENTS_REGISTER_INTERVAL | Milliseconds between registrations of each agent with backpack.tf. The minimum is 60000 | No | 5 minutes |
 
 ### Rate limits
 
-The manager limits its requests to backpack.tf separately for each Steam account. It spaces the requests evenly, so 3 requests in a window of 1 minute means at least 20 seconds between requests.
+The manager limits its listing and notification requests to backpack.tf separately for each Steam account. A window is a period of time. The manager spaces the requests evenly, so 3 requests in a window of 1 minute means at least 20 seconds between requests.
 
 | Environment variable | Description | Required | Default |
 |---|---|---|---|
@@ -63,22 +51,6 @@ The manager limits its requests to backpack.tf separately for each Steam account
 | ARCHIVED_LISTINGS_GET_RATE_LIMIT_WINDOW | Length of the window in milliseconds | No | 1 minute |
 | NOTIFICATIONS_GET_RATE_LIMIT_REQUESTS | Number of requests to get notifications in each window | No | 20 |
 | NOTIFICATIONS_GET_RATE_LIMIT_WINDOW | Length of the window in milliseconds | No | 1 minute |
-
-### Locks
-
-Locks in Redis prevent two processes from changing the same data at the same time. The default values are usually fine.
-
-| Environment variable | Description | Required | Default |
-|---|---|---|---|
-| LOCK_DURATION_MULTIPLIER | Number that all lock durations are multiplied by | No | 1 |
-| LOCK_DURATION_SHORT | Milliseconds that a short lock is held before it is extended or expires | No | 2000 |
-| LOCK_DURATION_MEDIUM | Milliseconds that a medium lock is held before it is extended or expires | No | 5000 |
-| LOCK_DURATION_LONG | Milliseconds that a long lock is held before it is extended or expires | No | 10000 |
-| LOCK_DRIFT_FACTOR | Part of the lock duration that is reserved for clock drift | No | 0.01 |
-| LOCK_RETRY_COUNT | Number of times to try again when a lock is taken. Use `-1` for no limit | No | 10 |
-| LOCK_RETRY_DELAY | Milliseconds between attempts to get a lock | No | 200 |
-| LOCK_RETRY_JITTER | Maximum milliseconds that are randomly added to or removed from the retry delay | No | 100 |
-| LOCK_AUTOMATIC_EXTENSION_THRESHOLD | Milliseconds before a lock expires that it is extended. Must be at least 100 less than the lock durations | No | 500 |
 
 ## Examples
 

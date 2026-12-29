@@ -1,27 +1,27 @@
 # TF2 Automatic
 
-An open-source platform for automating Team Fortress 2 trading. Built using microservices and event-driven architecture, and is designed with scalability, reliability, and extensibility in mind.
+An open-source platform to automate Team Fortress 2 trading. It is made up of separate applications that communicate using HTTP APIs and events. You can run many bots, and add your own applications.
 
 ## Highlights
 
-- Control Steam accounts using HTTP API
-- Reliable processing of trade offers and state changes
-- Support for multiple Steam accounts
-- Uses RabbitMQ message broker for events
-- API and events for easy extension and customization
+- Control Steam accounts using an HTTP API
+- Send and accept trade offers, and get an event when an offer changes
+- Use more than one Steam account
+- Receive events using RabbitMQ
+- Add your own trading logic using the APIs and events
 
 ## How does it work?
 
-Using a combination of APIs and events, you can extend and customize the system to meet your specific needs and create highly responsive and customizable trading logic. With the API, you can interact with the system, and the events allows you to handle and respond to changes in real time.
+You write your own application with the trading logic. It uses the APIs to tell the system what to do, for example to send a trade offer. It receives events when something happens, for example when an offer is accepted.
 
 ## Getting started
 
-Check out the [documentation](./docs) and the [getting started](./docs/getting-started.md) guide.
+Read the [getting started](./docs/getting-started.md) guide. All documentation is in the [docs](./docs) folder.
 
 ## Questions
 
-For questions and support please use the [Discord server](https://discord.com/invite/dhd2EpbKyn).
+If you have questions or need help, use the [Discord server](https://discord.com/invite/dhd2EpbKyn).
 
 ## Contributing
 
-This project is built using TypeScript and is open-source and available on GitHub for anyone to use and contribute to. See [contribution guidelines for this project](./CONTRIBUTING.md).
+Anyone can contribute to the project. See the [contributing guide](./CONTRIBUTING.md).
