@@ -32,9 +32,9 @@ The following steps should be used to make changes to the project and submit the
 
 1. **Fork** the repository
 2. **Clone** the fork to your computer
-3. Create a **Branch** from the `dev` branch
+3. Create a **Branch** from the `main` branch
 4. **Commit** changes to your branch (using `pnpm run commit`)
 5. **Push** your work back to your fork
-6. Submit a **Pull request** to the `dev` branch
+6. Submit a **Pull request** to the `main` branch
 
 Note: Be sure to keep your own fork up to date with the upstream repository.
