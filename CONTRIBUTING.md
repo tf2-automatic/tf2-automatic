@@ -10,7 +10,7 @@ All applications and libraries are in this one repository, and [Nx](https://nx.d
 
 This is a normal TypeScript project, so you can use any editor, for example Neovim or Visual Studio Code. If you use Visual Studio Code, there is a list of [recommended extensions](./.vscode/extensions.json).
 
-The project uses [pnpm](https://pnpm.io/) instead of npm. You need Node.js 26 and the pnpm version from the `packageManager` field in [package.json](./package.json). Install the dependencies using `pnpm install`.
+The project uses [pnpm](https://pnpm.io/) instead of npm. You can find the required versions of Node.js and pnpm in [package.json](./package.json). Install the dependencies using `pnpm install`.
 
 To test the setup, build everything using `node ./scripts/nx.js run-many -t build --all`. To see a graph of all applications and libraries, use `node ./scripts/nx.js graph`.
 
