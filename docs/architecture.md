@@ -58,7 +58,7 @@ RabbitMQ receives the events from the applications and puts them in queues. To r
 The repository also contains [libraries](../libs) that you can use if you write your custom application in TypeScript or JavaScript:
 
 - The `*-data` libraries, for example [bot-data](../libs/bot-data), contain the types, URLs and event names for the applications.
-- [tf2-format](../libs/tf2-format) is a fast library to parse TF2 items and convert them between different formats.
+- [tf2-format](../libs/tf2-format) is a fast library to parse TF2 items and convert them between different formats. We recommend it for all TF2 trading projects. It works by itself, so you can also use it without the applications.
 
 The other libraries are only used inside this repository.
 
