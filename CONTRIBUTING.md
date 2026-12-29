@@ -48,6 +48,18 @@ In the pull request, describe what you tested live and what you could not test. 
 - Some dependencies are different from the versions on npm. The changes are in [patches](./patches) and [.pnpmfile.cjs](./.pnpmfile.cjs). Look there before you upgrade or debug a dependency.
 - The `tf2-format` library is optimized for performance. If you change it, run the [benchmarks](./benchmarks/tf2-format) before and after the change.
 
+## Releases in your fork
+
+You can use your own version of the project without extra setup, because the release workflow also works in a fork:
+
+1. Fork the repository.
+2. Open the Actions tab of your fork and enable the workflows. GitHub disables them in new forks.
+3. Push commits to the `main` branch of your fork.
+
+If the commits contain a change that needs a release, for example a `feat` or `fix` commit, the workflow creates a GitHub release in your fork. It also publishes Docker images of the changed applications to `ghcr.io/<your-username>`.
+
+The libraries are not published to npm from a fork, because the npm packages belong to this repository. That job fails, but the release and the Docker images still work.
+
 ## Building docker images
 
 All applications use the same Dockerfile, and the application is built as part of building the image. For example, to build an image for the bot, use `docker build -t bot --build-arg APP=bot --build-arg VERSION="0.0.1" .` in the root of the repository. The `APP` build arg is the name of the application, and the optional `VERSION` build arg sets the version field in the package.json file.
