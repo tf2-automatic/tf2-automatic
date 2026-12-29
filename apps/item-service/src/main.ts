@@ -18,7 +18,6 @@ async function bootstrap() {
 
   const configService: ConfigService<Config> = app.get(ConfigService);
 
-  // Nest exits by signalling itself, which is ignored when node is PID 1 in Docker
   app.enableShutdownHooks([], { useProcessExit: true });
 
   app.useGlobalPipes(
