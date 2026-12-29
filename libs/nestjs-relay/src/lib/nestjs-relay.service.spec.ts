@@ -12,12 +12,13 @@ jest.mock('ts-safe-redis-leader', () => ({
   SafeRedisLeader: jest.fn(() => mockLeader),
 }));
 
+const mockSubscriber = Object.assign(new EventEmitter(), {
+  subscribe: jest.fn(),
+  quit: jest.fn(),
+});
+
 jest.mock('ioredis', () => ({
-  Redis: jest.fn(() => ({
-    subscribe: jest.fn(),
-    on: jest.fn(),
-    quit: jest.fn(),
-  })),
+  Redis: jest.fn(() => mockSubscriber),
 }));
 
 describe('RelayService', () => {
@@ -29,6 +30,8 @@ describe('RelayService', () => {
     jest.spyOn(Logger.prototype, 'error').mockImplementation();
 
     mockLeader.removeAllListeners();
+    mockSubscriber.removeAllListeners();
+    mockSubscriber.subscribe.mockReset();
     mockLeader.elect.mockReset().mockResolvedValue(undefined);
     mockLeader.isLeader.mockReset().mockResolvedValue(true);
     redis.lindexBuffer.mockReset().mockResolvedValue(null);
@@ -46,6 +49,17 @@ describe('RelayService', () => {
     await service.onModuleDestroy();
     jest.useRealTimers();
     jest.restoreAllMocks();
+  });
+
+  it('reads the outbox right away when an event is added', async () => {
+    mockLeader.emit('elected');
+    await jest.advanceTimersByTimeAsync(0);
+    expect(redis.lindexBuffer).toHaveBeenCalledTimes(1);
+
+    const [channel] = mockSubscriber.subscribe.mock.calls[0];
+    mockSubscriber.emit('message', channel, '');
+    await jest.advanceTimersByTimeAsync(0);
+    expect(redis.lindexBuffer).toHaveBeenCalledTimes(2);
   });
 
   it('keeps reading the outbox after a Redis error', async () => {
