@@ -1,6 +1,6 @@
 # Architecture
 
-TF2 Automatic is made up of separate applications. They are made to be used together. The main ones are the [bot](../apps/bot) and the [bot-manager](../apps/bot-manager/).
+TF2 Automatic is made up of separate applications. They are made to be used together. The main ones are the [bot](../apps/bot), the [bot-manager](../apps/bot-manager/) and the [item-service](../apps/item-service).
 
 The applications communicate using HTTP APIs and events. They send the events to [RabbitMQ](https://www.rabbitmq.com/), and any application can receive them from there, including your own.
 
@@ -37,7 +37,7 @@ The bot saves files, for example login tokens, item descriptions and [poll data]
 
 ### Item service
 
-The [item-service](../apps/item-service) keeps the TF2 schema up to date, loads inventories and parses their items into a common format, and stores item prices. The TF2 schema is the list of all items, qualities, effects and more that exist in TF2. Other applications can get this data using the HTTP API of the item-service, and it publishes events when the data changes.
+The [item-service](../apps/item-service) gives you the information about TF2 items that you need to trade them. It keeps the TF2 schema up to date, loads inventories and parses their items into a common format, and stores item prices. The TF2 schema is the list of all items, qualities, effects and more that exist in TF2. Other applications can get this data using the HTTP API of the item-service, and it publishes events when the data changes.
 
 The item-service needs the bot-manager and at least one running bot, because it uses them to load inventories and to get the schema from Steam. It saves the schema files in an S3 compatible bucket.
 
