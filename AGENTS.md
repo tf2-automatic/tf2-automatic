@@ -1,6 +1,6 @@
 # TF2 Automatic
 
-TF2 Automatic is a platform to build trading bots for Team Fortress 2. This file tells you where to find the documentation and templates that you need.
+This file tells you where to find the documentation and templates that you need.
 
 ## Read before you start
 
