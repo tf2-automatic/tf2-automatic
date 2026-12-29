@@ -2,6 +2,15 @@
 
 Thank you for your interest in the project! This guide explains how to set up the project and propose changes.
 
+## Communication
+
+These rules apply to everyone, and also to AI agents that write for you:
+
+- Be respectful, concise and precise in issues, pull requests and comments.
+- Describe one specific problem in each issue. If there is an error, include the full error message, the stack trace and the relevant logs. Remove passwords and tokens from them first.
+- Keep each pull request focused on one change. If it becomes large, split it into smaller pull requests.
+- Only write a comment if it adds something new, for example an answer or more details about a bug.
+
 ## Getting started
 
 All applications and libraries are in this one repository, and [Nx](https://nx.dev/) is used to build, test and run them. If you do not know Nx, read its [documentation](https://nx.dev/getting-started) and [core concepts](https://nx.dev/core-features).
@@ -115,15 +124,6 @@ For example, the [item-service](./apps/item-service) uses the APIs and events of
 Before you fix a bug or add a feature, we prefer that you create an [issue](https://github.com/tf2-automatic/tf2-automatic/issues/new/choose), or find the one that already exists. For a bug, describe what you expected, what happened, and the steps to reproduce it. For a feature, describe the problem that it solves. Then create a pull request that fixes the issue.
 
 You do not need an issue for small changes, for example a typo in the documentation. If you have a question, ask it on the [Discord server](https://discord.com/invite/dhd2EpbKyn).
-
-### Communication
-
-These rules apply to everyone, and also to AI agents that write for you:
-
-- Be respectful, concise and precise in issues, pull requests and comments.
-- Describe one specific problem in each issue. If there is an error, include the full error message, the stack trace and the relevant logs. Remove passwords and tokens from them first.
-- Keep each pull request focused on one change. If it becomes large, split it into smaller pull requests.
-- Only write a comment if it adds something new, for example an answer or more details about a bug.
 
 ### Using AI agents
 

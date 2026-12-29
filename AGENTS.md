@@ -21,7 +21,8 @@ If you want to write a plan file, you can put it in `./plans`. Git ignores this 
 
 Before you write an issue, a pull request or a comment, read these:
 
-- [Contributing](./CONTRIBUTING.md#contributing): what we expect from issues and pull requests, and how to communicate.
+- [Communication](./CONTRIBUTING.md#communication): how to write issues, pull requests and comments.
+- [Contributing](./CONTRIBUTING.md#contributing): what we expect from issues and pull requests.
 - [Issue templates](./.github/ISSUE_TEMPLATE): use the one that matches your issue. Write the name of each field as a heading, for example "Steps to reproduce". If you have push access, set the issue type to the `type` of the template.
 - [Pull request template](./.github/pull_request_template.md): use it for the description of the pull request.
 
