@@ -62,19 +62,23 @@ In the pull request, describe what you tested live and what you could not test. 
 - The `libs/*-data` libraries and `libs/tf2-format` are published to npm. A change to their exports can break projects that use them.
 - Some dependencies are different from the versions on npm. The changes are in [patches](./patches) and [.pnpmfile.cjs](./.pnpmfile.cjs). Look there before you upgrade or debug a dependency.
 
-## Releases in your fork
+## Releases
+
+A push to the `main` branch starts the release workflow automatically. To release from the `dev` branch, start the workflow manually: open the Actions tab, select the Release workflow, click "Run workflow" and select the `dev` branch. This creates a prerelease, for example `v1.2.0-dev.1`.
+
+The workflow only creates a release if there are commits that need one, for example a `feat` or `fix` commit. See [commit messages and releases](#commit-messages-and-releases). It creates a GitHub release and publishes Docker images of the changed applications.
+
+### Releases in your fork
 
 You can fork the project and add your own features. We also welcome pull requests for [features that most trading bots need](#which-features-to-contribute).
 
-The release workflow also works in a fork, without extra setup:
+The release workflow also works in your fork:
 
 1. Fork the repository.
-2. Open the Actions tab of your fork and enable the workflows. GitHub disables them in new forks.
-3. Push commits to the `main` branch of your fork.
+2. Enable GitHub Actions in the Actions tab of your fork. GitHub disables them in new forks.
+3. Push commits to your fork.
 
-If the commits contain a change that needs a release, for example a `feat` or `fix` commit, the workflow creates a GitHub release in your fork. It also publishes Docker images of the changed applications to `ghcr.io/<your-username>`.
-
-The libraries are not published to npm from a fork, because the npm packages belong to this repository. That job fails, but the release and the Docker images still work.
+The Docker images are published to `ghcr.io/<your-username>`. The libraries are not published to npm from a fork, because the npm packages belong to this repository. That job fails, but the release and the Docker images still work.
 
 ## Building docker images
 
