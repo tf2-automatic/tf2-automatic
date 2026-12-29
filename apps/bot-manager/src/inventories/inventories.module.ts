@@ -1,4 +1,3 @@
-import { RedisModule } from '@liaoliaots/nestjs-redis';
 import { Module } from '@nestjs/common';
 import { HeartbeatsModule } from '../heartbeats/heartbeats.module';
 import { InventoriesController } from './inventories.controller';
@@ -11,7 +10,6 @@ import { ClsModule } from 'nestjs-cls';
 
 @Module({
   imports: [
-    RedisModule,
     HeartbeatsModule,
     BullModule.registerQueue({
       name: 'inventories',
