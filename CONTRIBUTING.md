@@ -78,7 +78,7 @@ The release workflow also works in your fork:
 2. Enable GitHub Actions in the Actions tab of your fork. GitHub disables them in new forks.
 3. Push commits to your fork.
 
-The Docker images are published to `ghcr.io/<your-username>`. The libraries are not published to npm from a fork, because the npm packages belong to this repository. That job fails, but the release and the Docker images still work.
+The Docker images are published to `ghcr.io/<your-username>`. The libraries are not published to npm from a fork, because the npm packages belong to this repository. That job fails, but the release and the Docker images still work. To use your version of a library, build it using `pnpm nx build <library>`, and then run `npm pack` in `dist/libs/<library>`. This creates a `.tgz` file that you can install in your project using `npm install <file>`.
 
 ## Building docker images
 
