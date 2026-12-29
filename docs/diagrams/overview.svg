@@ -39,18 +39,10 @@
   <!-- Libraries -->
   <rect class="panel" x="740" y="110" width="160" height="290" rx="10" fill="#f7fcf7"/>
   <text class="title" x="820" y="135">Libraries</text>
-  <rect x="750" y="150" width="140" height="32" rx="7" fill="#ddf0df" stroke="#5a9a62"/>
-  <text x="820" y="171">tf2-format</text>
-  <rect x="750" y="190" width="140" height="32" rx="7" fill="#ddf0df" stroke="#5a9a62"/>
-  <text x="820" y="211">bot-data</text>
-  <rect x="750" y="230" width="140" height="32" rx="7" fill="#ddf0df" stroke="#5a9a62"/>
-  <text x="820" y="251">bot-manager-data</text>
-  <rect x="750" y="270" width="140" height="32" rx="7" fill="#ddf0df" stroke="#5a9a62"/>
-  <text x="820" y="291">bptf-manager-data</text>
-  <rect x="750" y="310" width="140" height="32" rx="7" fill="#ddf0df" stroke="#5a9a62"/>
-  <text x="820" y="331">item-service-data</text>
-  <rect x="750" y="350" width="140" height="32" rx="7" fill="#ddf0df" stroke="#5a9a62"/>
-  <text x="820" y="371">common-data</text>
+  <rect x="750" y="177" width="140" height="44" rx="7" fill="#ddf0df" stroke="#5a9a62"/>
+  <text x="820" y="204">tf2-format</text>
+  <rect x="750" y="289" width="140" height="44" rx="7" fill="#ddf0df" stroke="#5a9a62"/>
+  <text x="820" y="316">*-data</text>
 
   <!-- Infrastructure -->
   <rect class="panel" x="240" y="450" width="440" height="95" rx="10" fill="#fffbf5"/>
