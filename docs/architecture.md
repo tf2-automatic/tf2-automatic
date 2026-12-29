@@ -1,48 +1,89 @@
 # Architecture
 
-TF2 Automatic is made up of different applications with different responsibilities. At its core, there is the [bot](../apps/bot) and [bot-manager](../apps/bot-manager/).
+TF2 Automatic is a platform to build trading bots. It does all communication with Steam and backpack.tf, so that your custom application does not have to.
 
-The applications communicate with each other using HTTP APIs and events. The events are sent to a [RabbitMQ](https://www.rabbitmq.com/) message broker to ensure that anyone who wants the events will receive them. The events that the system generates can also be listened to by custom applications.
+For example, it logs in to Steam, tries again when a request fails, keeps track of offers, and follows the rate limits of backpack.tf. Every trading bot needs this, so you do not have to write it again and can focus on your trading logic.
 
-## Core applications and communications
+It consists of separate applications that you use together. The main ones are the [bot](../apps/bot), the [bot-manager](../apps/bot-manager/) and the [item-service](../apps/item-service). The [bptf-manager](../apps/bptf-manager) is different, because you can also use it without the rest of the system.
 
-In order to better understand the communication between applications, the following diagram has been made.
+The applications communicate using HTTP APIs and events. They send the events to [RabbitMQ](https://www.rabbitmq.com/), and any application can receive them from there, including your own.
 
-![Deployment diagram](./diagrams/deployment.svg)
+Every application has Swagger documentation for its HTTP API. To see it, run the application and open `/docs`. See the [usage](usage.md#apis) page.
 
-Diagram of the core architecture.
+## Overview
+
+![Overview diagram](./diagrams/overview.svg)
+
+The diagram shows the applications and the main libraries in this repository, and what they connect to. An arrow means that one part uses the other. The diagram is simplified, so the sections below describe the details. The [inventories and trades](features.md) page shows step by step how inventories are loaded and how trades are sent.
+
+## Dos and don'ts
+
+### Do
+
+- Write your trading logic in your own application.
+- Use the APIs to do something. Use the events to know when something happened.
+- Expect to receive the same event more than once. See [events](design.md#events).
+- If an API or event is missing, [create an issue](../CONTRIBUTING.md#create-an-issue-first).
+
+### Don't
+
+- Do not call Steam or backpack.tf from your own application. If you need to, you are most likely doing something wrong, or an API is missing.
+- Do not add your trading logic to the applications in this repository. If you do, it is difficult to update to a new version.
+
+## Applications
 
 ### Custom applications
 
-Custom applications can communicate with the bot and bot-manager, and receive events from RabbitMQ. The custom applications contains business logic to create custom trading logic that uses the APIs and events of the system and its different services.
+A custom application is an application that you write. It contains your trading logic, for example which offers to accept. It uses the HTTP APIs of the other applications, and receives their events from RabbitMQ. You can write it in any programming language.
 
 ### Bot manager
 
-The bot manager is an optional part of the system, but it makes it possible to keep track of multiple bots, and it also provides different APIs to improve reliability and stability, such as fetching and caching inventories. The bot sends optional heartbeats to the bot manager. This allows the bot manager to keep track of active bots and provide this information to other applications.
+The bot-manager keeps track of all bots, tries again when a trade or an inventory request fails, and caches inventories.
+
+Each bot sends heartbeats to the bot-manager. A heartbeat is a regular message that says that the bot is running and what its address is. The bot-manager uses the heartbeats to know which bots are running, and other applications can get this list from it.
 
 ### Bot
 
-The bot acts as a Steam client and is controlled using a HTTP API. The bot also publishes events to RabbitMQ, such as friend requests, messages received, trades received, etc.
+The bot is a Steam client that you control using an HTTP API. One bot runs one Steam account, so run one bot for each account that you want to use. The bot also publishes events to RabbitMQ, for example when it receives a friend request, a message or a trade offer.
 
-Under the hood, the bot uses all the "standard" NPM packages used to create a Steam bot, such as:
+The bot uses these npm packages:
 
 - [node-steam-user](https://github.com/DoctorMcKay/node-steam-user) to create a Steam client
 - [node-steamcommunity](https://github.com/DoctorMcKay/node-steamcommunity) to send requests to Steam
 - [node-steam-tradeoffer-manager](https://github.com/DoctorMcKay/node-steam-tradeoffer-manager) to automate trading
-- [node-tf2](https://github.com/DoctorMcKay/node-tf2) to interact with the TF2 Game coordinator
+- [node-tf2](https://github.com/DoctorMcKay/node-tf2) to communicate with TF2
 
-Instead of having to write the same boilerplate code, you can use the bot and its APIs..
+The bot saves files, for example login tokens, item descriptions and [poll data](https://github.com/DoctorMcKay/node-steam-tradeoffer-manager/wiki/Polling#poll-data), which is the last known state of its trade offers. You choose if it saves them to a local folder or to an [S3](https://docs.aws.amazon.com/AmazonS3/latest/userguide/Welcome.html) compatible bucket.
 
-The bot also saves different files, such as [polldata](https://github.com/DoctorMcKay/node-steam-tradeoffer-manager/wiki/Polling#poll-data), item descriptions, and sentry files. It can be configured to save these files to either a local folder, or an [S3](https://docs.aws.amazon.com/AmazonS3/latest/userguide/Welcome.html) compatible bucket.
+### Item service
+
+The [item-service](../apps/item-service) gives you the information about TF2 items that you need to trade them. It keeps the TF2 schema up to date, loads inventories and parses their items into a common format, and stores item prices. The TF2 schema is the list of all items, qualities, effects and more that exist in TF2. Other applications can get this data using the HTTP API of the item-service, and it publishes events when the data changes.
+
+The item-service needs the bot-manager and at least one running bot, because it uses them to load inventories and to get the schema from Steam. It saves the schema files in an S3 compatible bucket.
+
+### Backpack.tf manager
+
+The [bptf-manager](../apps/bptf-manager) manages listings on [backpack.tf](https://backpack.tf/) for one or more accounts. You use its HTTP API to choose the listings that you want, and it creates, updates and deletes listings on backpack.tf to match. It does not use the other applications or RabbitMQ, so you can also use it with a trading bot that is not built with TF2 Automatic.
+
+## Infrastructure
 
 ### Redis
 
-[Redis](https://redis.io/) is used by the bot manager for caching and queuing.
+[Redis](https://redis.io/) is used to cache and store data, to queue jobs, and for locks that prevent two processes from changing the same data at the same time.
 
 ### RabbitMQ
 
-RabbitMQ is a message broker that allows for messages to be published and routed to different queues. Applications can consume the messages in the queue. Examples on how to use RabbitMQ can be found [here](https://www.rabbitmq.com/tutorials/tutorial-one-javascript.html).
+RabbitMQ receives the events from the applications and puts them in queues. To receive events, an application creates a queue and reads the messages from it. See the [RabbitMQ tutorial](https://www.rabbitmq.com/tutorials/tutorial-one-javascript.html).
+
+## Libraries
+
+The repository also contains [libraries](../libs) that you can use if you write your custom application in TypeScript or JavaScript:
+
+- The `*-data` libraries, for example [bot-data](../libs/bot-data), contain the types, URLs and event names for the applications.
+- [tf2-format](../libs/tf2-format) is a fast library to parse TF2 items and convert them between different formats. We recommend it for all TF2 trading projects. It works by itself, so you can also use it without the applications.
+
+The other libraries are only used inside this repository.
 
 ## Continue reading
 
-Continue reading about the design [here](design.md).
+Continue with the [setup](setup.md).
