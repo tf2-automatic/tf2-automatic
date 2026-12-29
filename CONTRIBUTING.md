@@ -90,7 +90,7 @@ All applications use the same Dockerfile, and the application is built as part o
 
 Commit messages must use the [conventional commit format](https://www.conventionalcommits.org/en/v1.0.0/). If the format is wrong, the commit fails. For help with the format, stage your changes and run `pnpm commit`. It asks questions and creates the message for you.
 
-Keep the commit message to one line and the pull request description short. Use the same format for the title of the pull request, because it becomes the commit message when the pull request is squashed.
+Keep the commit message to one line, except for a `BREAKING CHANGE:` footer, and keep the pull request description short. Use the same format for the title of the pull request, because it becomes the commit message when the pull request is squashed.
 
 The commit message decides the version of the next release:
 

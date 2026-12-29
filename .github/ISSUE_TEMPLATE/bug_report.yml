@@ -38,6 +38,12 @@ body:
         1. Start the application
         2. Send HTTP request to `...`
         3. See error...
+  - type: textarea
+    validations:
+      required: true
+    attributes:
+      label: 'Error message, stack trace and logs'
+      description: 'Include the full error message, the stack trace and the relevant logs. Remove passwords and tokens first. If there is no error, write "None".'
   - type: input
     validations:
       required: true
@@ -67,4 +73,4 @@ body:
   - type: textarea
     attributes:
       label: 'Additional information'
-      description: 'Anything else relevant? If there is an error, include the stack trace. eg: Logs, OS version, NodeJS version, environment etc.'
+      description: 'Anything else relevant? eg: OS version, NodeJS version, environment etc.'
