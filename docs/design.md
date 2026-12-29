@@ -1,28 +1,26 @@
 # Design
 
-This section goes over the design of different parts of the system.
+This page explains how the system handles retries, caching, events and lost data.
 
 ## Queues
 
-Many different features depend on queueing, such as sending trades or loading inventories. Queues are used to retry actions to ensure that they are successfully made. The retry options for jobs are configurable and allow you to control how frequently, and for how long, retries may happen.
+The system uses queues of jobs for actions that can fail, for example to send a trade or load an inventory. If a job fails, the system tries again.
 
-The retry options are defined by `RetryOptions` in [jobs.ts](../libs/common-data/src/lib/jobs.ts). Different retry strategies can be used, and different delays and timings can be used.
+When you add a job, you can set these retry options. All times are in milliseconds. The options are defined by `RetryOptions` in [jobs.ts](../libs/common-data/src/lib/jobs.ts).
 
-- strategy: Affects how the wait time is calculated when an attempt fails.
-- maxTime: The maximum time that the job is allowed to be in the queue. If a job is older than max time then it fails and is removed. The default is 2 minutes.
-- delay: The delay used as part of the retry strategy. It is the minimum delay between attempts, before jitter is applied.
+- strategy: How the wait time between attempts is calculated. With `exponential`, which is the default, the wait time doubles after each attempt. With `linear`, it grows by the same amount. With `fixed`, it stays the same.
+- maxTime: The maximum age of the job. If the job is older, it fails and is not tried again. The default is 2 minutes.
+- delay: The wait time after the first attempt, before jitter is applied. The strategy uses it to calculate the later wait times.
 - maxDelay: The maximum wait time between attempts.
 - jitter: The fraction, from 0 to 1, that the wait time is randomly reduced by. It spreads out retries of jobs that failed at the same time.
 
-Different queues for different actions might work differently but the retry options always work the same way.
-
 ## Caching
 
-Caching is used to reduce the amount of requests sent to Steam and to decrease latency. Inventories and escrow responses are cached and set to expire after some time to prevent the data from becoming outdated.
+The bot-manager caches inventories and escrow durations (how many days Steam holds a trade). This makes responses faster and sends fewer requests to Steam. The cached data expires after some time, so that it does not get too old.
 
 ## Handling events
 
-Because of it being possible for events to be published multiple times, it is important that consumers are idempotent in order to reliably handle events.
+The same event can be published more than once. Your application must handle this correctly. For example, if you receive the same accepted offer twice, only handle it once.
 
 ## Stored data is temporary
 
@@ -35,22 +33,24 @@ Your custom application must be able to recover from lost data:
 - Regularly compare the trades that you expect with the offers of the bot, because queued jobs and events can be lost.
 - Before you queue a trade again, make sure that the offer was not already accepted. The bot-manager only finds identical offers that are still active.
 
-Bots and inventories are loaded again automatically or when they are needed. If the TF2 schema is missing, force an update using the API of the item service. If poll data is lost, the bot can publish offers again that it already published. This is one more reason why consumers must be idempotent.
+Bots and inventories are loaded again automatically or when they are needed. If the TF2 schema is missing, force an update using the API of the item service. If poll data is lost, the bot can publish offers again that it already published. This is one more reason why your application must handle the same event more than once.
 
 Redis must use the `noeviction` memory policy. With other policies, Redis deletes single keys when its memory is full. The applications do not expect this, and it can break the job queues.
 
-## Ensuring offer state changes are published
+## How changes to offers are published
 
-It is very important that the system detects changes made to offers. This is used by consumers to, for example, know when a new offer is received, or an offer is accepted. The bot does not use transactional outbox like the bot-manager does, but it ensures the offers are published in a different way.
+Your application needs to know when an offer is received, accepted or changed in another way, so the bot must not miss a change.
 
-Offers are regularly fetched from Steam on a fixed interval, but they are also fetched when different actions are made, such as when an offer confirmation is accepted, or when the Steam client receives a notification about a new trade offer. When offers are fetched, they are added to an internal queue to ensure that their current state is published, and if a confirmation is pending then it is also published. Previously seen offers are also regularly added to the queue to ensure that their current state has been published.
+The bot gets its offers from Steam at a fixed interval. It also gets them when something happens, for example when it accepts a confirmation or when Steam notifies it about a new offer. For each offer, the bot compares the current state with the last state that it published. If they are different, it publishes an event. If publishing fails, the bot tries again later.
 
-Like for transactional outbox, changes are ensured to be published, but they may be published more than once.
+Because of this, a change is always published, but it can be published more than once.
 
-## Heartbeats and liveliness
+The bot-manager and the item-service work differently. When they change data in Redis, for example a cached inventory or a price, they save the event in Redis together with the change, and then publish it from there. This is called a transactional outbox.
 
-Bots send heartbeats to the bot-manager at fixed intervals. Heartbeats are used to keep track of active bots and to detect the ones that no longer send heartbeats. When a heartbeat is made, a job is added to an internal queue that will run after a bot should have made a new heartbeat. When the job runs, it will check if the bot has made a new heartbeat. If it has not made a new heartbeat, then the bot is marked as stopped and a `bots.stopped` event is published. The bot stays in the bots list with `running` set to `false` until it sends a new heartbeat or is deleted using the API.
+## Heartbeats
+
+If heartbeats are enabled, a bot sends them to the bot-manager at a fixed interval. If a bot stops sending heartbeats, the bot-manager marks it as stopped and publishes `bots.stopped`. The bot stays in the list of bots with `running` set to `false` until it sends a new heartbeat or you delete it using the API.
 
 ## Continue reading
 
-Continue reading about the features of the system [here](features.md).
+Continue with the [features](features.md).

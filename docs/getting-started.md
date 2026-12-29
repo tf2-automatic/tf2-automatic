@@ -1,13 +1,13 @@
 # Getting started
 
-TF2 Automatic is a platform for building trading bots. This project is made up of different applications and libraries. Some of the libraries are internal, and others are published to npm. The applications are packaged into Docker images and published to the GitHub container registry. All packages can be found [here](https://github.com/orgs/tf2-automatic/packages?repo_name=tf2-automatic). This is not a single application with all batteries included. It is a collection of applications and libraries that can be used to create your own trading bots, or complicated trading bot networks.
+TF2 Automatic is a platform to build trading bots. It is not one finished trading bot. It is a collection of applications and libraries that you use to create your own trading bot, or a system with many bots.
 
-## Overview
+The applications are published as [Docker images](https://github.com/orgs/tf2-automatic/packages?repo_name=tf2-automatic). Some of the libraries are published to npm, and the others are only used inside this repository.
 
-See the following guides to get an overview of the project and guides on how to use it:
+## Guides
 
-- Understand the [architecture](architecture.md)
-- [Design](design.md) choices
-- Basic [setup](setup.md)
-- [Usage](usage.md) guide
-- Overview of [features](features.md)
+- [Architecture](architecture.md): the applications, and how they work together
+- [Setup](setup.md): how to run the applications
+- [Usage](usage.md): how to use the APIs and events
+- [Features](features.md): how to load inventories and send trades
+- [Design](design.md): how the system handles retries, events and lost data

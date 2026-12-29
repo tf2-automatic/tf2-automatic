@@ -4,12 +4,10 @@ Benchmarks for comparing the [@tf2-automatic/tf2-format](../../libs/tf2-format/)
 
 ## Prerequisites
 
-These are some common steps that you need to do to run any of the benchmarks:
+Do these steps before you run a benchmark:
 
-1. Build the tf2-format library by first installing the project dependencies using `pnpm install` in the root of the repository and then run `pnpm nx build tf2-format` to build the tf2-format library.
-2. Navigate to this directory and install the dependencies for the benchmark using `pnpm install`.
-
-Individual benchmarks might have additional prerequisites.
+1. In the root of the repository, install the dependencies using `pnpm install`, and then build the library using `pnpm nx build tf2-format`.
+2. In this directory, install the dependencies of the benchmarks using `pnpm install`.
 
 ## Item parsers
 

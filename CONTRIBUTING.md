@@ -1,24 +1,24 @@
 # Welcome to the TF2 Automatic contributing guide
 
-Thank you for showing interest in improving the project! This guide is made to help new contributors set up the project and propose changes.
+Thank you for your interest in the project! This guide explains how to set up the project and propose changes.
 
 ## Getting started
 
-This project is a monorepo and uses the [Nx](https://nx.dev/) monorepo tool to do a lot of cool things. If you are not familiar with Nx then please check out their [documentation](https://nx.dev/getting-started) and understand the [core concepts](https://nx.dev/core-features).
+All applications and libraries are in this one repository, and [Nx](https://nx.dev/) is used to build, test and run them. If you do not know Nx, read its [documentation](https://nx.dev/getting-started) and [core concepts](https://nx.dev/core-features).
 
-## Setting up project
+## Set up the project
 
-It is recommended to use [Visual Studio Code](https://code.visualstudio.com/) and the [recommended extensions](./.vscode/extensions.json).
+This is a normal TypeScript project, so you can use any editor, for example Neovim or Visual Studio Code. If you use Visual Studio Code, there is a list of [recommended extensions](./.vscode/extensions.json).
 
 The project uses [pnpm](https://pnpm.io/) instead of npm. You need Node.js 26 and the pnpm version from the `packageManager` field in [package.json](./package.json). Install the dependencies using `pnpm install`.
 
-Test if project is properly set up by attempting to build everything in the project using the following command: `node ./scripts/nx.js run-many -t build --all`. A graph of all applications and libraries can be seen using `node ./scripts/nx.js graph`.
+To test the setup, build everything using `node ./scripts/nx.js run-many -t build --all`. To see a graph of all applications and libraries, use `node ./scripts/nx.js graph`.
 
 ## Running applications locally
 
-Use the command `docker compose up -d` in the root of the repository to start the required services using Docker. Once done then you may for example use the command `node ./scripts/nx.js serve bot` to run the bot application or `node ./scripts/nx.js run-many -t serve -p bot,bot-manager` to run both the bot and bot manager.
+First, run `docker compose up -d` in the root of the repository to start the services that the applications need, for example RabbitMQ and Redis. Then use `node ./scripts/nx.js serve bot` to run the bot, or `node ./scripts/nx.js run-many -t serve -p bot,bot-manager` to run both the bot and the bot-manager.
 
-Nx automatically loads environment variables from [different files](https://nx.dev/recipes/environment-variables/define-environment-variables). To configure an application, create a file called `.env.local` inside the application directory. Environment variable files are ignored using the .gitignore file, but please make sure you don't commit any secret values.
+To configure an application, create a file called `.env.local` in the directory of the application. Nx loads the environment variables from it. See the [Nx documentation](https://nx.dev/recipes/environment-variables/define-environment-variables) for other files that it loads. Git ignores these files, but make sure that you do not commit secret values.
 
 ## Testing changes
 
@@ -54,11 +54,11 @@ All applications use the same Dockerfile, and the application is built as part o
 
 ## Contributing
 
-Commits need to follow the [conventional commit format](https://www.conventionalcommits.org/en/v1.0.0/). Commit message linting has been set up to force you to follow the format. To ensure you follow the format, you can stage your changes and then use `pnpm run commit` to interactively create a commit message with the correct format.
+Commit messages must use the [conventional commit format](https://www.conventionalcommits.org/en/v1.0.0/). If the format is wrong, the commit fails. For help with the format, stage your changes and run `pnpm run commit`. It asks questions and creates the message for you.
 
 Keep the commit message to one line and the pull request description short. Use the same format for the title of the pull request, because it becomes the commit message when the pull request is squashed. The commit type decides the version of the next release: `fix`, `perf` and `refactor` create a patch release, and `feat` creates a minor release. For a breaking change, also add a footer that starts with `BREAKING CHANGE:` to the commit message. Do not use `feat!:` or the `refactor` type for a breaking change, because the release tool does not create a major release for them.
 
-The following steps should be used to make changes to the project and submit them on GitHub:
+To make a change and submit it on GitHub:
 
 1. **Fork** the repository
 2. **Clone** the fork to your computer
@@ -67,4 +67,4 @@ The following steps should be used to make changes to the project and submit the
 5. **Push** your work back to your fork
 6. Submit a **Pull request** to the `main` branch
 
-Note: Be sure to keep your own fork up to date with the upstream repository.
+Keep your fork up to date with this repository.
