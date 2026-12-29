@@ -33,7 +33,7 @@ Your custom application must be able to recover from lost data:
 - Regularly compare the trades that you expect with the offers of the bot, because queued jobs and events can be lost.
 - Before you queue a trade again, make sure that the offer was not already accepted. The bot-manager only finds identical offers that are still active.
 
-Bots and inventories are loaded again automatically or when they are needed. If the TF2 schema is missing, force an update using the API of the item service. If poll data is lost, the bot can publish offers again that it already published. This is one more reason why your application must handle the same event more than once.
+Bots and inventories are loaded again automatically or when they are needed. If the TF2 schema is missing, force an update using the API of the item-service. If poll data is lost, the bot can publish offers again that it already published. This is one more reason why your application must handle the same event more than once.
 
 Redis must use the `noeviction` memory policy. With other policies, Redis deletes single keys when its memory is full. The applications do not expect this, and it can break the job queues.
 
