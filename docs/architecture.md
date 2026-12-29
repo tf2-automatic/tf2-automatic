@@ -47,7 +47,7 @@ The [backpack.tf manager](../apps/bptf-manager) is an optional and standalone ap
 
 ### Redis
 
-[Redis](https://redis.io/) is used by the bot manager, the item service and the backpack.tf manager to store data and to queue jobs. The bot does not use Redis.
+[Redis](https://redis.io/) is used to cache and store data, to queue jobs, and for locks that prevent two processes from changing the same data at the same time.
 
 ### RabbitMQ
 
