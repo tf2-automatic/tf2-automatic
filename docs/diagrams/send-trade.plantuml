@@ -9,7 +9,7 @@ participant "Message broker" as message_broker
 
 group Queue the trade
   app -> bot_manager: Add job to create trade
-  bot_manager --> app: Job id
+  bot_manager --> app: Job added
 end
 
 group Send the offer

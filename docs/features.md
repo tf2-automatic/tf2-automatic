@@ -47,9 +47,11 @@ The trades queue can take 6 different types of jobs - create, remove (decline / 
 
 The diagram above shows how a trade is sent using the bot-manager:
 
-1. Add a job to the bot-manager to create the trade. The bot-manager responds with the id of the job.
+1. Add a job to the bot-manager to create the trade. The bot-manager responds with the id of the job before the trade is sent.
 2. The bot-manager uses the bot to send the offer. The bot-manager publishes `trades.completed` when the job succeeds, and the bot publishes `trades.sent`. These two events can arrive in any order.
 3. If the offer needs a confirmation, the bot publishes `trades.confirmation_needed`. Add a job to confirm the trade.
 4. When the state of the offer changes, for example because the other person accepts it, the bot publishes `trades.changed`.
+
+To know which offer belongs to your job, use `trades.completed`. It contains the job, with the id that you got in step 1, and the offer that was sent. All later events contain the offer, so use the id of the offer from then on.
 
 If a job fails, the bot-manager publishes `trades.failed` and tries again. If it can't try again, it publishes `trades.error` instead. See the [list of events](events.md) for the contents of each event.
