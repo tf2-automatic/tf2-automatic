@@ -2,6 +2,15 @@
 
 Thank you for your interest in the project! This guide explains how to set up the project and propose changes.
 
+## Communication
+
+These rules apply to everyone, and also to AI agents that write for you:
+
+- Be respectful, concise and precise in issues, pull requests and comments.
+- Describe one specific problem in each issue. If there is an error, include the full error message, the stack trace and the relevant logs. Remove passwords and tokens from them first.
+- Keep each pull request focused on one change. If it becomes large, split it into smaller pull requests.
+- Only write a comment if it adds something new, for example an answer or more details about a bug.
+
 ## Getting started
 
 All applications and libraries are in this one repository, and [Nx](https://nx.dev/) is used to build, test and run them. If you do not know Nx, read its [documentation](https://nx.dev/getting-started) and [core concepts](https://nx.dev/core-features).
@@ -35,7 +44,7 @@ Use `node ./scripts/nx.js test <project>` to run the unit tests of a project, an
 
 Unit tests do not connect to real services. If the code uses Redis, use the mocks in [libs/testing](./libs/testing/src/mocks).
 
-The pre-commit hook lints the projects that your changes affect. CI builds and tests the affected projects, but it does not lint them.
+The pre-commit hook lints the projects that your changes affect. CI builds and tests the affected projects.
 
 ### End-to-end tests
 
@@ -90,7 +99,7 @@ All applications use the same Dockerfile, and the application is built as part o
 
 Commit messages must use the [conventional commit format](https://www.conventionalcommits.org/en/v1.0.0/). If the format is wrong, the commit fails. For help with the format, stage your changes and run `pnpm commit`. It asks questions and creates the message for you.
 
-Keep the commit message to one line and the pull request description short. Use the same format for the title of the pull request, because it becomes the commit message when the pull request is squashed.
+Keep the commit message to one line, except for a `BREAKING CHANGE:` footer, and keep the pull request description short. Use the same format for the title of the pull request, because it becomes the commit message when the pull request is squashed.
 
 The commit message decides the version of the next release:
 
@@ -115,6 +124,10 @@ For example, the [item-service](./apps/item-service) uses the APIs and events of
 Before you fix a bug or add a feature, we prefer that you create an [issue](https://github.com/tf2-automatic/tf2-automatic/issues/new/choose), or find the one that already exists. For a bug, describe what you expected, what happened, and the steps to reproduce it. For a feature, describe the problem that it solves. Then create a pull request that fixes the issue.
 
 You do not need an issue for small changes, for example a typo in the documentation. If you have a question, ask it on the [Discord server](https://discord.com/invite/dhd2EpbKyn).
+
+### Using AI agents
+
+We welcome contributions that are made with AI agents, but we do not want to review AI slop. You are responsible for the changes that you submit, so make sure that they are [tested](#testing-changes). If an agent finds a bug, verify and reproduce it before you create an issue. You choose how your agent works and which tools it uses. The [AGENTS.md](./AGENTS.md) file only tells it where to find context, for example the documentation and the templates.
 
 ### Create a pull request
 

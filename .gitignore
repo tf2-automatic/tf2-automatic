@@ -51,5 +51,8 @@ Thumbs.db
 # vim
 *.vim
 
+# Plans from AI agents
+/plans/
+
 # Claude Code worktrees
 /.claude/worktrees/
