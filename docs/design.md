@@ -35,7 +35,7 @@ When you add a job, you can set these retry options. All times are in millisecon
 
 ## Heartbeats
 
-If heartbeats are enabled, a bot sends them to the bot-manager at a fixed interval. If a bot stops sending heartbeats, the bot-manager marks it as stopped and publishes `bots.stopped`. The bot stays in the list of bots with `running` set to `false` until it sends a new heartbeat or you delete it using the API.
+Each bot sends heartbeats to the bot-manager at a fixed interval. If a bot stops sending heartbeats, the bot-manager marks it as stopped and publishes `bots.stopped`. The bot stays in the list of bots with `running` set to `false` until it sends a new heartbeat or you delete it using the API.
 
 ## Caching
 

@@ -4,7 +4,7 @@ This page explains how to load inventories, how to manage trades, and how to saf
 
 ## Inventories
 
-A bot can load an inventory from Steam. You can send the request directly to a bot, but it is better to use the bot-manager. The bot-manager chooses a bot, tries again if the request fails, and caches the result. By default, an inventory stays in the cache for 10 minutes.
+Use the bot-manager to load inventories. It chooses a bot to load the inventory from Steam, tries again if the request fails, and caches the result. By default, an inventory stays in the cache for 10 minutes.
 
 There are two ways to get an inventory from the bot-manager.
 

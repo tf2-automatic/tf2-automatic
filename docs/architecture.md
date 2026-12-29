@@ -1,6 +1,6 @@
 # Architecture
 
-TF2 Automatic is made up of separate applications. The main ones are the [bot](../apps/bot) and the [bot-manager](../apps/bot-manager/).
+TF2 Automatic is made up of separate applications. They are made to be used together. The main ones are the [bot](../apps/bot) and the [bot-manager](../apps/bot-manager/).
 
 The applications communicate using HTTP APIs and events. They send the events to [RabbitMQ](https://www.rabbitmq.com/), and any application can receive them from there, including your own.
 
@@ -18,9 +18,9 @@ A custom application is an application that you write. It contains your trading 
 
 ### Bot manager
 
-The bot-manager is optional. It keeps track of many bots, tries again when a trade or an inventory request fails, and caches inventories.
+The bot-manager keeps track of all bots, tries again when a trade or an inventory request fails, and caches inventories.
 
-A bot can send heartbeats to the bot-manager. A heartbeat is a regular message that says that the bot is running and what its address is. The bot-manager uses the heartbeats to know which bots are running, and other applications can get this list from it.
+Each bot sends heartbeats to the bot-manager. A heartbeat is a regular message that says that the bot is running and what its address is. The bot-manager uses the heartbeats to know which bots are running, and other applications can get this list from it.
 
 ### Bot
 
@@ -37,13 +37,13 @@ The bot saves files, for example login tokens, item descriptions and [poll data]
 
 ### Item service
 
-The [item-service](../apps/item-service) is optional. It keeps the TF2 schema up to date, loads inventories and parses their items into a common format, and stores item prices. The TF2 schema is the list of all items, qualities, effects and more that exist in TF2. Other applications can get this data using the HTTP API of the item-service, and it publishes events when the data changes.
+The [item-service](../apps/item-service) keeps the TF2 schema up to date, loads inventories and parses their items into a common format, and stores item prices. The TF2 schema is the list of all items, qualities, effects and more that exist in TF2. Other applications can get this data using the HTTP API of the item-service, and it publishes events when the data changes.
 
 The item-service needs the bot-manager and at least one running bot, because it uses them to load inventories and to get the schema from Steam. It saves the schema files in an S3 compatible bucket.
 
 ### Backpack.tf manager
 
-The [bptf-manager](../apps/bptf-manager) is optional. It manages listings on [backpack.tf](https://backpack.tf/) for one or more accounts. You use its HTTP API to choose the listings that you want, and it creates, updates and deletes listings on backpack.tf to match. It does not use the bot, the bot-manager or RabbitMQ.
+The [bptf-manager](../apps/bptf-manager) manages listings on [backpack.tf](https://backpack.tf/) for one or more accounts. You use its HTTP API to choose the listings that you want, and it creates, updates and deletes listings on backpack.tf to match. It does not use the bot, the bot-manager or RabbitMQ.
 
 ### Redis
 
