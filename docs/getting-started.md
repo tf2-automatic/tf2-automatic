@@ -6,8 +6,10 @@ The applications are published as [Docker images](https://github.com/orgs/tf2-au
 
 ## Guides
 
-- [Architecture](architecture.md): the applications, and how they work together
-- [Setup](setup.md): how to run the applications
-- [Usage](usage.md): how to use the APIs and events
-- [Features](features.md): how to load inventories and send trades
-- [Design](design.md): how the system handles retries, events and lost data
+Read the guides in this order:
+
+1. [Architecture](architecture.md): the applications, and how they work together
+2. [Setup](setup.md): how to run the applications
+3. [Usage](usage.md): how to use the APIs and events
+4. [Inventories and trades](features.md): how to load inventories and send trades
+5. [Design](design.md): how the system handles events, lost data and retries in detail

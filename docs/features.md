@@ -1,4 +1,4 @@
-# Features
+# Inventories and trades
 
 This page explains how to load inventories, how to manage trades, and how to safely send a request again. For all requests that you can make, see the [API documentation](usage.md#apis).
 
@@ -77,3 +77,7 @@ To prevent this, add an `X-Idempotency-Key` header with a unique value to `POST`
 - If the first request failed with a 5xx error, the result is not saved, so the bot tries again.
 
 Only the bot supports this header. If you send trades using the bot-manager, you do not need it for the requests to the bot, because the bot-manager adds the key when it creates an offer.
+
+## Continue reading
+
+Continue with the [design](design.md).

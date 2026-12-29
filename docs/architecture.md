@@ -8,7 +8,7 @@ The applications communicate using HTTP APIs and events. They send the events to
 
 ![Overview diagram](./diagrams/overview.svg)
 
-The diagram shows the applications and the main libraries in this repository, and what they connect to. An arrow means that one part uses the other. The diagram is simplified, so the sections below describe the details. The [features](features.md) page shows step by step how inventories are loaded and how trades are sent.
+The diagram shows the applications and the main libraries in this repository, and what they connect to. An arrow means that one part uses the other. The diagram is simplified, so the sections below describe the details. The [inventories and trades](features.md) page shows step by step how inventories are loaded and how trades are sent.
 
 ### Custom applications
 
@@ -62,4 +62,4 @@ The other libraries are only used inside this repository.
 
 ## Continue reading
 
-Continue with the [design](design.md).
+Continue with the [setup](setup.md).

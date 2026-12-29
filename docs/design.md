@@ -1,22 +1,6 @@
 # Design
 
-This page explains how the system handles retries, caching, events and lost data.
-
-## Queues
-
-The system uses queues of jobs for actions that can fail, for example to send a trade or load an inventory. If a job fails, the system tries again.
-
-When you add a job, you can set these retry options. All times are in milliseconds. The options are defined by `RetryOptions` in [jobs.ts](../libs/common-data/src/lib/jobs.ts).
-
-- strategy: How the wait time between attempts is calculated. With `exponential`, which is the default, the wait time doubles after each attempt. With `linear`, it grows by the same amount. With `fixed`, it stays the same.
-- maxTime: The maximum age of the job. If the job is older, it fails and is not tried again. The default is 2 minutes.
-- delay: The wait time after the first attempt, before jitter is applied. The strategy uses it to calculate the later wait times.
-- maxDelay: The maximum wait time between attempts.
-- jitter: The fraction, from 0 to 1, that the wait time is randomly reduced by. It spreads out retries of jobs that failed at the same time.
-
-## Caching
-
-The bot-manager caches inventories and escrow durations (how many days Steam holds a trade). This makes responses faster and sends fewer requests to Steam. The cached data expires after some time, so that it does not get too old.
+This page explains how the system works in more detail. It starts with what your own application must handle.
 
 ## Handling events
 
@@ -37,6 +21,26 @@ Bots and inventories are loaded again automatically or when they are needed. If 
 
 Redis must use the `noeviction` memory policy. With other policies, Redis deletes single keys when its memory is full. The applications do not expect this, and it can break the job queues.
 
+## Queues
+
+The system uses queues of jobs for actions that can fail, for example to send a trade or load an inventory. If a job fails, the system tries again.
+
+When you add a job, you can set these retry options. All times are in milliseconds. The options are defined by `RetryOptions` in [jobs.ts](../libs/common-data/src/lib/jobs.ts).
+
+- strategy: How the wait time between attempts is calculated. With `exponential`, which is the default, the wait time doubles after each attempt. With `linear`, it grows by the same amount. With `fixed`, it stays the same.
+- maxTime: The maximum age of the job. If the job is older, it fails and is not tried again. The default is 2 minutes.
+- delay: The wait time after the first attempt, before jitter is applied. The strategy uses it to calculate the later wait times.
+- maxDelay: The maximum wait time between attempts.
+- jitter: The fraction, from 0 to 1, that the wait time is randomly reduced by. It spreads out retries of jobs that failed at the same time.
+
+## Heartbeats
+
+If heartbeats are enabled, a bot sends them to the bot-manager at a fixed interval. If a bot stops sending heartbeats, the bot-manager marks it as stopped and publishes `bots.stopped`. The bot stays in the list of bots with `running` set to `false` until it sends a new heartbeat or you delete it using the API.
+
+## Caching
+
+The bot-manager caches inventories and escrow durations (how many days Steam holds a trade). This makes responses faster and sends fewer requests to Steam. The cached data expires after some time, so that it does not get too old.
+
 ## How changes to offers are published
 
 Your application needs to know when an offer is received, accepted or changed in another way, so the bot must not miss a change.
@@ -46,11 +50,3 @@ The bot gets its offers from Steam at a fixed interval. It also gets them when s
 Because of this, a change is always published, but it can be published more than once.
 
 The bot-manager and the item-service work differently. When they change data in Redis, for example a cached inventory or a price, they save the event in Redis together with the change, and then publish it from there. This is called a transactional outbox.
-
-## Heartbeats
-
-If heartbeats are enabled, a bot sends them to the bot-manager at a fixed interval. If a bot stops sending heartbeats, the bot-manager marks it as stopped and publishes `bots.stopped`. The bot stays in the list of bots with `running` set to `false` until it sends a new heartbeat or you delete it using the API.
-
-## Continue reading
-
-Continue with the [features](features.md).
