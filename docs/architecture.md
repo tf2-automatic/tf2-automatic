@@ -10,6 +10,8 @@ Every application has Swagger documentation for its HTTP API. To see it, run the
 
 ![Overview diagram](./diagrams/overview.svg)
 
+Your custom application does not need to connect to Steam or backpack.tf. TF2 Automatic does that for you. It handles the parts that every trading bot needs, for example logging in to Steam, trying again when a request fails, keeping track of offers and staying within the rate limits of backpack.tf. You do not need to write this code again for each bot, so you can focus on your trading logic.
+
 The diagram shows the applications and the main libraries in this repository, and what they connect to. An arrow means that one part uses the other. The diagram is simplified, so the sections below describe the details. The [inventories and trades](features.md) page shows step by step how inventories are loaded and how trades are sent.
 
 ### Custom applications
