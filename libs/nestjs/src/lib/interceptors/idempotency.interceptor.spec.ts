@@ -4,14 +4,14 @@ import {
   ExecutionContext,
   InternalServerErrorException,
 } from '@nestjs/common';
-import { lastValueFrom, of, throwError } from 'rxjs';
+import { lastValueFrom, map, of, throwError, timer } from 'rxjs';
 import { IdempotencyInterceptor } from './idempotency.interceptor';
 
-function createContext(): ExecutionContext {
+function createContext(body = { a: 1 }): ExecutionContext {
   const request = {
     method: 'POST',
     path: '/test',
-    body: { a: 1 },
+    body,
     headers: { 'x-idempotency-key': 'key' },
   };
   const response = { statusCode: 201, status: jest.fn(), setHeader: jest.fn() };
@@ -68,5 +68,71 @@ describe('IdempotencyInterceptor', () => {
       expect.objectContaining({ statusCode: 400 }),
     );
     expect(handle).toHaveBeenCalledTimes(1);
+  });
+
+  it('shares the result with a request that arrives before the first is done', async () => {
+    const next = { handle: jest.fn(() => timer(20).pipe(map(() => 'ok'))) };
+
+    const results = await Promise.all([
+      run(createContext(), next),
+      run(createContext(), next),
+    ]);
+
+    expect(results).toEqual(['ok', 'ok']);
+    expect(next.handle).toHaveBeenCalledTimes(1);
+  });
+
+  it('shares a 500 response and lets a later retry reach the handler', async () => {
+    const error = new InternalServerErrorException('timeout');
+    const next = {
+      handle: jest.fn(() =>
+        timer(20).pipe(
+          map(() => {
+            throw error;
+          }),
+        ),
+      ),
+    };
+
+    const results = await Promise.allSettled([
+      run(createContext(), next),
+      run(createContext(), next),
+    ]);
+
+    expect(results).toEqual([
+      { status: 'rejected', reason: error },
+      { status: 'rejected', reason: error },
+    ]);
+    expect(next.handle).toHaveBeenCalledTimes(1);
+
+    await expect(run(createContext(), next)).rejects.toBe(error);
+    expect(next.handle).toHaveBeenCalledTimes(2);
+  });
+
+  it('rejects a different body while the first request is running', async () => {
+    const next = { handle: jest.fn(() => timer(20).pipe(map(() => 'ok'))) };
+
+    const [first, second] = await Promise.allSettled([
+      run(createContext(), next),
+      run(createContext({ a: 2 }), next),
+    ]);
+
+    expect(first).toEqual({ status: 'fulfilled', value: 'ok' });
+    expect(second).toEqual({
+      status: 'rejected',
+      reason: expect.any(BadRequestException),
+    });
+    expect(next.handle).toHaveBeenCalledTimes(1);
+  });
+
+  it('caches the result when the first client disconnects', async () => {
+    const next = { handle: jest.fn(() => timer(20).pipe(map(() => 'ok'))) };
+
+    const first = await interceptor.intercept(createContext(), next);
+    first.subscribe().unsubscribe();
+    await lastValueFrom(timer(40));
+
+    await expect(run(createContext(), next)).resolves.toBe('ok');
+    expect(next.handle).toHaveBeenCalledTimes(1);
   });
 });
