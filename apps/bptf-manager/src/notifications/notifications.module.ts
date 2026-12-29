@@ -1,7 +1,6 @@
 import { Module } from '@nestjs/common';
 import { NotificationsService } from './notifications.service';
 import { NotificationsController } from './notifications.controller';
-import { RedisModule } from '@liaoliaots/nestjs-redis';
 import { TokensModule } from '../tokens/tokens.module';
 import { BullModule } from '@nestjs/bullmq';
 import { defaultJobOptions } from '@tf2-automatic/queue';
@@ -14,7 +13,6 @@ import { RateLimitsModule } from '../rate-limits/rate-limits.module';
       name: 'notifications',
       defaultJobOptions,
     }),
-    RedisModule,
     TokensModule,
     RateLimitsModule,
   ],

@@ -5,7 +5,6 @@ import { BullModule } from '@nestjs/bullmq';
 import { InventoriesProcessor } from './processors/inventories.processor';
 import { TokensModule } from '../tokens/tokens.module';
 import { EnqueueInventoriesProcessor } from './processors/enqueue.processor';
-import { RedisModule } from '@liaoliaots/nestjs-redis';
 import { defaultJobOptions } from '@tf2-automatic/queue';
 
 @Module({
@@ -19,7 +18,6 @@ import { defaultJobOptions } from '@tf2-automatic/queue';
       defaultJobOptions,
     }),
     TokensModule,
-    RedisModule,
   ],
   providers: [
     InventoriesService,
