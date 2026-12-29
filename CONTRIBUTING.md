@@ -116,6 +116,12 @@ Before you fix a bug or add a feature, we prefer that you create an [issue](http
 
 You do not need an issue for small changes, for example a typo in the documentation. If you have a question, ask it on the [Discord server](https://discord.com/invite/dhd2EpbKyn).
 
+### Using AI agents
+
+You can use AI coding agents, for example Claude Code or Codex, to work on this project. They can read [AGENTS.md](./AGENTS.md), which tells them which documentation to read.
+
+You are responsible for the changes that you submit. Before you create a pull request, read all the changes, make sure that you understand them, and [test them](#testing-changes) yourself.
+
 ### Create a pull request
 
 To make a change and submit it on GitHub:
