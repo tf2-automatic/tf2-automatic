@@ -99,11 +99,15 @@ Other types, for example `docs` and `chore`, do not create a release. The short 
 
 ### What belongs in this project
 
-TF2 Automatic is a platform for many different trading bots. Each application has one purpose. You build everything else in your own application, using the APIs and events.
+TF2 Automatic is a platform to build trading bots. Most trading bots already use the same libraries, for example to connect to Steam. In the same way, they can share the same platform.
+
+Everyone who builds a trading bot has the same problems with these libraries, Steam and backpack.tf. The platform solves these problems once, so that you can focus on your own trading bot.
+
+Each application in the platform has one purpose. You build everything else in your own application, using the APIs and events.
 
 Before you add a feature, think about who needs it:
 
-- If other people can use it, add it to this project. Make it general, so that it works for different trading bots.
+- If other people can use it, add it to this project. Make it general, so that it is useful for more than one trading bot.
 - If only your bot needs it, add it to your own application. Examples are trading logic, chat commands and messages to other services.
 
 If your own application needs an API or event that does not exist, add the API or event to this project. Keep the rest of the feature in your own application.
