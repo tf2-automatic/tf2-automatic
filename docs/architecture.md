@@ -20,7 +20,7 @@ The diagram shows the applications and the main libraries in this repository, an
 
 - Put your trading logic, and everything else that is specific to you, in your own application.
 - Use the APIs to do something, and use the events to know when something happened.
-- Handle the same event more than once, and be able to recover from lost data. See the [design](design.md) page.
+- Make sure that your application still works correctly if it receives the same event twice, or if data is lost. See the [design](design.md) page.
 - [Create an issue](../CONTRIBUTING.md#create-an-issue-first) if something is missing in the APIs or events.
 
 ### Don't
@@ -63,6 +63,8 @@ The item-service needs the bot-manager and at least one running bot, because it 
 ### Backpack.tf manager
 
 The [bptf-manager](../apps/bptf-manager) manages listings on [backpack.tf](https://backpack.tf/) for one or more accounts. You use its HTTP API to choose the listings that you want, and it creates, updates and deletes listings on backpack.tf to match. It does not use the other applications or RabbitMQ, so you can also use it with a trading bot that is not built with TF2 Automatic.
+
+## Infrastructure
 
 ### Redis
 
