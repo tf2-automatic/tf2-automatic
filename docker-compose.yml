@@ -30,8 +30,7 @@ services:
       AWS_SECRET_ACCESS_KEY: minioadmin
       S3_BUCKET: tf2-automatic
     healthcheck:
-      # Make sure that the bucket exists
-      test: ['CMD', 'curl', '-f', 'http://localhost:8888/buckets/tf2-automatic/']
+      test: ['CMD', 'curl', '-f', 'http://localhost:8333/healthz']
       start_period: 60s
       interval: 5s
       timeout: 1s
