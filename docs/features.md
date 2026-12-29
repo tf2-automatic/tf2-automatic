@@ -40,3 +40,16 @@ The system does not fetch inventories, but it tries to keep cached inventories u
 Trade actions are added to a queue to ensure that they will happen. Actions can be queued even if the bot that has to make the action is offline.
 
 The trades queue can take 6 different types of jobs - create, remove (decline / cancel), accept, confirm, counter and refresh.
+
+### Sending a trade
+
+![Send trade diagram](./diagrams/send-trade.svg)
+
+The diagram above shows how a trade is sent using the bot-manager:
+
+1. Add a job to the bot-manager to create the trade. The bot-manager responds with the id of the job.
+2. The bot-manager uses the bot to send the offer. The bot-manager publishes `trades.completed` when the job succeeds, and the bot publishes `trades.sent`. These two events can arrive in any order.
+3. If the offer needs a confirmation, the bot publishes `trades.confirmation_needed`. Add a job to confirm the trade.
+4. When the state of the offer changes, for example because the other person accepts it, the bot publishes `trades.changed`.
+
+If a job fails, the bot-manager publishes `trades.failed` and tries again. If it can't try again, it publishes `trades.error` instead. See the [list of events](events.md) for the contents of each event.
