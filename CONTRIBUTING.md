@@ -6,7 +6,7 @@ Thank you for your interest in the project! This guide explains how to set up th
 
 All applications and libraries are in this one repository, and [Nx](https://nx.dev/) is used to build, test and run them. If you do not know Nx, read its [documentation](https://nx.dev/getting-started) and [core concepts](https://nx.dev/core-features).
 
-The commands in this guide use `node ./scripts/nx.js`. This is a small wrapper for Nx that runs as many tasks at the same time as your computer has CPU cores. You can also use Nx directly, for example `pnpm nx serve bot`.
+The commands in this guide use `node ./scripts/nx.js`. This is a small wrapper for Nx that runs as many tasks at the same time as your computer has CPU cores. You can also use Nx directly, for example `pnpm nx serve <app>`.
 
 ## Set up the project
 
@@ -18,7 +18,7 @@ To test the setup, build everything using `node ./scripts/nx.js run-many -t buil
 
 ## Running applications locally
 
-First, run `docker compose up -d` in the root of the repository to start the services that the applications need, for example RabbitMQ and Redis. Then use `node ./scripts/nx.js serve bot` to run the bot, or `node ./scripts/nx.js run-many -t serve -p bot,bot-manager` to run both the bot and the bot-manager.
+First, run `docker compose up -d` in the root of the repository to start the services that the applications need, for example RabbitMQ and Redis. Then use `node ./scripts/nx.js serve <app>` to run an application. Replace `<app>` with the name of the application, for example `bot`. To run more than one, use `node ./scripts/nx.js run-many -t serve -p <app>,<app>`.
 
 To configure an application, create these files in the directory of the application. Nx loads the environment variables from them:
 
@@ -31,7 +31,7 @@ If a variable is in both files, Nx uses the value from `.env.local`. Git ignores
 
 ### Unit tests and linting
 
-Use `node ./scripts/nx.js test bot` to run the unit tests of a project, and `node ./scripts/nx.js lint bot` to lint it. Replace `bot` with the name of the project. To run one test file, add a pattern that matches its name: `node ./scripts/nx.js test bot --testPathPatterns=helpers.spec`.
+Use `node ./scripts/nx.js test <project>` to run the unit tests of a project, and `node ./scripts/nx.js lint <project>` to lint it. Replace `<project>` with the name of an application or library, for example `bot` or `tf2-format`. To run one test file, add a pattern that matches its name, for example `node ./scripts/nx.js test <project> --testPathPatterns=helpers.spec`.
 
 Unit tests do not connect to real services. If the code uses Redis, use the mocks in [libs/testing](./libs/testing/src/mocks).
 
@@ -69,7 +69,7 @@ The libraries are not published to npm from a fork, because the npm packages bel
 
 ## Building docker images
 
-All applications use the same Dockerfile, and the application is built as part of building the image. For example, to build an image for the bot, use `docker build -t bot --build-arg APP=bot --build-arg VERSION="0.0.1" .` in the root of the repository. The `APP` build arg is the name of the application, and the optional `VERSION` build arg sets the version field in the package.json file.
+All applications use the same Dockerfile, and the application is built as part of building the image. To build an image, use `docker build -t <app> --build-arg APP=<app> --build-arg VERSION="0.0.1" .` in the root of the repository. Replace `<app>` with the name of the application, for example `bot`. The optional `VERSION` build arg sets the version field in the package.json file.
 
 ## Contributing
 
