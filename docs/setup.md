@@ -45,3 +45,7 @@ Earlier versions of the sample used MinIO, but its Docker images are no longer a
    ```
 
 4. Run `docker compose up -d` to start the other services.
+
+## Continue reading
+
+Continue with the [usage](usage.md).

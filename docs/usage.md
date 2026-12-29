@@ -17,3 +17,7 @@ The [RabbitMQ example](../examples/rabbitmq/) shows how to do this.
 If you use TypeScript, you can use the types and constants from the `*-data` libraries, for example `bot-data` and `bot-manager-data`.
 
 The [bot-data example](../examples/bot-data-usage) shows how to get an inventory from a bot using the `bot-data` library.
+
+## Continue reading
+
+Continue with [inventories and trades](features.md).
