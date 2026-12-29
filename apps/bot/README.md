@@ -26,12 +26,12 @@ Events are published to RabbitMQ. See the [list of events](../../docs/events.md)
 
 ## Configuration
 
-The bot is configured using environment variables. Below is a list of the environment variables. The Docker image sets `NODE_ENV` to `production` and `PORT` to `3000`.
+The bot is configured using environment variables. Below is a list of the environment variables.
 
 | Environment variable | Description | Required | Default |
 |---|---|---|---|
-| NODE_ENV | Environment that the application runs in (development, production or test) | Yes |  |
-| PORT | Port of the HTTP API | Yes |  |
+| NODE_ENV | `development`, `production` or `test`. The Docker image sets it to `production` | Yes |  |
+| PORT | Port of the HTTP API. The Docker image sets it to `3000` | Yes |  |
 | KEEP_ALIVE_TIMEOUT | Milliseconds an idle HTTP connection is kept open. Use `0` to never close it | No | 0 |
 | DEBUG | Enable/disable debugging logging | No | `false` |
 | STEAM_USERNAME | Username of the Steam account | Yes |  |

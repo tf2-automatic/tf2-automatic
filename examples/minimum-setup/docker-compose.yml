@@ -3,7 +3,7 @@ volumes:
   rabbitmq:
 services:
   rabbitmq:
-    image: rabbitmq:3.13.0-management-alpine
+    image: rabbitmq:4.4.2-management-alpine
     ports:
       - '5672:5672'
       - '15672:15672'

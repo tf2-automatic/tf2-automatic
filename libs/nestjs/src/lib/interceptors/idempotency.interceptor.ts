@@ -1,7 +1,6 @@
 import {
   BadRequestException,
   CallHandler,
-  ConflictException,
   ExecutionContext,
   HttpException,
   Injectable,
@@ -11,7 +10,7 @@ import {
 import type { Request, Response } from 'express';
 import NodeCache from 'node-cache';
 import objectHash from 'object-hash';
-import { Observable, of, throwError } from 'rxjs';
+import { from, lastValueFrom, Observable, of, throwError } from 'rxjs';
 import { catchError, tap } from 'rxjs/operators';
 
 interface IdempotencyResponse {
@@ -28,6 +27,11 @@ export class IdempotencyInterceptor implements NestInterceptor {
     deleteOnExpire: true,
     useClones: false,
   });
+
+  private readonly pending = new Map<
+    string,
+    { hash: string; result: Promise<unknown> }
+  >();
 
   async intercept(
     context: ExecutionContext,
@@ -55,28 +59,28 @@ export class IdempotencyInterceptor implements NestInterceptor {
       path: request.path,
     });
 
+    const pending = this.pending.get(idempotencyKey);
     const value = this.store.get<IdempotencyResponse>(idempotencyKey);
 
-    if (value === null) {
-      throw new ConflictException(
-        'Concurrent request using same idempotency key',
+    const previous = pending ?? value;
+    if (previous !== undefined && hash !== previous.hash) {
+      throw new BadRequestException(
+        'Idempotency key was already used with different request parameters',
       );
     }
 
-    if (value !== undefined) {
-      if (hash !== value.hash) {
-        throw new BadRequestException(
-          'Idempotency key was already used with different request parameters',
-        );
-      }
+    if (pending !== undefined) {
+      return from(pending.result);
+    }
 
+    if (value !== undefined) {
       response.status(value.statusCode);
       response.setHeader('X-Idempotency-Cached', 'true');
       response.setHeader('X-Idempotency-Created', value.timestamp);
       return of(value.body);
     }
 
-    return next.handle().pipe(
+    const response$ = next.handle().pipe(
       tap((data) => {
         const result: IdempotencyResponse = {
           statusCode: response.statusCode,
@@ -112,5 +116,12 @@ export class IdempotencyInterceptor implements NestInterceptor {
         return throwError(() => error);
       }),
     );
+
+    const result = lastValueFrom(response$, {
+      defaultValue: undefined,
+    }).finally(() => this.pending.delete(idempotencyKey));
+    this.pending.set(idempotencyKey, { hash, result });
+
+    return from(result);
   }
 }
