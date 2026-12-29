@@ -127,7 +127,7 @@ These rules apply to everyone, and also to AI agents that write for you:
 
 ### Using AI agents
 
-We welcome contributions that are made with AI agents, but we do not want to review AI slop. You choose how your agent works and which tools it uses. The [AGENTS.md](./AGENTS.md) file only tells it where to find context, for example the documentation and the templates.
+We welcome contributions that are made with AI agents, but we do not want to review AI slop. You are responsible for the changes that you submit, so make sure that they are [tested](#testing-changes). You choose how your agent works and which tools it uses. The [AGENTS.md](./AGENTS.md) file only tells it where to find context, for example the documentation and the templates.
 
 ### Create a pull request
 
