@@ -6,24 +6,11 @@ This page explains how the system works in more detail. It starts with what your
 
 The same event can be published more than once. Your application must handle this correctly. For example, if you receive the same accepted offer twice, only handle it once.
 
-## Stored data is temporary
-
-The data in Redis and in the object storage is a working copy. The applications continue to work if it is lost, but do not delete it without a reason, because they can miss changes or publish the same event again.
-
-Your custom application must be able to recover from lost data:
-
-- Generate prices outside the system, and add them again if they are missing. If you set prices manually, keep your own copy.
-- If you use the [bptf-manager](../apps/bptf-manager), add your backpack.tf tokens, agents and desired listings again if they are missing.
-- Regularly compare the trades that you expect with the offers of the bot, because queued jobs and events can be lost.
-- Before you queue a trade again, make sure that the offer was not already accepted. The bot-manager only finds identical offers that are still active.
-
-Bots and inventories are loaded again automatically or when they are needed. If the TF2 schema is missing, force an update using the API of the item-service. If poll data is lost, the bot can publish offers again that it already published.
-
-Redis must use the `noeviction` memory policy. With other policies, Redis deletes single keys when its memory is full. The applications do not expect this, and it can break the job queues.
-
 ## Queues
 
 The system uses queues of jobs for actions that can fail, for example to send a trade or load an inventory. If a job fails, the system tries again.
+
+Before you queue a trade again yourself, make sure that the offer was not already accepted. The bot-manager only finds identical offers that are still active.
 
 When you add a job, you can set these retry options. All times are in milliseconds. The options are defined by `RetryOptions` in [jobs.ts](../libs/common-data/src/lib/jobs.ts).
 

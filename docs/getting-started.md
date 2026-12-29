@@ -14,4 +14,4 @@ Read the guides in this order:
 2. [Setup](setup.md): how to run the applications
 3. [Usage](usage.md): how to use the APIs and events
 4. [Inventories and trades](features.md): how to load inventories and send trades
-5. [Design](design.md): how the system handles events, lost data and retries in detail
+5. [Design](design.md): how the system handles events and retries in detail
