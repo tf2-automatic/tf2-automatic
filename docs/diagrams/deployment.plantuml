@@ -1,27 +1,32 @@
 @startuml Overview diagram
 
+skinparam linetype ortho
+skinparam nodesep 50
+skinparam ranksep 50
+
 actor "custom application" as client
-collections "bot" as bot
-agent "bot-manager" as bot_manager
-agent "item-service" as item_service
-queue "rabbitmq" as rabbitmq
 
-client --> item_service : Get schema, items and prices
-client --> bot_manager : Find bots, load inventories and queue trades
-client --> bot : Control bot
+rectangle "TF2 Automatic" as system {
+  agent "item-service" as item_service
+  agent "bot-manager" as bot_manager
+  collections "bot" as bot
+}
 
-item_service --> bot_manager : Get bots and inventories
-item_service --> bot : Get API key and inventory
-bot_manager <--> bot : Heartbeats, inventories and trades
+rectangle "Infrastructure" as infrastructure {
+  queue "RabbitMQ" as rabbitmq
+  database "Redis" as redis
+  folder "object storage" as storage
+}
 
-bot ..> rabbitmq
-bot_manager <..> rabbitmq
-item_service <..> rabbitmq
-rabbitmq ..> client
+cloud "Steam" as steam
 
-legend right
-  Solid line: HTTP request
-  Dashed line: events
-end legend
+client -down-> system
+item_service -right-> bot_manager
+bot_manager -right-> bot
+bot -right-> steam
+system -down-> infrastructure
+
+rabbitmq -right[hidden]- redis
+redis -right[hidden]- storage
 
 @enduml

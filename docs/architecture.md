@@ -10,7 +10,7 @@ In order to better understand the communication between applications, the follow
 
 ![Deployment diagram](./diagrams/deployment.svg)
 
-Diagram of the core architecture. It does not show the [backpack.tf manager](#backpacktf-manager), because that application works on its own. The [features](features.md) page shows step by step how inventories are loaded and how trades are sent.
+Diagram of the core architecture. An arrow means that one part uses the other. The diagram is simplified, so the sections below describe the details. It does not show the [backpack.tf manager](#backpacktf-manager), because that application works on its own. The [features](features.md) page shows step by step how inventories are loaded and how trades are sent.
 
 ### Custom applications
 
