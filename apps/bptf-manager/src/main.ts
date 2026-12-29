@@ -27,7 +27,7 @@ async function bootstrap() {
 
   const configService: ConfigService<Config> = app.get(ConfigService);
 
-  app.enableShutdownHooks();
+  app.enableShutdownHooks([], { useProcessExit: true });
 
   app.use(json({ limit: '50mb' }));
 

@@ -27,7 +27,7 @@ async function bootstrap() {
   const configService: ConfigService<Config> = app.get(ConfigService);
   const botService: BotService = app.get(BotService);
 
-  app.enableShutdownHooks();
+  app.enableShutdownHooks([], { useProcessExit: true });
 
   const port = configService.getOrThrow<number>('port');
 
