@@ -11,7 +11,7 @@ Run these applications and services:
 
 The [sample docker compose file](../examples/recommended-setup/) contains all of them, with one bot. To use it:
 
-1. Fill in the empty Steam variables of the bot.
+1. Fill in all the Steam variables of the bot. The bot does not start if one of them is empty.
 2. Run `docker compose up -d` in the folder of the file.
 3. To make sure that it works, open `http://localhost:3000/docs`. This is the API documentation of the bot.
 
@@ -25,7 +25,7 @@ You configure the applications using environment variables. See the [configurati
 
 If you want to try the bot by itself, you only need one bot and RabbitMQ.
 
-The [sample docker compose file](../examples/minimum-setup/) contains both. Fill in the empty Steam variables, and then run `docker compose up -d` in the folder of the file.
+The [sample docker compose file](../examples/minimum-setup/) contains both. Fill in all the Steam variables, and then run `docker compose up -d` in the folder of the file.
 
 If you do not use the sample, you must set at least these environment variables for the bot. If you do not use the Docker image, also set `NODE_ENV` and `PORT`.
 
