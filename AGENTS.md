@@ -2,16 +2,13 @@
 
 This file tells you where to find the documentation and templates that you need.
 
-## Read before you start
+## Documentation
 
-| Task | Read |
-|---|---|
-| Change anything | [CONTRIBUTING.md](./CONTRIBUTING.md) |
-| Add a feature | [Architecture](./docs/architecture.md) |
-| Change events, jobs, locks or caching | [Design](./docs/design.md) |
-| Change how inventories or trades work | [Inventories and trades](./docs/features.md), and update the page |
-| Add or change an event | [Events](./docs/events.md), and update the page |
-| Add or change an environment variable | [Configuration](./docs/configuration.md) and the README of the application, and update them |
+- [CONTRIBUTING.md](./CONTRIBUTING.md): how to run, test and submit changes. Read it before you change anything.
+- [docs](./docs): how the system works, for example the architecture, the design, the events and the shared configuration.
+- The README of each application and library: what it does and how to use it.
+
+Read the documentation for the part that you change. If your change makes it wrong or incomplete, update it in the same pull request.
 
 ## Plans
 
