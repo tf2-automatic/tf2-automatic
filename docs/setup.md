@@ -9,7 +9,7 @@ Run these applications and services:
 - RabbitMQ
 - An S3 compatible bucket
 
-The [sample docker compose file](../examples/recommended-setup/) contains all of them. To also manage listings on backpack.tf, add the [bptf-manager](../apps/bptf-manager).
+The [sample docker compose file](../examples/recommended-setup/) contains all of them. To also manage listings on backpack.tf, add the [bptf-manager](../apps/bptf-manager). You can also run the bptf-manager without the other applications, and then it only needs Redis.
 
 You configure the applications using environment variables. See the [configuration](configuration.md) page and the README of each application.
 

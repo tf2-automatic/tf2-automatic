@@ -2,6 +2,8 @@
 
 The bptf-manager manages listings on backpack.tf. Use it instead of managing listings directly with the backpack.tf APIs.
 
+It works by itself, so you do not need the other TF2 Automatic applications. You can use it with any trading bot that can send HTTP requests.
+
 ## Features
 
 - Manage multiple backpack.tf accounts using one API.
