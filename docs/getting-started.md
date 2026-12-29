@@ -1,13 +1,17 @@
 # Getting started
 
-TF2 Automatic is a platform for building trading bots. This project is made up of different applications and libraries. Some of the libraries are internal, and others are published on GitHub packages. The applications are packaged into Docker images and published to the GitHub container registry. All packages can be found [here](https://github.com/orgs/tf2-automatic/packages?repo_name=tf2-automatic). This is not a single application with all batteries included. It is a collection of applications and libraries that can be used to create your own trading bots, or complicated trading bot networks.
+TF2 Automatic is a platform to build trading bots. It is a collection of applications and libraries that you use to create your own trading bot, or a system with many bots.
 
-## Overview
+Most of the applications are designed to be used together. The [bptf-manager](../apps/bptf-manager) and the [tf2-format](../libs/tf2-format) library are exceptions. They are designed to work independently of TF2 Automatic, so that it is easier to use them in other projects.
 
-See the following guides to get an overview of the project and guides on how to use it:
+The applications are published as [Docker images](https://github.com/orgs/tf2-automatic/packages?repo_name=tf2-automatic). Some of the libraries are published to npm, and the others are only used inside this repository.
 
-- Understand the [architecture](architecture.md)
-- [Design](design.md) choices
-- Basic [setup](setup.md)
-- [Usage](usage.md) guide
-- Overview of [features](features.md)
+## Guides
+
+Read the guides in this order:
+
+1. [Architecture](architecture.md): the applications, and how they work together
+2. [Setup](setup.md): how to run the applications
+3. [Usage](usage.md): how to use the APIs and events
+4. [Inventories and trades](features.md): how to load inventories and send trades
+5. [Design](design.md): the design patterns that the system uses

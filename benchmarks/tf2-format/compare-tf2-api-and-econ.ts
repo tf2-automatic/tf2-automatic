@@ -243,9 +243,7 @@ const econSchema: EconParserSchema = {
 const econParser = new EconParser(econSchema);
 const tf2Parser = new TF2APIParser(tf2Schema);
 
-const econItems = JSON.parse(
-  fs.readFileSync('./econ-edgecases-data.json', 'utf-8'),
-);
+const econItems = JSON.parse(fs.readFileSync('./econ-data.json', 'utf-8'));
 const tf2Items = JSON.parse(fs.readFileSync('./tf2-api-data.json', 'utf-8'));
 
 // Create map of the items

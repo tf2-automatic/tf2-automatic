@@ -1,0 +1,39 @@
+@startuml Sending trade
+
+actor "Custom application" as app
+
+participant "bot-manager" as bot_manager
+participant "bot" as bot
+participant "Steam" as steam
+participant "Message broker" as message_broker
+
+group Queue the trade
+  app -> bot_manager: Add job to create trade
+  bot_manager --> app: Job added
+end
+
+group Send the offer
+  bot_manager -> bot: Create trade
+  bot -> steam: Send offer
+  steam --> bot: Offer
+  bot --> bot_manager: Offer
+  bot_manager -> message_broker: Publish trades.completed
+  bot -> message_broker: Publish trades.sent
+  message_broker -> app: trades.completed and trades.sent
+end
+
+group Confirm the offer (only if needed)
+  bot -> message_broker: Publish trades.confirmation_needed
+  message_broker -> app: trades.confirmation_needed
+  app -> bot_manager: Add job to confirm trade
+  bot_manager -> bot: Confirm trade
+  bot -> steam: Accept confirmation
+end
+
+group React to changes
+  steam -> bot: Offer changed, for example accepted
+  bot -> message_broker: Publish trades.changed
+  message_broker -> app: trades.changed
+end
+
+@enduml
