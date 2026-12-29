@@ -60,8 +60,8 @@ If you run more than one instance of the item service, one of them is the leader
 
 | Environment variable | Description | Required | Default |
 |---|---|---|---|
-| LEADER_TIMEOUT | Milliseconds before another instance can become the leader if the leader stops responding. The minimum is 1000 | No | 5000 |
-| LEADER_RENEW_TIMEOUT | Milliseconds between attempts to become the leader. The minimum is 2000 | No | 10000 |
+| LEADER_TIMEOUT | Milliseconds before another instance can become the leader if the leader stops responding | No | 5000 |
+| LEADER_RENEW_TIMEOUT | Milliseconds between attempts to become the leader | No | 10000 |
 
 ### Locks
 
