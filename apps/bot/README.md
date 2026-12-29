@@ -8,12 +8,9 @@ The system is made for many bots. To use more than one Steam account, run one bo
 
 - Send, accept, confirm, counter and cancel offers.
 - Load the inventory of any account.
-- Get how many days Steam holds a trade with an account.
-- Manage friends and send chat messages.
-- Get the TF2 backpack, and craft, use, delete and sort items.
-- Change the profile, the trade offer URL, the games that are played and the online status.
-- Mark Steam notifications as read.
-- Publish events, for example when an offer changes or a chat message is received.
+- Get the TF2 backpack, and craft, use and delete items.
+- Publish events, for example when an offer changes.
+- And more, for example friends, chat messages and the Steam profile.
 
 ## Events
 
