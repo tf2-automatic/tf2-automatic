@@ -55,7 +55,7 @@ CI has no Steam credentials, so it never tests a real bot. If you change how an 
 
 If you fix a bug, reproduce it before you change the code. Then show that the bug happens without the fix and does not happen with it. If possible, add a unit test that fails without the fix.
 
-In the pull request, describe what you tested live and what you could not test. Changes to documentation or CI do not need a live test.
+In the pull request, describe what you tested live and what you could not test. If you change the GitHub Actions workflows, run them in your fork. See [releases in your fork](#releases-in-your-fork) for how to enable them. Changes to documentation do not need a live test.
 
 ## Things to know before changing code
 
