@@ -31,7 +31,7 @@
   <rect x="790" y="140" width="105" height="44" rx="7" fill="#dcebfa" stroke="#4a7fb5"/>
   <text x="842" y="167">Profile</text>
   <rect x="40" y="240" width="855" height="44" rx="7" fill="#dcebfa" stroke="#4a7fb5"/>
-  <text x="467" y="267">Steam account</text>
+  <text x="467" y="267">Steam client</text>
   <rect x="915" y="240" width="105" height="44" rx="7" fill="#dcebfa" stroke="#4a7fb5"/>
   <text x="967" y="267">Heartbeats</text>
   <rect x="40" y="370" width="417" height="40" rx="7" fill="#eee" stroke="#888"/>

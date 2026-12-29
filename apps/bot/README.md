@@ -10,7 +10,7 @@ The system is made for many bots. To use more than one Steam account, run one bo
 
 An arrow means that one part uses the other, or sends something to it. The diagram is simplified.
 
-- Steam account: Logs in to Steam and stays connected. All other parts use this connection.
+- Steam client: Logs in to Steam and stays connected. The other parts use this connection. In the code, this is `BotService`.
 - Trades: Sends, accepts, confirms, counters and cancels offers, and publishes events when offers change.
 - Inventories: Loads the inventory of any account.
 - Escrow: Gets how many days Steam holds a trade with an account.
