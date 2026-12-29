@@ -29,7 +29,7 @@ These scripts are not benchmarks. They parse the same inventory from two sources
 | Script | Compares | Files |
 |---|---|---|
 | `compare-tf2-gc-and-econ.ts` | Steam Community and `node-tf2` | `econ-data.json` and `tf2-data.json` |
-| `compare-tf2-api-and-econ.ts` | Steam Community and the TF2 API | `econ-edgecases-data.json` and `tf2-api-data.json` |
+| `compare-tf2-api-and-econ.ts` | Steam Community and the TF2 API | `econ-data.json` and `tf2-api-data.json` |
 
 1. Get the inventory of one account from both sources at the same time, and save each list of items as JSON in the files from the table. Both files must contain the same items.
 2. Run the item-service on port 3003.
