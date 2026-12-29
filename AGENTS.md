@@ -5,7 +5,11 @@ This file tells you where to find the documentation and templates that you need.
 ## Documentation
 
 - [CONTRIBUTING.md](./CONTRIBUTING.md): how to run, test and submit changes. Read it before you change anything.
-- [docs](./docs): how the system works, for example the architecture, the design, the events and the shared configuration.
+- [Architecture](./docs/architecture.md): the applications of the platform and how they work together.
+- [Design](./docs/design.md): the design principles, for example queues, locks and idempotency.
+- [Features](./docs/features.md): how the main features work, step by step.
+- [Events](./docs/events.md): all events and their data.
+- [Configuration](./docs/configuration.md): the environment variables that the applications share.
 - The README of each application and library: what it does and how to use it.
 
 Read the documentation for the part that you change. If your change makes it wrong or incomplete, update it in the same pull request.
