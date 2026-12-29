@@ -1,51 +1,59 @@
 # Features
 
-These sections highlights different features of the system and how to use them.
+This page explains how to load inventories and how to manage trades.
 
 ## Inventories
 
-Inventories can be loaded directly using a bot. But the more reliable method is to use the bot-manager. The bot manager can load inventories using bots and then caches the result. Cached inventories will be updated when trades are accepted (or rolled back) using the exchange details, or when items are removed from the inventory using the TF2 GC events. Items are not added to the inventories using the TF2 GC events because they are not in the correct format.
+A bot can load an inventory from Steam. You can send the request directly to a bot, but it is better to use the bot-manager. The bot-manager chooses a bot, tries again if the request fails, and caches the result. By default, an inventory stays in the cache for 10 minutes.
 
-### Two-Request Method (event-based)
+There are two ways to get an inventory from the bot-manager.
 
-The first approach is to send two requests. The first request is to queue the inventory to be loaded. And the second request is to retrieve it from the cache. Events are used to know when the inventory has been cached.
+### Get an inventory with one request
 
-![Load inventory diagram](./diagrams/load-inventory.svg)
-
-The diagram above shows the process. It is fairly involved but can be broken up into four parts:
-
-1. Connect to the message broker and subscribe to inventory events.
-2. Request the bot-manager to load the inventory.
-3. The bot-manager attempts to fetch the inventory using a bot. Once it is fetched, it will cache the inventory and publish that the inventory has been loaded.
-4. You can then react to the inventory loaded event and fetch the cached inventory from the bot-manager.
-
-### Single Request Method (long polling)
-
-The second, and much simpler approach, is to fetch the inventory using a single request.
+This is the easiest way. Send a request to fetch the inventory, and the bot-manager responds with the items.
 
 ![Fetch inventory diagram](./diagrams/fetch-inventory.svg)
 
-The fetch method looks for the inventory in the cache and returns it if available. If not, it adds it to the queue, waits for it to be loaded, and then returns it.
+If the inventory is in the cache, you get it right away. If not, the bot-manager loads it first and you wait for the response. The request fails if this takes more than 10 seconds.
 
-### Exchange details
+### Get an inventory using events
 
-When the state of a trade becomes accepted, the offer is added to an internal queue to get the exchange details. The exchange details contains the items exchanged and their new assetids.
+Use this if you load many inventories, or if you do not want to wait for a response.
 
-Relative to each account in the trade, if they have a cached inventory, then their lost items are removed from their cached inventory, and the items they gained are added to their cached inventory. This can be used to reduce the need for an inventory to be fetched but the inventories still need to be updated once in a while. How regularly you fetch the inventory depends on your use.
+![Load inventory diagram](./diagrams/load-inventory.svg)
 
-The system does not fetch inventories, but it tries to keep cached inventories up to date by deleting lost items, and adding items received from trades.
+1. Subscribe to the inventory events in RabbitMQ.
+2. Ask the bot-manager to load the inventory. It adds a job to a queue and responds right away.
+3. The bot-manager loads the inventory using a bot, saves it in the cache, and publishes `inventories.loaded`.
+4. When you receive the event, get the inventory from the cache of the bot-manager.
+
+If the inventory can't be loaded, the bot-manager publishes `inventories.failed` and tries again. If it can't try again, it publishes `inventories.error` instead.
+
+### How cached inventories are updated
+
+The bot-manager updates the inventories that are in its cache, so you do not need to load them again after each trade:
+
+- When a trade is accepted, the items are removed from the inventory of the account that sent them and added to the inventory of the account that received them. If the trade is rolled back, the items are moved back.
+- When a bot loses a TF2 item in another way, for example because the item was used, it is removed from the inventory of the bot.
+
+When a bot gets a new TF2 item without a trade, the item is not added, because TF2 describes items in a different format than Steam inventories. Because of this, load the inventory again from time to time.
 
 ## Trades
 
-Trade actions are added to a queue to ensure that they will happen. Actions can be queued even if the bot that has to make the action is offline.
+The bot-manager handles trades using a queue of jobs. If a job fails, the bot-manager tries again. You can add a job even if the bot is offline, and the job runs when the bot is back.
 
-The trades queue can take 6 different types of jobs - create, remove (decline / cancel), accept, confirm, counter and refresh.
+These are the types of jobs:
 
-### Sending a trade
+- `CREATE` - Send a new offer
+- `ACCEPT` - Accept an offer that the bot received
+- `CONFIRM` - Accept the mobile confirmation of an offer
+- `COUNTER` - Answer an offer with a different offer
+- `DELETE` - Decline an offer that the bot received, or cancel an offer that it sent
+- `REFRESH` - Get the current state of an offer from Steam
+
+### Send a trade
 
 ![Send trade diagram](./diagrams/send-trade.svg)
-
-The diagram above shows how a trade is sent using the bot-manager:
 
 1. Add a job to the bot-manager to create the trade. The bot-manager responds with the id of the job before the trade is sent.
 2. The bot-manager uses the bot to send the offer. The bot-manager publishes `trades.completed` when the job succeeds, and the bot publishes `trades.sent`. These two events can arrive in any order.
