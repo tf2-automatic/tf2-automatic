@@ -109,6 +109,7 @@ import { PricesModule } from './prices/prices.module';
 
         return {
           headers,
+          timeout: 60000,
         };
       },
     }),
