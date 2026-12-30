@@ -1,6 +1,6 @@
 import { OnWorkerEvent, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Logger } from '@nestjs/common';
-import { bullWorkerSettings } from '@tf2-automatic/queue';
+import { bullWorkerSettings, printUnexpectedError } from '@tf2-automatic/queue';
 import { SchemaService } from './schema.service';
 import { HttpService } from '@nestjs/axios';
 import { firstValueFrom } from 'rxjs';
@@ -177,5 +177,6 @@ export class SchemaProcessor extends WorkerHost {
   @OnWorkerEvent('failed')
   private onFailed(job: Job, err: Error): void {
     this.logger.warn(`Failed job ${job.id}: ${err.message}`);
+    printUnexpectedError(err);
   }
 }

@@ -1,7 +1,7 @@
 import { OnWorkerEvent, Processor } from '@nestjs/bullmq';
 import { ClsService } from 'nestjs-cls';
 import { AccountWorkerHost } from '../../common/account-worker-host';
-import { bullWorkerSettings } from '@tf2-automatic/queue';
+import { bullWorkerSettings, printUnexpectedError } from '@tf2-automatic/queue';
 import { Logger } from '@nestjs/common';
 import { Job } from 'bullmq';
 import SteamID from 'steamid';
@@ -39,5 +39,6 @@ export class UnregisterAgentsProcessor extends AccountWorkerHost {
   @OnWorkerEvent('failed')
   onFailed(job: Job, err: Error): void {
     this.logger.warn(`Failed to unregister agent: ${err.message}`);
+    printUnexpectedError(err);
   }
 }

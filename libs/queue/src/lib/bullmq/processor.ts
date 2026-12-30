@@ -9,6 +9,7 @@ import {
   CustomError,
   CustomHttpException,
   CustomUnrecoverableError,
+  printUnexpectedError,
 } from './errors';
 import { HttpError } from '@tf2-automatic/bot-data';
 import {
@@ -223,6 +224,9 @@ export abstract class CustomWorkerHost<
             'Job is too old to be retried',
           );
 
+          // The failed event only gets the new error
+          printUnexpectedError(err);
+
           await this.jobFailed(job, failure);
 
           throw failure;
@@ -264,6 +268,8 @@ export abstract class CustomWorkerHost<
       }
     } else if (err instanceof HttpException) {
       console.log(err);
+    } else {
+      printUnexpectedError(err);
     }
   }
 

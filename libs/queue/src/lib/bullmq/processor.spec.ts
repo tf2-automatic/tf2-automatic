@@ -253,4 +253,46 @@ describe('CustomWorkerHost', () => {
 
     await expect(processor.process(job, 'token')).resolves.toBe('ok');
   });
+
+  describe('printing errors', () => {
+    let print: jest.SpyInstance;
+
+    beforeEach(() => {
+      print = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    });
+
+    afterEach(() => print.mockRestore());
+
+    const fail = (err: Error) =>
+      (
+        new TestProcessor() as unknown as {
+          onFailed(job: unknown, err: Error): void;
+        }
+      ).onFailed(makeJob(), err);
+
+    it('prints an unexpected error with its stack', () => {
+      const err = new TypeError('x is undefined');
+      fail(err);
+      expect(print).toHaveBeenCalledWith(err);
+    });
+
+    it.each([
+      new UnrecoverableError('Job is too old'),
+      new CustomError('Boom', {}),
+      axios404(),
+    ])('does not print the known error %s', (err) => {
+      fail(err);
+      expect(print).not.toHaveBeenCalled();
+    });
+
+    it('prints the original error of a job that is too old to be retried', async () => {
+      const err = new TypeError('x is undefined');
+      const job = makeJob({ timestamp: Date.now() - 90000, attemptsMade: 10 });
+
+      await expect(new TestProcessor(err).process(job)).rejects.toThrow(
+        'Job is too old to be retried',
+      );
+      expect(print).toHaveBeenCalledWith(err);
+    });
+  });
 });

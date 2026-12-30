@@ -1,3 +1,4 @@
+import { printUnexpectedError } from '@tf2-automatic/queue';
 import { OnWorkerEvent, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Logger } from '@nestjs/common';
 import { Job } from 'bullmq';
@@ -68,5 +69,6 @@ export class HeartbeatsProcessor extends WorkerHost {
   @OnWorkerEvent('failed')
   onFailed(job: Job<HeartbeatsQueue>, err: Error): void {
     this.logger.warn(`Failed job ${job.id}: ${err.message}`);
+    printUnexpectedError(err);
   }
 }
