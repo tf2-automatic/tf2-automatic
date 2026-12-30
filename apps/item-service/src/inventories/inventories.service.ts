@@ -5,6 +5,7 @@ import {
   NotFoundException,
   OnApplicationBootstrap,
   OnModuleDestroy,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import {
   Bot,
@@ -608,6 +609,11 @@ export class InventoriesService
   ): InventoryItem {
     if (!(error instanceof NotFoundException)) {
       throw error;
+    }
+
+    // The queue retries a 503 but caches a 404
+    if (error.message === 'Schema not found') {
+      throw new ServiceUnavailableException(error.message);
     }
 
     this.logger.warn(
