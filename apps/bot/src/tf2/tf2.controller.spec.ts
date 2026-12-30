@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { TF2Controller } from './tf2.controller';
+import { BotService } from '../bot/bot.service';
 import { TF2Service } from './tf2.service';
 
 describe('TF2Controller', () => {
@@ -11,6 +12,10 @@ describe('TF2Controller', () => {
       providers: [
         {
           provide: TF2Service,
+          useValue: {},
+        },
+        {
+          provide: BotService,
           useValue: {},
         },
       ],

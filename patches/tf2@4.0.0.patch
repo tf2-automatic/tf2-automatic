@@ -1,7 +1,27 @@
 diff --git a/handlers.js b/handlers.js
-index 1d57bbfc74001aa5c4e3e4968a64d56ad65ef234..8fb9ab3734e4bf3911974e208f970fa1e4dbfad3 100644
+index 1d57bbfc74001aa5c4e3e4968a64d56ad65ef234..4a31ea76c175484e66e5c2ca68d239c7b0f5c081 100644
 --- a/handlers.js
 +++ b/handlers.js
+@@ -26,8 +26,8 @@ handlers[Language.ClientGoodbye] = function(body) {
+ 	let proto = decodeProto(Schema.CMsgClientGoodbye, body);
+ 
+ 	if (this.haveGCSession) {
+-		this._connect(); // Try to reconnect
+ 		this.haveGCSession = false;
++		this._connect(); // Try to reconnect
+ 	}
+ 
+ 	this.emit('disconnectedFromGC', proto.reason);
+@@ -37,8 +37,8 @@ handlers[Language.ServerGoodbye] = function(body) {
+ 	let proto = decodeProto(Schema.CMsgServerGoodbye, body);
+ 
+ 	if (this.haveGCSession) {
+-		this._connect(); // Try to reconnect
+ 		this.haveGCSession = false;
++		this._connect(); // Try to reconnect
+ 	}
+ 
+ 	this.emit('disconnectedFromGC', proto.reason);
 @@ -46,26 +46,8 @@ handlers[Language.ServerGoodbye] = function(body) {
  
  // Item schema
