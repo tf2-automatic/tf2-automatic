@@ -12,6 +12,18 @@ import { Inventory } from '@tf2-automatic/bot-data';
 import Bottleneck from 'bottleneck';
 import { calculateBackoff } from '@tf2-automatic/utils';
 
+// A longer backoff fails the request instead of blocking the others
+const MAX_BACKOFF_WAIT_MS = 5000;
+// First backoff after a 429 from Steam
+const RATE_LIMIT_BACKOFF_MS = 30000;
+
+function isRateLimited(err: unknown): boolean {
+  return (
+    err instanceof HttpException &&
+    err.getStatus() === HttpStatus.TOO_MANY_REQUESTS
+  );
+}
+
 @Injectable()
 export class InventoriesService {
   private readonly logger = new Logger(InventoriesService.name);
@@ -39,6 +51,13 @@ export class InventoriesService {
     return this.limiter
       .schedule(async () => {
         const difference = this.attemptAt - Date.now();
+        if (difference > MAX_BACKOFF_WAIT_MS) {
+          throw new HttpException(
+            `Inventory requests are backing off for ${Math.ceil(difference / 1000)}s`,
+            HttpStatus.TOO_MANY_REQUESTS,
+          );
+        }
+
         if (difference > 0) {
           await new Promise((resolve) => {
             setTimeout(resolve, difference);
@@ -55,7 +74,13 @@ export class InventoriesService {
               this.attempts = 0;
             } else {
               this.attempts++;
-              this.attemptAt = Date.now() + calculateBackoff(this.attempts);
+              this.attemptAt =
+                Date.now() +
+                calculateBackoff(
+                  this.attempts,
+                  'exponential',
+                  isRateLimited(err) ? RATE_LIMIT_BACKOFF_MS : undefined,
+                );
             }
 
             throw err;
