@@ -11,6 +11,7 @@ jest.mock('tf2', () => {
       backpack = [{ id: '1' }];
       useItem = jest.fn();
       deleteItem = jest.fn();
+      _connect = jest.fn();
     },
   };
 });

@@ -105,6 +105,12 @@ export class TF2Service implements OnApplicationShutdown {
 
     this.tf2.on('disconnectedFromGC', () => {
       this.logger.debug('Disconnected from GC');
+      this.clearBackpack();
+
+      if (this.isPlayingTF2()) {
+        // The library stops its own reconnect when the GC says goodbye
+        this.tf2._connect();
+      }
     });
 
     this.client.on('appQuit', (appid) => {
@@ -119,6 +125,8 @@ export class TF2Service implements OnApplicationShutdown {
         setTimeout(() => {
           this.botService.joinGame(440);
         }, 1000);
+      } else {
+        this.clearBackpack();
       }
     });
 
@@ -196,7 +204,15 @@ export class TF2Service implements OnApplicationShutdown {
     const loaded = this.waitForEvent('backpackLoaded');
     this.manuallyDisconnectedFromGC = true;
     this.botService.exitGame(440);
-    await loaded;
+    await loaded.catch((err) => {
+      this.clearBackpack();
+      throw err;
+    });
+  }
+
+  // The library keeps the backpack after the session is lost, but it is no longer updated
+  private clearBackpack(): void {
+    this.tf2.backpack = undefined;
   }
 
   private async process(task: Task): Promise<unknown> {
