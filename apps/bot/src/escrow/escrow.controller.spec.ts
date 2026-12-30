@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { EscrowController } from './escrow.controller';
+import { BotService } from '../bot/bot.service';
 import { EscrowService } from './escrow.service';
 
 describe('EscrowController', () => {
@@ -11,6 +12,10 @@ describe('EscrowController', () => {
       providers: [
         {
           provide: EscrowService,
+          useValue: {},
+        },
+        {
+          provide: BotService,
           useValue: {},
         },
       ],

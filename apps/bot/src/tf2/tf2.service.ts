@@ -5,6 +5,7 @@ import {
   Logger,
   ServiceUnavailableException,
 } from '@nestjs/common';
+import { OnEvent } from '@nestjs/event-emitter';
 import { BotService } from '../bot/bot.service';
 import TeamFortress2 from 'tf2';
 import {
@@ -92,6 +93,8 @@ export class TF2Service implements OnApplicationShutdown {
   private reconnectTimeout: NodeJS.Timeout | null = null;
   private refreshQueued = false;
   private manuallyDisconnectedFromGC = false;
+  // The old backpack stays in memory when item updates stop
+  private backpackOutdated = false;
 
   constructor(
     private readonly botService: BotService,
@@ -105,6 +108,11 @@ export class TF2Service implements OnApplicationShutdown {
 
     this.tf2.on('disconnectedFromGC', () => {
       this.logger.debug('Disconnected from GC');
+      this.backpackOutdated = true;
+    });
+
+    this.tf2.on('backpackLoaded', () => {
+      this.backpackOutdated = false;
     });
 
     this.client.on('appQuit', (appid) => {
@@ -119,6 +127,8 @@ export class TF2Service implements OnApplicationShutdown {
         setTimeout(() => {
           this.botService.joinGame(440);
         }, 1000);
+      } else {
+        this.backpackOutdated = true;
       }
     });
 
@@ -169,6 +179,12 @@ export class TF2Service implements OnApplicationShutdown {
     });
   }
 
+  // tf2 has no event for this if there is no GC session
+  @OnEvent('bot.disconnected')
+  handleBotDisconnected(): void {
+    this.backpackOutdated = true;
+  }
+
   private refreshInventory(): void {
     if (this.reconnectTimeout !== null) {
       clearTimeout(this.reconnectTimeout);
@@ -196,14 +212,20 @@ export class TF2Service implements OnApplicationShutdown {
     const loaded = this.waitForEvent('backpackLoaded');
     this.manuallyDisconnectedFromGC = true;
     this.botService.exitGame(440);
-    await loaded;
+    await loaded.catch((err) => {
+      this.backpackOutdated = true;
+      throw err;
+    });
   }
 
   private async process(task: Task): Promise<unknown> {
     this.logger.debug('Processing task: ' + task.type);
 
     await this.connectToGC();
-    await this.waitForBackpack();
+    if (task.type !== TaskType.Refresh) {
+      // A refresh loads a new backpack itself
+      await this.waitForBackpack();
+    }
 
     switch (task.type) {
       case TaskType.Craft:
@@ -330,7 +352,7 @@ export class TF2Service implements OnApplicationShutdown {
   }
 
   getBackpack(): TF2Item[] {
-    if (this.tf2.backpack === undefined) {
+    if (this.tf2.backpack === undefined || this.backpackOutdated) {
       throw new ServiceUnavailableException('Backpack not loaded');
     }
 
@@ -385,10 +407,17 @@ export class TF2Service implements OnApplicationShutdown {
   }
 
   private async waitForBackpack(): Promise<void> {
-    if (this.tf2.backpack === undefined) {
+    if (this.tf2.backpack === undefined || this.backpackOutdated) {
       // Backpack not loaded yet
       await this.connectToGC();
-      await this.waitForEvent('backpackLoaded');
+      await this.waitForEvent('backpackLoaded').catch((err) => {
+        if (this.tf2.haveGCSession) {
+          // Reconnect to the GC to make it send the backpack
+          this.refreshInventory();
+        }
+
+        throw err;
+      });
     }
   }
 
