@@ -62,4 +62,15 @@ describe('AddDesiredListing', () => {
     expect(desired.getError()).toBe(ListingError.Unknown);
     expect(desired.getLastAttemptedAt()).toBe(1);
   });
+
+  it('inherits the error message and clears it with the error', () => {
+    const other = createDesired().setError(ListingError.Unknown, 'Some reason');
+    const desired = createAddDesired();
+
+    desired.inherit(other);
+    expect(desired.toJSON().errorMessage).toBe('Some reason');
+
+    desired.setError(undefined);
+    expect(desired.toJSON()).not.toHaveProperty('errorMessage');
+  });
 });
