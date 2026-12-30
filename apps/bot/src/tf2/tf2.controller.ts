@@ -38,11 +38,11 @@ import {
   CraftResultModel,
   TF2ItemModel,
 } from '@tf2-automatic/swagger';
-import { SteamConnectedGuard } from '../bot/steam-connected.guard';
+import { ReadyGuard } from '../bot/ready.guard';
 import { TF2Service } from './tf2.service';
 
 @ApiTags('TF2')
-@UseGuards(SteamConnectedGuard)
+@UseGuards(ReadyGuard)
 @Controller(TF2_BASE_URL)
 export class TF2Controller {
   constructor(private readonly tf2Service: TF2Service) {}

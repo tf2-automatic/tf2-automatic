@@ -4,11 +4,11 @@ import { EscrowController } from '../escrow/escrow.controller';
 import { FriendsController } from '../friends/friends.controller';
 import { NotificationsController } from '../notifications/notifications.controller';
 import { TF2Controller } from '../tf2/tf2.controller';
-import { SteamConnectedGuard } from './steam-connected.guard';
+import { ReadyGuard } from './ready.guard';
 
-describe('SteamConnectedGuard', () => {
+describe('ReadyGuard', () => {
   const isReady = jest.fn();
-  const guard = new SteamConnectedGuard({ isReady } as never);
+  const guard = new ReadyGuard({ isReady } as never);
 
   it('allows the request when the bot is ready', async () => {
     isReady.mockResolvedValue(true);
@@ -31,7 +31,7 @@ describe('SteamConnectedGuard', () => {
     TF2Controller,
   ])('guards %p', (controller) => {
     expect(Reflect.getMetadata(GUARDS_METADATA, controller)).toEqual([
-      SteamConnectedGuard,
+      ReadyGuard,
     ]);
   });
 });

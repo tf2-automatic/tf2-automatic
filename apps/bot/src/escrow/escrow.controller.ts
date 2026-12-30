@@ -8,11 +8,11 @@ import {
 import { ParseSteamIDPipe } from '@tf2-automatic/nestjs-steamid-pipe';
 import SteamID from 'steamid';
 import { ApiParamSteamID } from '@tf2-automatic/swagger';
-import { SteamConnectedGuard } from '../bot/steam-connected.guard';
+import { ReadyGuard } from '../bot/ready.guard';
 import { EscrowService } from './escrow.service';
 
 @ApiTags('Escrow')
-@UseGuards(SteamConnectedGuard)
+@UseGuards(ReadyGuard)
 @Controller(ESCROW_BASE_URL)
 export class EscrowController {
   constructor(private readonly escrowService: EscrowService) {}

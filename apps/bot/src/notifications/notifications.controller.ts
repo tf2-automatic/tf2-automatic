@@ -11,11 +11,11 @@ import {
   NOTIFICATIONS_READ_PATH,
 } from '@tf2-automatic/bot-data';
 import { NotificationsReadDto } from '@tf2-automatic/dto';
-import { SteamConnectedGuard } from '../bot/steam-connected.guard';
+import { ReadyGuard } from '../bot/ready.guard';
 import { NotificationsService } from './notifications.service';
 
 @ApiTags('Notifications')
-@UseGuards(SteamConnectedGuard)
+@UseGuards(ReadyGuard)
 @Controller(NOTIFICATIONS_BASE_URL)
 export class NotificationsController {
   constructor(private readonly notificationsService: NotificationsService) {}

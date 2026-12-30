@@ -6,7 +6,7 @@ import {
 import { BotService } from './bot.service';
 
 @Injectable()
-export class SteamConnectedGuard implements CanActivate {
+export class ReadyGuard implements CanActivate {
   constructor(private readonly botService: BotService) {}
 
   async canActivate(): Promise<boolean> {

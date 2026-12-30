@@ -12,7 +12,7 @@ import {
 } from '@nestjs/common';
 import SteamID from 'steamid';
 import { ParseSteamIDPipe } from '@tf2-automatic/nestjs-steamid-pipe';
-import { SteamConnectedGuard } from '../bot/steam-connected.guard';
+import { ReadyGuard } from '../bot/ready.guard';
 import { FriendsService } from './friends.service';
 import {
   Friends,
@@ -38,7 +38,7 @@ import {
 import { SendFriendMessageDto } from '@tf2-automatic/dto';
 
 @ApiTags('Friends')
-@UseGuards(SteamConnectedGuard)
+@UseGuards(ReadyGuard)
 @Controller(FRIENDS_BASE_URL)
 export class FriendsController {
   constructor(private readonly friendsService: FriendsService) {}
