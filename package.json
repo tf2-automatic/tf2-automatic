@@ -5,9 +5,10 @@
   "scripts": {
     "prepare": "is-ci || husky",
     "commit": "cz",
-    "start": "node ./scripts/nx.js serve",
-    "build": "node ./scripts/nx.js build",
-    "test": "node ./scripts/nx.js test"
+    "nx": "NX_PARALLEL=100% nx",
+    "start": "pnpm nx serve",
+    "build": "pnpm nx build",
+    "test": "pnpm nx test"
   },
   "private": true,
   "packageManager": "pnpm@12.31.0",

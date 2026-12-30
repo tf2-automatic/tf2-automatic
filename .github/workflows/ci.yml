@@ -33,11 +33,11 @@ jobs:
       - name: Setup Node
         uses: ./.github/actions/setup-node
       - name: Lint
-        run: node ./scripts/nx.js run "$PROJECT:lint"
+        run: node_modules/.bin/nx run "$PROJECT:lint"
       - name: Build
-        run: node ./scripts/nx.js run "$PROJECT:build"
+        run: node_modules/.bin/nx run "$PROJECT:build"
       - name: Test
-        run: node ./scripts/nx.js run "$PROJECT:test"
+        run: node_modules/.bin/nx run "$PROJECT:test"
   e2e:
     runs-on: ubuntu-24.04
     permissions:
@@ -55,7 +55,7 @@ jobs:
       - name: Setup Node
         uses: ./.github/actions/setup-node
       - name: End to end test
-        run: node ./scripts/nx.js run "$PROJECT:e2e"
+        run: node_modules/.bin/nx run "$PROJECT:e2e"
         env:
           PROJECT: ${{ matrix.projectName }}
   ci-finished:
