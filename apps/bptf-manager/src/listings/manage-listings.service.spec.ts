@@ -49,11 +49,14 @@ function setup() {
   const desiredListingsService = {
     getAllDesired: jest.fn().mockResolvedValue([]),
     updateDesired: jest.fn().mockResolvedValue([]),
+    getDesiredByHashes: jest.fn(),
   };
   const currentListingsService = {
     getAllCurrent: jest.fn().mockResolvedValue([]),
     getListingsByIds: jest.fn().mockResolvedValue(new Map()),
     getCurrentShouldNotDeleteEntryKey: jest.fn(() => 'should-not-delete'),
+    createListings: jest.fn().mockResolvedValue([]),
+    updateListings: jest.fn(),
   };
   const listingLimitsService = {
     getLimits: jest.fn(),
@@ -80,6 +83,7 @@ function setup() {
     desiredListingsService,
     currentListingsService,
     listingLimitsService,
+    queue,
   };
 }
 
@@ -184,6 +188,128 @@ describe('ManageListingsService', () => {
       );
 
       expect(redis.zrem).toHaveBeenCalledWith(updateKey, 'stale');
+    });
+  });
+
+  describe('listings changed during a request', () => {
+    const token = { steamid64: steamid.getSteamID64(), value: 'token' };
+    const updateKey = 'listings:update:' + steamid.getSteamID64();
+    const createKey = 'listings:create:' + steamid.getSteamID64();
+
+    const makeDesired = (keys: number, id: string | null, quantity = 1) =>
+      new DesiredListing(
+        steamid,
+        { item: { defindex: 5021, quantity }, currencies: { keys } } as never,
+        0,
+      ).setID(id);
+
+    // The first read is what gets sent, the second is after the request
+    function read(
+      mocks: ReturnType<typeof setup>,
+      before: DesiredListing,
+      after: DesiredListing | null,
+    ) {
+      mocks.desiredListingsService.getDesiredByHashes
+        .mockResolvedValueOnce(new Map([[before.getHash(), before]]))
+        .mockResolvedValueOnce(
+          new Map(after ? [[before.getHash(), after]] : []),
+        );
+      mocks.currentListingsService.updateListings.mockResolvedValue({
+        updated: [makeListing('L1')],
+        errors: [],
+      });
+      return before.getHash();
+    }
+
+    it('queues a price set during an update again', async () => {
+      const mocks = setup();
+      const hash = read(mocks, makeDesired(1, 'L1'), makeDesired(2, 'L1'));
+
+      await mocks.service.updateListings(token, [hash]);
+
+      const { zrem, zadd } = mocks.transaction;
+      expect(zadd).toHaveBeenCalledTimes(1);
+      expect(zadd).toHaveBeenCalledWith(updateKey, expect.anything(), hash);
+      expect(zrem.mock.invocationCallOrder[0]).toBeLessThan(
+        zadd.mock.invocationCallOrder[0],
+      );
+      expect(mocks.queue.add).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not queue unchanged or removed listings', async () => {
+      for (const after of [makeDesired(1, 'L1'), null]) {
+        const mocks = setup();
+        const hash = read(mocks, makeDesired(1, 'L1'), after);
+
+        await mocks.service.updateListings(token, [hash]);
+
+        expect(mocks.transaction.zadd).not.toHaveBeenCalled();
+        expect(mocks.queue.add).not.toHaveBeenCalled();
+      }
+    });
+
+    it('queues a price set during a rejected create again', async () => {
+      const mocks = setup();
+      const hash = read(mocks, makeDesired(0, null), makeDesired(2, null));
+
+      await mocks.service.createListings(token, [hash]);
+
+      expect(mocks.transaction.zadd).toHaveBeenCalledWith(
+        createKey,
+        expect.anything(),
+        hash,
+      );
+      expect(mocks.queue.add).toHaveBeenCalledTimes(1);
+    });
+
+    it('queues an update for a price set while a listing is recreated', async () => {
+      const mocks = setup();
+      const hash = read(mocks, makeDesired(1, 'L1'), makeDesired(2, 'L1'));
+
+      await mocks.service.createListings(token, [hash]);
+
+      expect(mocks.transaction.zadd).toHaveBeenCalledTimes(1);
+      expect(mocks.transaction.zadd).toHaveBeenCalledWith(
+        updateKey,
+        expect.anything(),
+        hash,
+      );
+    });
+
+    it('queues a quantity set during a create again', async () => {
+      const mocks = setup();
+      const hash = read(mocks, makeDesired(1, 'L1'), makeDesired(1, 'L1', 2));
+
+      await mocks.service.createListings(token, [hash]);
+
+      expect(mocks.transaction.zadd).toHaveBeenCalledTimes(1);
+      expect(mocks.transaction.zadd).toHaveBeenCalledWith(
+        createKey,
+        expect.anything(),
+        hash,
+      );
+    });
+
+    it('leaves a quantity set during an update to the create queue', async () => {
+      const mocks = setup();
+      const hash = read(mocks, makeDesired(1, 'L1'), makeDesired(1, 'L1', 2));
+
+      await mocks.service.updateListings(token, [hash]);
+
+      expect(mocks.transaction.zadd).not.toHaveBeenCalled();
+    });
+
+    it('does not retry a listing that failed because of its item', async () => {
+      const mocks = setup();
+      const hash = read(
+        mocks,
+        makeDesired(1, null),
+        makeDesired(2, null).setError(ListingError.InvalidItem),
+      );
+
+      await mocks.service.createListings(token, [hash]);
+
+      expect(mocks.transaction.zadd).not.toHaveBeenCalled();
     });
   });
 

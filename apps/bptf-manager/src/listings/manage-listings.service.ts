@@ -89,11 +89,7 @@ export class ManageListingsService {
     const update: DesiredListingClass[] = [];
 
     event.desired.forEach((d) => {
-      if (
-        d.getError() === ListingError.InvalidItem ||
-        d.getError() === ListingError.DuplicateListing ||
-        d.getError() === ListingError.ItemDoesNotExist
-      ) {
+      if (ManageListingsService.isBlockedByError(d)) {
         // Don't queue listings with these errors just because the desired
         // listings were updated.
         return;
@@ -460,7 +456,105 @@ export class ManageListingsService {
       ...hashes,
     );
 
+    await this.requeueChanged(steamid, desired, ManageJobType.Create);
+
     return result;
+  }
+
+  // Changes made during a request were removed from the queue with the sent listings
+  private async requeueChanged(
+    steamid: SteamID,
+    sent: DesiredListingClass[],
+    type: ManageJobType.Create | ManageJobType.Update,
+  ): Promise<void> {
+    if (sent.length === 0) {
+      return;
+    }
+
+    const latest = await this.desiredListingsService.getDesiredByHashes(
+      steamid,
+      sent.map((d) => d.getHash()),
+    );
+
+    const create: DesiredListingClass[] = [];
+    const update: DesiredListingClass[] = [];
+
+    for (const before of sent) {
+      const after = latest.get(before.getHash());
+      if (
+        !after ||
+        !ManageListingsService.hasChanged(before, after) ||
+        ManageListingsService.isBlockedByError(after)
+      ) {
+        continue;
+      }
+
+      // A new quantity needs a new listing, everything else is an update
+      if (
+        after.getID() &&
+        ManageListingsService.getQuantity(before) ===
+          ManageListingsService.getQuantity(after)
+      ) {
+        update.push(after);
+      } else if (type === ManageJobType.Create) {
+        // An update leaves the create queue alone, so it is still queued there
+        create.push(after);
+      }
+    }
+
+    const transaction = this.redis.multi();
+
+    if (create.length > 0) {
+      ManageListingsService.chainableQueueDesired(
+        transaction,
+        steamid,
+        true,
+        create,
+      );
+    }
+
+    if (update.length > 0) {
+      ManageListingsService.chainableQueueDesired(
+        transaction,
+        steamid,
+        false,
+        update,
+      );
+    }
+
+    await transaction.exec();
+
+    if (create.length > 0) {
+      await this.createJob(steamid, ManageJobType.Create);
+    }
+
+    if (update.length > 0) {
+      await this.createJob(steamid, ManageJobType.Update);
+    }
+  }
+
+  private static getQuantity(desired: DesiredListingClass): number {
+    return desired.getListing().item?.quantity ?? 1;
+  }
+
+  private static hasChanged(
+    before: DesiredListingClass,
+    after: DesiredListingClass,
+  ): boolean {
+    return (
+      hash(before.getListing(), { respectType: false }) !==
+      hash(after.getListing(), { respectType: false })
+    );
+  }
+
+  // Changing a listing with one of these errors does not make it valid
+  private static isBlockedByError(desired: DesiredListingClass): boolean {
+    const error = desired.getError();
+    return (
+      error === ListingError.InvalidItem ||
+      error === ListingError.DuplicateListing ||
+      error === ListingError.ItemDoesNotExist
+    );
   }
 
   @OnEvent('desired-listings.created', {
@@ -648,6 +742,12 @@ export class ManageListingsService {
     if (failed.length > 0) {
       await this.createJob(new SteamID(token.steamid64), ManageJobType.Create);
     }
+
+    await this.requeueChanged(
+      new SteamID(token.steamid64),
+      desired.filter((d) => !failed.includes(d)),
+      ManageJobType.Update,
+    );
 
     return result;
   }
