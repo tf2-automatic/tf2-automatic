@@ -83,6 +83,7 @@ Event made when the bot-manager receives a heartbeat from a bot.
   - `port`
   - `interval`
   - `version` - May be null
+  - `rateLimitGroup` - May be null
   - `running`
   - `lastSeen`
 
@@ -99,6 +100,7 @@ Event made when a bot stops, or when it no longer sends heartbeats.
   - `port`
   - `interval`
   - `version` - May be null
+  - `rateLimitGroup` - May be null
   - `running`
   - `lastSeen`
 
@@ -115,6 +117,7 @@ Event made when a bot is removed from the list of bots.
   - `port`
   - `interval`
   - `version` - May be null
+  - `rateLimitGroup` - May be null
   - `running`
   - `lastSeen`
 

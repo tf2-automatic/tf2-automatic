@@ -23,29 +23,50 @@ export async function botAttemptErrorHandler<
   }
 }
 
-export async function selectBot<
-  JobDataType extends JobData<unknown, BotsAttemptedState>,
->(job: CustomJob<JobDataType>, bots: Bot[]) {
+// Bots without a rate limit group are their own group
+export function getGroup(bot: Bot): string {
+  return bot.rateLimitGroup
+    ? `group:${bot.rateLimitGroup}`
+    : `bot:${bot.steamid64}`;
+}
+
+interface Usage {
+  attempts: number;
+  lastUsed: number;
+}
+
+// Fewest attempts first, then the one that was used the longest time ago
+function compareUsage(a: Usage, b: Usage): number {
+  return a.attempts - b.attempts || a.lastUsed - b.lastUsed;
+}
+
+// Selects the group first, so that the load is spread over rate limits and not over bots
+export function selectBot(
+  job: CustomJob<JobData<unknown, BotsAttemptedState>>,
+  bots: Bot[],
+  lastUsed: Record<string, string>,
+): Bot {
   if (bots.length === 0) {
     throw new Error('No bots available');
   }
 
-  let minAttempts = Number.MAX_SAFE_INTEGER;
-  let minAttemptsBots: Bot[] = [];
+  const groups = new Map<string, Usage & { bots: (Usage & { bot: Bot })[] }>();
 
   for (const bot of bots) {
-    const attempts = job.data.state.botsAttempted?.[bot.steamid64] ?? 0;
+    const usage = {
+      bot,
+      attempts: job.data.state.botsAttempted?.[bot.steamid64] ?? 0,
+      lastUsed: Number(lastUsed[bot.steamid64] ?? 0),
+    };
 
-    if (attempts < minAttempts) {
-      minAttempts = attempts;
-      minAttemptsBots = [bot];
-    } else if (attempts === minAttempts) {
-      minAttemptsBots.push(bot);
-    }
+    const key = getGroup(bot);
+    const group = groups.get(key) ?? { attempts: 0, lastUsed: 0, bots: [] };
+    group.attempts += usage.attempts;
+    group.lastUsed = Math.max(group.lastUsed, usage.lastUsed);
+    group.bots.push(usage);
+    groups.set(key, group);
   }
 
-  assert(minAttemptsBots.length > 0, 'No bots after filtering by attempts');
-
-  // Select bots with the least attempts made
-  return minAttemptsBots[Math.floor(Math.random() * minAttemptsBots.length)];
+  const [group] = [...groups.values()].sort(compareUsage);
+  return group.bots.sort(compareUsage)[0].bot;
 }

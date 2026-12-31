@@ -193,6 +193,7 @@ export class HeartbeatsService implements BotStatus {
       host: heartbeat.host,
       port: heartbeat.port,
       version: heartbeat.version ?? null,
+      rateLimitGroup: heartbeat.rateLimitGroup || null,
       interval: heartbeat.interval,
       running: true,
       lastSeen: Math.floor(Date.now() / 1000),

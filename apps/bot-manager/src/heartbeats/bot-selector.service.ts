@@ -6,6 +6,7 @@ import {
   BotsAttemptedState,
   CustomJob,
   DelayJobError,
+  getGroup,
   JobData,
   RateLimits,
   selectBot,
@@ -16,10 +17,11 @@ import { HeartbeatsService } from './heartbeats.service';
 
 type BotJob = CustomJob<JobData<unknown, BotsAttemptedState>>;
 
-// Selects bots for jobs, and remembers which bots are rate limited for which kind of job
+// Selects bots for jobs, and remembers when they were used and which are rate limited for which kind of job
 @Injectable()
 export class BotSelectorService {
-  private readonly rateLimits = new RateLimits(this.redisService.getOrThrow());
+  private readonly redis = this.redisService.getOrThrow();
+  private readonly rateLimits = new RateLimits(this.redis);
 
   constructor(
     private readonly redisService: RedisService,
@@ -55,7 +57,7 @@ export class BotSelectorService {
   private async selectAvailableBot(job: BotJob, bots: Bot[]): Promise<Bot> {
     const remaining = await Promise.all(
       bots.map((bot) =>
-        this.rateLimits.getRemaining(this.getKey(job, bot.steamid64)),
+        this.rateLimits.getRemaining(this.getRateLimitKey(job, bot)),
       ),
     );
 
@@ -67,18 +69,31 @@ export class BotSelectorService {
       );
     }
 
-    return selectBot(job, available);
+    const lastUsed = await this.redis.hgetall(this.getLastUsedKey(job));
+    const bot = selectBot(job, available, lastUsed);
+
+    // Saved before the bot is used, so that a bot that fails also has to wait for its turn
+    await this.redis.hset(this.getLastUsedKey(job), bot.steamid64, Date.now());
+    this.cls.set('rateLimitKey', this.getRateLimitKey(job, bot));
+
+    return bot;
   }
 
   async handleError(job: BotJob, err: unknown): Promise<void> {
     await botAttemptErrorHandler(this.cls, err, job);
-    await this.rateLimits.saveFromError(
-      this.getKey(job, this.cls.get('bot')),
-      err,
-    );
+
+    // Not set if the job failed before a bot was selected
+    const key: string | undefined = this.cls.get('rateLimitKey');
+    if (key !== undefined) {
+      await this.rateLimits.saveFromError(key, err);
+    }
   }
 
-  private getKey(job: BotJob, steamid64: string): string {
-    return `${job.queueName}:${job.data.type}:${steamid64}`;
+  private getLastUsedKey(job: BotJob): string {
+    return `bot-last-used:${job.queueName}:${job.data.type}`;
+  }
+
+  private getRateLimitKey(job: BotJob, bot: Bot): string {
+    return `${job.queueName}:${job.data.type}:${getGroup(bot)}`;
   }
 }

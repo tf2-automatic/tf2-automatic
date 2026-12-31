@@ -75,6 +75,7 @@ export class ManagerService implements OnModuleDestroy {
       port: parseInt(this.configService.getOrThrow('port'), 10),
       interval: this.managerConfig.heartbeatInterval as number,
       version: this.version,
+      rateLimitGroup: this.managerConfig.rateLimitGroup,
     };
 
     await firstValueFrom(

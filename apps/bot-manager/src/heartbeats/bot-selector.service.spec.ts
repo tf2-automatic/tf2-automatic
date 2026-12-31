@@ -8,7 +8,9 @@ import { BotSelectorService } from './bot-selector.service';
 
 const A = '76561198000000001';
 const B = '76561198000000002';
-const OWNER = '76561198000000003';
+const C = '76561198000000003';
+const D = '76561198000000004';
+const OWNER = '76561198000000005';
 
 function failed(status: number, message: string, headers = {}) {
   const err = new AxiosError('Request failed');
@@ -29,6 +31,7 @@ describe('BotSelectorService', () => {
   let running: string[];
   let friends: string[];
   let friendsError: Error | null;
+  let groups: Record<string, string>;
   let limits: Map<string, number>;
   let selector: BotSelectorService;
   let cls: ClsService;
@@ -57,12 +60,19 @@ describe('BotSelectorService', () => {
   const usedBots = () => request.mock.calls.map(([bot]) => bot.steamid64);
 
   beforeEach(() => {
+    jest.restoreAllMocks();
     jest.clearAllMocks();
     request.mockReset().mockResolvedValue([]);
     running = [A, B];
     friends = [];
     friendsError = null;
+    groups = {};
     limits = new Map();
+    const lastUsed: Record<string, Record<string, string>> = {};
+    const bot = (steamid64: string) => ({
+      steamid64,
+      rateLimitGroup: groups[steamid64] ?? null,
+    });
     cls = new ClsService(new AsyncLocalStorage());
     selector = new BotSelectorService(
       {
@@ -70,21 +80,22 @@ describe('BotSelectorService', () => {
           set: async (key: string, _: number, __: 'EX', seconds: number) =>
             limits.set(key, seconds * 1000),
           pttl: async (key: string) => limits.get(key) ?? -2,
+          hset: async (key: string, field: string, value: number) => {
+            lastUsed[key] = { ...lastUsed[key], [field]: `${value}` };
+          },
+          hgetall: async (key: string) => lastUsed[key] ?? {},
         }),
       } as never,
       {
-        getRunningBots: async () => running.map((steamid64) => ({ steamid64 })),
+        getRunningBots: async () => running.map(bot),
         getFriendBots: async (id: { getSteamID64(): string }) => {
           if (friendsError) {
             throw friendsError;
           }
-          return id.getSteamID64() === OWNER
-            ? friends.map((steamid64) => ({ steamid64 }))
-            : [];
+          return id.getSteamID64() === OWNER ? friends.map(bot) : [];
         },
-        getBot: async (id: { getSteamID64(): string }) => ({
-          steamid64: id.getSteamID64(),
-        }),
+        getBot: async (id: { getSteamID64(): string }) =>
+          bot(id.getSteamID64()),
       } as never,
       cls,
     );
@@ -128,7 +139,6 @@ describe('BotSelectorService', () => {
     it('uses another bot when one is rate limited', async () => {
       await limit(A, 30);
 
-      // The bot is random, so try many times
       for (let i = 0; i < 10; i++) {
         await run();
       }
@@ -156,6 +166,19 @@ describe('BotSelectorService', () => {
 
       await expect(run(A)).rejects.toBeInstanceOf(DelayedError);
       expect(usedBots()).toEqual([A]);
+    });
+
+    it('takes turns between groups, then between the bots in a group', async () => {
+      let now = 1;
+      jest.spyOn(Date, 'now').mockImplementation(() => now++);
+      running = [A, B, C, D];
+      groups = { [B]: 'y', [C]: 'y', [D]: 'y' };
+
+      for (let i = 0; i < 6; i++) {
+        await run();
+      }
+
+      expect(usedBots()).toEqual([A, B, A, C, A, D]);
     });
 
     it('fails without running bots', async () => {
@@ -193,7 +216,6 @@ describe('BotSelectorService', () => {
     it('tries a friend bot when another bot can not see the inventory', async () => {
       friends = [B];
 
-      // The first bot is random, so try many times
       for (let i = 0; i < 20; i++) {
         await run();
       }
@@ -233,7 +255,9 @@ describe('BotSelectorService', () => {
 
       await expect(run()).rejects.toThrow('Slow down');
       expect(usedBots()).toEqual([A, B]);
-      expect([...limits.keys()]).toEqual([`rate-limit:inventories:load:${B}`]);
+      expect([...limits.keys()]).toEqual([
+        `rate-limit:inventories:load:bot:${B}`,
+      ]);
     });
 
     it('does not try a friend bot after other errors', async () => {
@@ -262,7 +286,7 @@ describe('BotSelectorService', () => {
     it('waits when the friend bot is rate limited', async () => {
       friends = [B];
       running = [A];
-      limits.set(`rate-limit:inventories:load:${B}`, 30000);
+      limits.set(`rate-limit:inventories:load:bot:${B}`, 30000);
 
       await expect(run()).rejects.toBeInstanceOf(DelayedError);
       expect(usedBots()).toEqual([A]);
@@ -273,11 +297,9 @@ describe('BotSelectorService', () => {
   it('limits a bot only for the same kind of job', async () => {
     running = [A];
     await cls.run(async () => {
-      cls.set('bot', A);
-      await selector.handleError(
-        makeJob('escrow', 'load'),
-        rateLimited({ 'retry-after': '30' }),
-      );
+      const job = makeJob('escrow', 'load');
+      cls.set('bot', (await selector.selectBot(job)).steamid64);
+      await selector.handleError(job, rateLimited({ 'retry-after': '30' }));
     });
 
     await expect(
@@ -288,8 +310,28 @@ describe('BotSelectorService', () => {
       ['escrow', 'other'],
     ]) {
       await expect(
-        selector.selectBot(makeJob(queue, type)),
+        cls.run(() => selector.selectBot(makeJob(queue, type))),
       ).resolves.toMatchObject({ steamid64: A });
     }
   });
+
+  it.each(['inventories', 'escrow'])(
+    'limits the whole group for %s jobs',
+    async (queue) => {
+      running = [A, B, C];
+      groups = { [A]: 'x', [B]: 'x' };
+      // C was used last, so B is next if its group is not limited
+      await cls.run(async () => {
+        const job = makeJob(queue, 'load', A);
+        cls.set('bot', (await selector.selectBot(job)).steamid64);
+        await selector.handleError(job, rateLimited({ 'retry-after': '30' }));
+      });
+      jest.spyOn(Date, 'now').mockReturnValue(Date.now() + 1000);
+      await cls.run(() => selector.selectBot(makeJob(queue, 'load', C)));
+
+      await expect(
+        cls.run(() => selector.selectBot(makeJob(queue, 'load'))),
+      ).resolves.toMatchObject({ steamid64: C });
+    },
+  );
 });

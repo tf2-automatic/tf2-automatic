@@ -26,6 +26,19 @@ When you add a job, you can set these retry options. All times are in millisecon
 
 If a bot is rate limited, the bot-manager uses another bot if the job allows it. Otherwise, the job waits until the rate limit ends. Waiting does not count as an attempt, but the job still fails if it becomes older than `maxTime`.
 
+The bots take turns. If a job does not ask for a specific bot, the bot-manager uses the bot that was used the longest time ago. If the job is tried again, bots with fewer attempts for that job go first.
+
+### Rate limit groups
+
+Steam can limit inventory requests by IP address, so bots that share an IP address can also share a rate limit. To tell the bot-manager about it, set `RATE_LIMIT_GROUP` to the same name on all bots that share an IP address. Then the bot-manager does this:
+
+- If one bot is rate limited, the bot-manager does not use any bot in the group for the same kind of job until the rate limit ends. For example, if a bot is rate limited when it loads an inventory, the group can still get escrow durations.
+- The groups take turns, and then the bots in the group take turns. This spreads the requests over the IP addresses, even if one group has more bots than another.
+
+A bot without `RATE_LIMIT_GROUP` is its own group. If you only set it on some of the bots that share an IP address, that IP address gets more requests than the others.
+
+The group does not change when the IP address of a bot changes, for example when a container restarts. If your bots no longer share an IP address, change the variable.
+
 ## Idempotency
 
 If you do not know whether a request to a bot succeeded, use an idempotency key to safely send it again. See [send a request again safely](features.md#send-a-request-again-safely).

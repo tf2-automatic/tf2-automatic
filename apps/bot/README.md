@@ -44,6 +44,7 @@ You configure the bot using environment variables. It uses the shared variables 
 | BOT_MANAGER_ENABLED | `true` to send heartbeats to the bot-manager | No | `false` |
 | BOT_MANAGER_URL | URL of the bot-manager | If `BOT_MANAGER_ENABLED` is `true` |  |
 | BOT_MANAGER_HEARTBEAT_INTERVAL | Milliseconds between heartbeats sent to the bot-manager. The minimum is 1000 and the maximum is 60000 | No | 20 seconds |
+| RATE_LIMIT_GROUP | Name of the [rate limit group](../../docs/design.md#rate-limit-groups) of the bot. Use the same name for all bots that share an IP address | No |  |
 | HOST | Host that the bot-manager uses to connect to the bot. If it is not set, the bot uses its own IP address | No |  |
 | IP_ADDRESS | Deprecated, use `HOST` instead | No |  |
 | CACHE_RECENT_THRESHOLD | Maximum age in milliseconds of a cached offer. If it is older, the bot gets the offer from Steam again | No | 5000 |

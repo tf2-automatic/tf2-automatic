@@ -78,6 +78,21 @@ describe('HeartbeatsService', () => {
     expect(unpack(store.get(KEY) as Buffer).running).toBe(true);
   });
 
+  it.each([
+    ['server-1', 'server-1'],
+    ['', null],
+    [undefined, null],
+  ])('saves the rate limit group %j as %j', async (rateLimitGroup, saved) => {
+    http.get.mockReturnValue(of({ data: { steamid64: ID } }));
+
+    await service.saveBot(new SteamID(ID), {
+      ...(heartbeat as object),
+      rateLimitGroup,
+    } as never);
+
+    expect(unpack(store.get(KEY) as Buffer).rateLimitGroup).toBe(saved);
+  });
+
   it('does not remove the existing job when saveBot fails', async () => {
     seed(100);
     const remove = jest.fn().mockResolvedValue(undefined);
