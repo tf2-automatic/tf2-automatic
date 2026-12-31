@@ -41,15 +41,13 @@ export class InventoriesService {
     contextid: number,
     tradableOnly = true,
   ): Promise<Inventory> {
+    // Refuse right away instead of after the requests in the queue
+    this.throwIfRateLimited();
+
     return this.limiter
       .schedule(async () => {
-        const rateLimitedFor = this.rateLimitedUntil - Date.now();
-        if (rateLimitedFor > 0) {
-          throw new RateLimitException(
-            'Backing off from loading inventories',
-            rateLimitedFor,
-          );
-        }
+        // Steam may have rate limited us while this request was in the queue
+        this.throwIfRateLimited();
 
         const difference = this.attemptAt - Date.now();
         if (difference > 0) {
@@ -98,6 +96,16 @@ export class InventoriesService {
 
         throw err;
       });
+  }
+
+  private throwIfRateLimited(): void {
+    const rateLimitedFor = this.rateLimitedUntil - Date.now();
+    if (rateLimitedFor > 0) {
+      throw new RateLimitException(
+        'Backing off from loading inventories',
+        rateLimitedFor,
+      );
+    }
   }
 
   private async fetchInventory(

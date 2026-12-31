@@ -10,7 +10,9 @@ describe('InventoriesService', () => {
 
   beforeEach(() => {
     jest.useFakeTimers();
-    jest.spyOn(Math, 'random').mockReturnValue(0);
+    // Almost no jitter, but unique because Bottleneck uses it for job ids
+    let calls = 0;
+    jest.spyOn(Math, 'random').mockImplementation(() => ++calls * 1e-9);
 
     fetch = jest.fn();
     service = new InventoriesService({
@@ -49,19 +51,50 @@ describe('InventoriesService', () => {
     expect(refused).toBeInstanceOf(RateLimitException);
     expect(refused).toMatchObject({
       message: 'Backing off from loading inventories',
-      retryAfter: 2,
+      retryAfter: 3,
     });
     expect(fetch).toHaveBeenCalledTimes(1);
 
-    await jest.advanceTimersByTimeAsync(1000);
+    await jest.advanceTimersByTimeAsync(2000);
     succeed();
     await expect(get()).resolves.toEqual([]);
+  });
+
+  it('refuses all requests at once', async () => {
+    failWith('HTTP error 429');
+    await get();
+
+    // The timers are fake, so this only finishes if no request has to wait
+    const errors = await Promise.all(
+      Array.from({ length: 6 }, () =>
+        service.getInventory(steamid, 440, 2).catch((err) => err),
+      ),
+    );
+    for (const err of errors) {
+      expect(err).toBeInstanceOf(RateLimitException);
+    }
+  });
+
+  it('refuses requests that were already in the queue', async () => {
+    failWith('HTTP error 429');
+    const results = Promise.all(
+      Array.from({ length: 2 }, () =>
+        service.getInventory(steamid, 440, 2).catch((err) => err),
+      ),
+    );
+    await jest.advanceTimersByTimeAsync(2000);
+
+    await expect(results).resolves.toMatchObject([
+      { message: 'Steam returned HTTP error 429' },
+      { message: 'Backing off from loading inventories' },
+    ]);
+    expect(fetch).toHaveBeenCalledTimes(1);
   });
 
   it('backs off for at most a minute', async () => {
     for (const wait of [30000, 60000, 60000]) {
       failWith('HTTP error 429');
-      await get();
+      await expect(get()).resolves.toMatchObject({ retryAfter: wait / 1000 });
       await jest.advanceTimersByTimeAsync(wait);
     }
 
@@ -80,7 +113,9 @@ describe('InventoriesService', () => {
 
     succeed();
     const result = service.getInventory(steamid, 440, 2);
-    await jest.advanceTimersByTimeAsync(2000);
+    await jest.advanceTimersByTimeAsync(900);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    await jest.advanceTimersByTimeAsync(200);
     await expect(result).resolves.toEqual([]);
   });
 });
