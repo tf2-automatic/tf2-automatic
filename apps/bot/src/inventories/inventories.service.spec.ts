@@ -200,7 +200,6 @@ describe('InventoriesService', () => {
 
     it.each([
       ['a refused cursor', 500, null, '10', 410],
-      ['a refused cursor with a text', 500, { error: 'Failed' }, '10', 410],
       ['a private inventory', 403, null, undefined, 401],
       ['another client error', 400, null, undefined, 424],
     ])('has its own status for %s', async (_, code, body, cursor, status) => {

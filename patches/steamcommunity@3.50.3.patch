@@ -1,5 +1,5 @@
 diff --git a/components/users.js b/components/users.js
-index f415582de6526c24d175bd33bb18c016ab97c7d9..b8a1ff7e1c74f15c2ccba55ba2273dcc1871b52a 100644
+index f415582de6526c24d175bd33bb18c016ab97c7d9..df6b8d59897272ecf4ccfb16c34d39db5bdc3d53 100644
 --- a/components/users.js
 +++ b/components/users.js
 @@ -561,8 +561,9 @@ SteamCommunity.prototype.getUserInventory = function(userID, appID, contextID, t
@@ -22,15 +22,7 @@ index f415582de6526c24d175bd33bb18c016ab97c7d9..b8a1ff7e1c74f15c2ccba55ba2273dcc
  
  	function get(inventory, currency, start) {
  		self.httpRequest({
-@@ -609,6 +610,7 @@ SteamCommunity.prototype.getUserInventoryContents = function(userID, appID, cont
- 
- 				if (err.message == "HTTP error 500" && body && body.error) {
- 					err = new Error(body.error);
-+					err.code = 500;
- 
- 					var match = body.error.match(/^(.+) \((\d+)\)$/);
- 					if (match) {
-@@ -665,10 +667,10 @@ SteamCommunity.prototype.getUserInventoryContents = function(userID, appID, cont
+@@ -665,10 +666,10 @@ SteamCommunity.prototype.getUserInventoryContents = function(userID, appID, cont
  				}
  			}
  
