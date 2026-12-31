@@ -96,28 +96,45 @@ describe('HeartbeatsService', () => {
     expect(unpack(store.get(KEY) as Buffer).running).toBe(true);
   });
 
-  it('returns the running bots that are friends with the user', async () => {
-    const bots = ['friend', 'invited', 'stranger', 'down'];
-    jest
-      .spyOn(service, 'getRunningBots')
-      .mockResolvedValue(
-        bots.map((host) => ({ steamid64: host, host, port: 1 })) as never,
-      );
-    jest.spyOn(service['logger'], 'warn').mockImplementation();
+  describe('getFriendBots', () => {
     const { Friend, RequestInitiator } = SteamUser.EFriendRelationship;
-    const responses: Record<string, unknown> = {
-      [`http://friend:1/friends/${ID}`]: of({ data: { relationship: Friend } }),
-      [`http://invited:1/friends/${ID}`]: of({
-        data: { relationship: RequestInitiator },
-      }),
-      [`http://stranger:1/friends/${ID}`]: of({ data: {} }),
+
+    const getFriendBots = async (hosts: string[]) => {
+      jest
+        .spyOn(service, 'getRunningBots')
+        .mockResolvedValue(
+          hosts.map((host) => ({ steamid64: host, host, port: 1 })) as never,
+        );
+      jest.spyOn(service['logger'], 'warn').mockImplementation();
+      const responses: Record<string, unknown> = {
+        [`http://friend:1/friends/${ID}`]: { relationship: Friend },
+        [`http://invited:1/friends/${ID}`]: { relationship: RequestInitiator },
+        [`http://stranger:1/friends/${ID}`]: {},
+      };
+      http.get.mockImplementation((url) =>
+        url in responses
+          ? of({ data: responses[url] })
+          : throwError(() => new Error('timeout')),
+      );
+
+      const bots = await service.getFriendBots(new SteamID(ID));
+      return bots.map((bot) => bot.host);
     };
-    http.get.mockImplementation(
-      (url) => responses[url] ?? throwError(() => new Error('ECONNREFUSED')),
-    );
 
-    const friends = await service.getFriendBots(new SteamID(ID));
+    it('returns the bots that are friends with the user', async () => {
+      await expect(
+        getFriendBots(['friend', 'invited', 'stranger', 'down']),
+      ).resolves.toEqual(['friend']);
+    });
 
-    expect(friends.map((bot) => bot.host)).toEqual(['friend']);
+    it('returns no bots when none is a friend', async () => {
+      await expect(getFriendBots(['invited', 'stranger'])).resolves.toEqual([]);
+    });
+
+    it('fails when a bot that did not respond may be the friend', async () => {
+      await expect(getFriendBots(['stranger', 'down'])).rejects.toThrow(
+        'Failed to get friend status from all bots',
+      );
+    });
   });
 });

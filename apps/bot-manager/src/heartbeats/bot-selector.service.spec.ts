@@ -27,6 +27,7 @@ const rateLimited = (headers: Record<string, string>) =>
 describe('BotSelectorService', () => {
   let running: string[];
   let friends: string[];
+  let friendsError: Error | null;
   let limits: Map<string, number>;
   let selector: BotSelectorService;
   let cls: ClsService;
@@ -59,6 +60,7 @@ describe('BotSelectorService', () => {
     request.mockReset().mockResolvedValue([]);
     running = [A, B];
     friends = [];
+    friendsError = null;
     limits = new Map();
     cls = new ClsService(new AsyncLocalStorage());
     selector = new BotSelectorService(
@@ -71,7 +73,12 @@ describe('BotSelectorService', () => {
       } as never,
       {
         getRunningBots: async () => running.map((steamid64) => ({ steamid64 })),
-        getFriendBots: async () => friends.map((steamid64) => ({ steamid64 })),
+        getFriendBots: async () => {
+          if (friendsError) {
+            throw friendsError;
+          }
+          return friends.map((steamid64) => ({ steamid64 }));
+        },
         getBot: async (id: { getSteamID64(): string }) => ({
           steamid64: id.getSteamID64(),
         }),
@@ -195,17 +202,51 @@ describe('BotSelectorService', () => {
       }
     });
 
-    it('fails without a friend bot', async () => {
-      await expect(run()).rejects.toThrow();
+    const expectPrivate = async (result: Promise<unknown>) => {
+      await expect(result).rejects.toThrow();
       expect(request).toHaveBeenCalledTimes(1);
+      expect(saveInventory).toHaveBeenCalledTimes(1);
+      expect(saveInventory.mock.calls[0][3]).toMatchObject({
+        error: { statusCode: 401, message: 'Inventory is private' },
+        bot: usedBots()[0],
+      });
+    };
+
+    it('fails without a friend bot', () => expectPrivate(run()));
+
+    it('does not save an error when the friend check fails', async () => {
+      friendsError = new Error('No response');
+
+      await expect(run()).rejects.toThrow('No response');
+      expect(saveInventory).not.toHaveBeenCalled();
+    });
+
+    it('limits the friend bot when it is the one that is rate limited', async () => {
+      running = [A];
+      friends = [B];
+      request
+        .mockRejectedValueOnce(failed(401, 'Inventory is private'))
+        .mockRejectedValueOnce(rateLimited({ 'retry-after': '30' }));
+
+      await expect(run()).rejects.toThrow('Slow down');
+      expect(usedBots()).toEqual([A, B]);
+      expect([...limits.keys()]).toEqual([`rate-limit:inventories:load:${B}`]);
+    });
+
+    it('does not try a friend bot after other errors', async () => {
+      running = [A];
+      friends = [B];
+      request.mockRejectedValueOnce(failed(500, 'Steam is down'));
+
+      await expect(run()).rejects.toThrow('Steam is down');
+      expect(usedBots()).toEqual([A]);
     });
 
     it('does not try again when the bot is a friend', async () => {
       friends = [A, B];
       request.mockRejectedValue(failed(401, 'Inventory is private'));
 
-      await expect(run()).rejects.toThrow();
-      expect(request).toHaveBeenCalledTimes(1);
+      await expectPrivate(run());
     });
 
     it('only uses the chosen bot', async () => {

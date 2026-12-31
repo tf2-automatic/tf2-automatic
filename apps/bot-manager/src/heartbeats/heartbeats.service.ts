@@ -103,17 +103,23 @@ export class HeartbeatsService implements BotStatus {
     return bots.filter((bot) => bot.running === true);
   }
 
-  // Bots that do not respond are left out
   async getFriendBots(steamid: SteamID): Promise<Bot[]> {
     const bots = await this.getRunningBots();
-    const friends = await Promise.all(
+    const results = await Promise.all(
       bots.map((bot) => this.isFriend(bot, steamid)),
     );
 
-    return bots.filter((_, i) => friends[i]);
+    const friends = bots.filter((_, i) => results[i] === true);
+    if (friends.length === 0 && results.includes(null)) {
+      // A bot that did not respond may be a friend, so the job must be retried
+      throw new Error('Failed to get friend status from all bots');
+    }
+
+    return friends;
   }
 
-  private async isFriend(bot: Bot, steamid: SteamID): Promise<boolean> {
+  // Returns null if the bot did not respond
+  private async isFriend(bot: Bot, steamid: SteamID): Promise<boolean | null> {
     try {
       const response = await firstValueFrom(
         this.httpService.get<Friend>(
@@ -121,7 +127,7 @@ export class HeartbeatsService implements BotStatus {
             ':steamid',
             steamid.getSteamID64(),
           ),
-          { timeout: 5000 },
+          { timeout: 1000 },
         ),
       );
 
@@ -132,7 +138,7 @@ export class HeartbeatsService implements BotStatus {
       this.logger.warn(
         `Failed to get friend status from bot ${bot.steamid64}: ${(err as Error).message}`,
       );
-      return false;
+      return null;
     }
   }
 
