@@ -42,10 +42,12 @@ describe('InventoriesService', () => {
     failWith('HTTP error 429');
     await expect(get()).resolves.toBe('Steam returned HTTP error 429');
 
-    await expect(get()).resolves.toMatch(/^Inventory requests are backing off/);
+    // Refuses until the end of the 30 seconds
+    await jest.advanceTimersByTimeAsync(27000);
+    await expect(get()).resolves.toBe('Rate limited by Steam, try again in 2s');
     expect(fetch).toHaveBeenCalledTimes(1);
 
-    await jest.advanceTimersByTimeAsync(30000);
+    await jest.advanceTimersByTimeAsync(1000);
     succeed();
     await expect(get()).resolves.toEqual([]);
   });
@@ -61,11 +63,18 @@ describe('InventoriesService', () => {
     await expect(get()).resolves.toEqual([]);
   });
 
-  it('retries soon after another error', async () => {
+  it('waits instead of refusing after another error', async () => {
+    failWith('HTTP error 429');
+    await get();
+    await jest.advanceTimersByTimeAsync(30000);
+
+    // The second failure in a row waits for 2 seconds
     failWith('Malformed response');
     await get();
 
     succeed();
-    await expect(get()).resolves.toEqual([]);
+    const result = service.getInventory(steamid, 440, 2);
+    await jest.advanceTimersByTimeAsync(2000);
+    await expect(result).resolves.toEqual([]);
   });
 });

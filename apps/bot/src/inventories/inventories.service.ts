@@ -12,8 +12,6 @@ import { Inventory } from '@tf2-automatic/bot-data';
 import Bottleneck from 'bottleneck';
 import { calculateBackoff } from '@tf2-automatic/utils';
 
-// A longer backoff fails the request instead of blocking the others
-const MAX_BACKOFF_WAIT_MS = 5000;
 // First backoff after a 429 from Steam
 const RATE_LIMIT_BACKOFF_MS = 30000;
 
@@ -39,8 +37,16 @@ export class InventoriesService {
 
   private attempts = 0;
   private attemptAt = 0;
+  private rateLimited = false;
 
   constructor(private readonly botService: BotService) {}
+
+  // Seconds until Steam can be asked again, 0 when it does not rate limit us
+  getRetryAfter(): number {
+    return this.rateLimited
+      ? Math.max(0, Math.ceil((this.attemptAt - Date.now()) / 1000))
+      : 0;
+  }
 
   async getInventory(
     steamid: SteamID,
@@ -50,14 +56,15 @@ export class InventoriesService {
   ): Promise<Inventory> {
     return this.limiter
       .schedule(async () => {
-        const difference = this.attemptAt - Date.now();
-        if (difference > MAX_BACKOFF_WAIT_MS) {
+        const retryAfter = this.getRetryAfter();
+        if (retryAfter > 0) {
           throw new HttpException(
-            `Inventory requests are backing off for ${Math.ceil(difference / 1000)}s`,
+            `Rate limited by Steam, try again in ${retryAfter}s`,
             HttpStatus.TOO_MANY_REQUESTS,
           );
         }
 
+        const difference = this.attemptAt - Date.now();
         if (difference > 0) {
           await new Promise((resolve) => {
             setTimeout(resolve, difference);
@@ -74,12 +81,13 @@ export class InventoriesService {
               this.attempts = 0;
             } else {
               this.attempts++;
+              this.rateLimited = isRateLimited(err);
               this.attemptAt =
                 Date.now() +
                 calculateBackoff(
                   this.attempts,
                   'exponential',
-                  isRateLimited(err) ? RATE_LIMIT_BACKOFF_MS : undefined,
+                  this.rateLimited ? RATE_LIMIT_BACKOFF_MS : undefined,
                 );
             }
 
