@@ -1,6 +1,6 @@
 import { Processor } from '@nestjs/bullmq';
 import { InventoriesService } from './inventories.service';
-import { HeartbeatsService } from '../heartbeats/heartbeats.service';
+import { BotSelectorService } from '../heartbeats/bot-selector.service';
 import SteamID from 'steamid';
 import {
   Bot,
@@ -13,16 +13,12 @@ import { NestEventsService } from '@tf2-automatic/nestjs-events';
 import {
   CustomJob,
   CustomWorkerHost,
-  DelayJobError,
   DelaysOfflineBotJobs,
   CustomUnrecoverableError,
   bullWorkerSettings,
-  selectBot,
-  botAttemptErrorHandler,
   errorToEvent,
 } from '@tf2-automatic/queue';
 import { ClsService } from 'nestjs-cls';
-import { isAxiosError } from 'axios';
 import { InventoryJobData } from './inventories.types';
 
 @DelaysOfflineBotJobs()
@@ -36,7 +32,7 @@ import { InventoryJobData } from './inventories.types';
 export class InventoriesProcessor extends CustomWorkerHost<InventoryJobData> {
   constructor(
     private readonly inventoriesService: InventoriesService,
-    private readonly heartbeatsService: HeartbeatsService,
+    private readonly botSelector: BotSelectorService,
     private readonly eventsService: NestEventsService,
     private readonly cls: ClsService,
   ) {
@@ -47,17 +43,7 @@ export class InventoriesProcessor extends CustomWorkerHost<InventoryJobData> {
     job: CustomJob<InventoryJobData>,
     err: unknown,
   ): Promise<void> {
-    await botAttemptErrorHandler(this.cls, err, job);
-
-    if (isAxiosError(err) && err.response?.status === 429) {
-      const retryAfter = Number(err.response.headers['retry-after']);
-      if (Number.isInteger(retryAfter) && retryAfter > 0) {
-        await this.inventoriesService.saveRateLimit(
-          this.cls.get('bot'),
-          retryAfter,
-        );
-      }
-    }
+    return this.botSelector.handleError(job, err);
   }
 
   async onJobFailed(
@@ -95,33 +81,13 @@ export class InventoriesProcessor extends CustomWorkerHost<InventoryJobData> {
   }
 
   async processJob(job: CustomJob<InventoryJobData>) {
-    const bot = await this.selectBot(job);
+    const bot = await this.botSelector.selectBot(job);
 
     this.logger.debug(`Bot ${bot.steamid64} selected`);
 
     this.cls.set('bot', bot.steamid64);
 
     return this.handleJob(job, bot);
-  }
-
-  private async selectBot(job: CustomJob<InventoryJobData>): Promise<Bot> {
-    const bots = job.data.bot
-      ? [await this.heartbeatsService.getBot(new SteamID(job.data.bot))]
-      : await this.heartbeatsService.getRunningBots();
-
-    const rateLimits = await Promise.all(
-      bots.map((bot) => this.inventoriesService.getRateLimit(bot.steamid64)),
-    );
-
-    const available = bots.filter((_, i) => rateLimits[i] === 0);
-    if (bots.length > 0 && available.length === 0) {
-      throw new DelayJobError(
-        'All bots are rate limited',
-        Math.min(...rateLimits),
-      );
-    }
-
-    return selectBot(job, available);
   }
 
   private async handleJob(

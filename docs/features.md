@@ -6,7 +6,7 @@ This page explains how to load inventories, how to manage trades, and how to saf
 
 Use the bot-manager to load inventories as Steam returns them. If you want TF2 items that are already parsed, use the item-service instead. It loads the inventories using the bot-manager.
 
-The bot-manager chooses a bot to load the inventory from Steam, tries again if the request fails, and caches the result. If Steam rate limits a bot, the bot-manager uses other bots until the limit ends. If all bots are rate limited, the inventory waits until the first limit ends. By default, an inventory stays in the cache for 10 minutes.
+The bot-manager chooses a bot to load the inventory from Steam, tries again if the request fails, and caches the result. By default, an inventory stays in the cache for 10 minutes.
 
 There are two ways to get an inventory from the bot-manager.
 
