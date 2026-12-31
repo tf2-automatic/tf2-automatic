@@ -32,6 +32,27 @@ export class BotSelectorService {
       ? [await this.heartbeatsService.getBot(new SteamID(job.data.bot))]
       : await this.heartbeatsService.getRunningBots();
 
+    return this.selectAvailableBot(job, bots);
+  }
+
+  // Returns null if no bot is a friend of the user, or if the bot that was tried is one
+  async selectFriendBot(
+    job: BotJob,
+    steamid: SteamID,
+    tried: Bot,
+  ): Promise<Bot | null> {
+    const bots = await this.heartbeatsService.getFriendBots(steamid);
+    if (
+      bots.length === 0 ||
+      bots.some((bot) => bot.steamid64 === tried.steamid64)
+    ) {
+      return null;
+    }
+
+    return this.selectAvailableBot(job, bots);
+  }
+
+  private async selectAvailableBot(job: BotJob, bots: Bot[]): Promise<Bot> {
     const remaining = await Promise.all(
       bots.map((bot) =>
         this.rateLimits.getRemaining(this.getKey(job, bot.steamid64)),

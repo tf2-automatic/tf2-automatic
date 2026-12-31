@@ -19,9 +19,12 @@ import {
   Bot as RunningBot,
   BOT_BASE_URL,
   BOT_PATH,
+  Friend,
+  FRIEND_FULL_PATH,
 } from '@tf2-automatic/bot-data';
 import { Redis } from 'ioredis';
 import { firstValueFrom } from 'rxjs';
+import SteamUser from 'steam-user';
 import SteamID from 'steamid';
 import { BotHeartbeatDto } from '@tf2-automatic/dto';
 import { InjectQueue } from '@nestjs/bullmq';
@@ -98,6 +101,39 @@ export class HeartbeatsService implements BotStatus {
   async getRunningBots(): Promise<Bot[]> {
     const bots = await this.getBots();
     return bots.filter((bot) => bot.running === true);
+  }
+
+  // Bots that do not respond are left out
+  async getFriendBots(steamid: SteamID): Promise<Bot[]> {
+    const bots = await this.getRunningBots();
+    const friends = await Promise.all(
+      bots.map((bot) => this.isFriend(bot, steamid)),
+    );
+
+    return bots.filter((_, i) => friends[i]);
+  }
+
+  private async isFriend(bot: Bot, steamid: SteamID): Promise<boolean> {
+    try {
+      const response = await firstValueFrom(
+        this.httpService.get<Friend>(
+          `${getBotUrl(bot)}${FRIEND_FULL_PATH}`.replace(
+            ':steamid',
+            steamid.getSteamID64(),
+          ),
+          { timeout: 5000 },
+        ),
+      );
+
+      return (
+        response.data.relationship === SteamUser.EFriendRelationship.Friend
+      );
+    } catch (err) {
+      this.logger.warn(
+        `Failed to get friend status from bot ${bot.steamid64}: ${(err as Error).message}`,
+      );
+      return false;
+    }
   }
 
   async getCachedBot(steamid: SteamID): Promise<Bot | null> {

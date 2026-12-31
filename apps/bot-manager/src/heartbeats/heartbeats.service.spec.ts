@@ -2,6 +2,7 @@ import { HeartbeatsService } from './heartbeats.service';
 import { HeartbeatsProcessor } from './heartbeats.processor';
 import { pack, unpack } from 'msgpackr';
 import { from, of, throwError } from 'rxjs';
+import SteamUser from 'steam-user';
 import SteamID from 'steamid';
 import { mock } from '@tf2-automatic/testing';
 
@@ -93,5 +94,30 @@ describe('HeartbeatsService', () => {
     await service.markStopped(new SteamID(ID), false, 99);
 
     expect(unpack(store.get(KEY) as Buffer).running).toBe(true);
+  });
+
+  it('returns the running bots that are friends with the user', async () => {
+    const bots = ['friend', 'invited', 'stranger', 'down'];
+    jest
+      .spyOn(service, 'getRunningBots')
+      .mockResolvedValue(
+        bots.map((host) => ({ steamid64: host, host, port: 1 })) as never,
+      );
+    jest.spyOn(service['logger'], 'warn').mockImplementation();
+    const { Friend, RequestInitiator } = SteamUser.EFriendRelationship;
+    const responses: Record<string, unknown> = {
+      [`http://friend:1/friends/${ID}`]: of({ data: { relationship: Friend } }),
+      [`http://invited:1/friends/${ID}`]: of({
+        data: { relationship: RequestInitiator },
+      }),
+      [`http://stranger:1/friends/${ID}`]: of({ data: {} }),
+    };
+    http.get.mockImplementation(
+      (url) => responses[url] ?? throwError(() => new Error('ECONNREFUSED')),
+    );
+
+    const friends = await service.getFriendBots(new SteamID(ID));
+
+    expect(friends.map((bot) => bot.host)).toEqual(['friend']);
   });
 });

@@ -9,20 +9,24 @@ import { BotSelectorService } from './bot-selector.service';
 const A = '76561198000000001';
 const B = '76561198000000002';
 
-function rateLimited(headers: Record<string, string>) {
+function failed(status: number, message: string, headers = {}) {
   const err = new AxiosError('Request failed');
   err.response = {
-    status: 429,
-    statusText: 'Too Many Requests',
-    data: { message: 'Slow down', statusCode: 429 },
+    status,
+    statusText: '',
+    data: { message, statusCode: status },
     headers,
     config: { headers: new AxiosHeaders() },
   };
   return err;
 }
 
+const rateLimited = (headers: Record<string, string>) =>
+  failed(429, 'Slow down', headers);
+
 describe('BotSelectorService', () => {
   let running: string[];
+  let friends: string[];
   let limits: Map<string, number>;
   let selector: BotSelectorService;
   let cls: ClsService;
@@ -54,6 +58,7 @@ describe('BotSelectorService', () => {
     jest.clearAllMocks();
     request.mockReset().mockResolvedValue([]);
     running = [A, B];
+    friends = [];
     limits = new Map();
     cls = new ClsService(new AsyncLocalStorage());
     selector = new BotSelectorService(
@@ -66,6 +71,7 @@ describe('BotSelectorService', () => {
       } as never,
       {
         getRunningBots: async () => running.map((steamid64) => ({ steamid64 })),
+        getFriendBots: async () => friends.map((steamid64) => ({ steamid64 })),
         getBot: async (id: { getSteamID64(): string }) => ({
           steamid64: id.getSteamID64(),
         }),
@@ -145,6 +151,78 @@ describe('BotSelectorService', () => {
     it('fails without running bots', async () => {
       running = [];
       await expect(run()).rejects.toThrow('No bots available');
+    });
+  });
+
+  describe('private inventories', () => {
+    const saveInventory = jest.fn();
+
+    const run = (bot?: string) => {
+      const processor = new InventoriesProcessor(
+        { getInventoryFromBot: request, saveInventory } as never,
+        selector,
+        { publish } as never,
+        cls,
+      );
+      jest.spyOn(processor.logger, 'log').mockImplementation();
+      jest.spyOn(processor.logger, 'warn').mockImplementation();
+      return processor.process(makeJob('inventories', 'load', bot), 'token');
+    };
+
+    beforeEach(() => {
+      saveInventory.mockReset().mockResolvedValue(undefined);
+      // Only the friends can see the inventory
+      request.mockImplementation(async (bot) => {
+        if (!friends.includes(bot.steamid64)) {
+          throw failed(401, 'Inventory is private');
+        }
+        return [];
+      });
+    });
+
+    it('tries a friend bot when another bot can not see the inventory', async () => {
+      friends = [B];
+
+      // The first bot is random, so try many times
+      for (let i = 0; i < 20; i++) {
+        await run();
+      }
+
+      expect(usedBots()).toContain(A);
+      expect(saveInventory).toHaveBeenCalledTimes(20);
+      for (const [, , , result] of saveInventory.mock.calls) {
+        expect(result).toMatchObject({ error: null, bot: B });
+      }
+    });
+
+    it('fails without a friend bot', async () => {
+      await expect(run()).rejects.toThrow();
+      expect(request).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not try again when the bot is a friend', async () => {
+      friends = [A, B];
+      request.mockRejectedValue(failed(401, 'Inventory is private'));
+
+      await expect(run()).rejects.toThrow();
+      expect(request).toHaveBeenCalledTimes(1);
+    });
+
+    it('only uses the chosen bot', async () => {
+      friends = [B];
+
+      await expect(run(A)).rejects.toThrow();
+      expect(usedBots()).toEqual([A]);
+    });
+
+    it('waits when the friend bot is rate limited', async () => {
+      friends = [B];
+      running = [A];
+      limits.set(`rate-limit:inventories:load:${B}`, 30000);
+
+      await expect(run()).rejects.toBeInstanceOf(DelayedError);
+      expect(usedBots()).toEqual([A]);
+      expect(saveInventory).not.toHaveBeenCalled();
     });
   });
 
