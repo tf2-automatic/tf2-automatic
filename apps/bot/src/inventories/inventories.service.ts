@@ -81,7 +81,11 @@ export class InventoriesService {
             return result;
           })
           .catch((err) => {
-            if (err instanceof UnauthorizedException) {
+            // Steam answered, so there is no reason to wait
+            if (
+              err instanceof UnauthorizedException ||
+              err instanceof GoneException
+            ) {
               this.rateLimit.succeeded();
               throw err;
             }

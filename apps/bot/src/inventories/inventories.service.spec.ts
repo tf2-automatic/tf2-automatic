@@ -213,6 +213,17 @@ describe('InventoriesService', () => {
       await expect(getPage('10')).resolves.toEqual(new Error('HTTP error 500'));
     });
 
+    it('does not wait after a refused cursor', async () => {
+      for (let i = 0; i < 3; i++) {
+        answer(new Error('HTTP error 500'), { error: 'k_EResultNoMatch (42)' });
+        await expect(getPage('10')).resolves.toMatchObject({ status: 410 });
+      }
+
+      answer(null, body);
+      await getPage();
+      expect(httpRequest).toHaveBeenCalledTimes(4);
+    });
+
     it('shares the rate limit with the whole inventory', async () => {
       answer(new Error('HTTP error 429'), { error: 'Slow down' });
       await expect(getPage()).resolves.toBeInstanceOf(RateLimitException);
