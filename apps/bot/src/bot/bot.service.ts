@@ -40,8 +40,6 @@ import objectHash from 'object-hash';
 import path from 'path';
 import { calculateBackoff, waitForEvent } from '@tf2-automatic/utils';
 
-const INVENTORY_REQUEST_SPACING_MS = 1000;
-
 type HistogramEndCallback = (labels?: unknown) => void;
 
 const FILE_PATHS = {
@@ -94,8 +92,6 @@ export class BotService implements OnModuleDestroy {
   private webSessionInterval: NodeJS.Timeout | null = null;
   private playing = false;
 
-  private nextInventoryRequestAt = 0;
-
   private histogramEnds: Map<string, HistogramEndCallback> = new Map();
 
   private readonly username =
@@ -125,25 +121,14 @@ export class BotService implements OnModuleDestroy {
       url.search = '';
       url.hash = '';
 
-      const start = () => {
-        this.histogramEnds.set(
-          requestID,
-          this.steamApiRequestDuration.startTimer({
-            method: options.method ?? 'GET',
-            url: url.toString().replace(/\/\d+/g, '/:number'),
-          }),
-        );
-        continueRequest();
-      };
-
-      const delay = this.reserveInventoryRequest(options.url);
-      if (delay > 0) {
-        setTimeout(start, delay);
-        // Tells steamcommunity to wait for continueRequest
-        return true;
-      }
-
-      start();
+      this.histogramEnds.set(
+        requestID,
+        this.steamApiRequestDuration.startTimer({
+          method: options.method ?? 'GET',
+          url: url.toString().replace(/\/\d+/g, '/:number'),
+        }),
+      );
+      continueRequest();
     };
 
     this.community.on('postHttpRequest', (requestID, _, __, ___, response) => {
@@ -352,19 +337,6 @@ export class BotService implements OnModuleDestroy {
   exitGame(appid: number): void {
     this.gamesPlayedFilter.add(appid);
     this.setGamesPlayed();
-  }
-
-  // Every page of an inventory is a request, and steamcommunity does not space them
-  private reserveInventoryRequest(url: string): number {
-    if (!url.startsWith('https://steamcommunity.com/inventory/')) {
-      return 0;
-    }
-
-    const now = Date.now();
-    const startAt = Math.max(this.nextInventoryRequestAt, now);
-    this.nextInventoryRequestAt = startAt + INVENTORY_REQUEST_SPACING_MS;
-
-    return startAt - now;
   }
 
   joinGame(appid: number): boolean {
