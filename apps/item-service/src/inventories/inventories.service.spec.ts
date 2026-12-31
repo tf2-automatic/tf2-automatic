@@ -77,9 +77,10 @@ describe('InventoriesService', () => {
   });
 
   it.each([
-    ['uses an inventory that was loaded in time', 100, 1],
-    ['loads an old inventory again', 99, 2],
-  ])('%s', async (_, timestamp, requests) => {
+    ['uses an inventory that was loaded in time', 100, [true], 100],
+    ['loads an old inventory again', 99, [true, false], 101],
+  ])('%s', async (_, timestamp, useCache, used) => {
+    const getEconParser = jest.fn(() => ({}));
     const fetchInventoryBySteamID = jest
       .fn()
       .mockResolvedValueOnce({ timestamp, items: [] })
@@ -88,7 +89,7 @@ describe('InventoriesService', () => {
     const service = new InventoriesService(
       {} as NestEventsService,
       {} as BotsService,
-      { getEconParser: () => ({}) } as unknown as SchemaService,
+      { getEconParser } as unknown as SchemaService,
       {
         getBotBySteamID: async () => null,
         fetchInventoryBySteamID,
@@ -102,7 +103,10 @@ describe('InventoriesService', () => {
     await service.fetchInventoryBySteamID(steamid, true, 100);
 
     expect(fetchInventoryBySteamID.mock.calls.map((call) => call[1])).toEqual(
-      [true, false].slice(0, requests),
+      useCache,
+    );
+    expect(getEconParser).toHaveBeenCalledWith(
+      expect.objectContaining({ time: used }),
     );
   });
 

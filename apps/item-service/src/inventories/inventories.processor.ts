@@ -73,7 +73,7 @@ export class InventoriesProcessor extends CustomWorkerHost<InventoryJobData> {
 
     const inventory = await this.inventoriesService.fetchInventoryBySteamID(
       steamid,
-      // The bot-manager can finish the load of an earlier attempt that failed here
+      // A retry can use what the bot-manager loaded for an earlier attempt, but nothing from before the job
       job.data.options.useCache || job.attemptsMade > 0,
       job.data.options.useCache ? 0 : Math.floor(job.timestamp / 1000),
     );

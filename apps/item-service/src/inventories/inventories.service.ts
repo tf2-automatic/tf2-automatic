@@ -413,7 +413,7 @@ export class InventoriesService
   private async getAndParseEconInventory(
     steamid: SteamID,
     useCache: boolean,
-    loadedSince = 0,
+    loadedSince: number,
   ): Promise<InventoryItem[]> {
     let inventory = await this.managerService.fetchInventoryBySteamID(
       steamid,
