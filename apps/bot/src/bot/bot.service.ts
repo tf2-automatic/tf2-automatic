@@ -348,6 +348,11 @@ export class BotService implements OnModuleDestroy {
     return true;
   }
 
+  // Also true while a refresh leaves the game for a moment
+  isGameWanted(appid: number): boolean {
+    return this.gamesPlayed.has(appid);
+  }
+
   setCustomGame(gameName: string | null) {
     if (gameName === this.customGamePlayed) {
       return;
