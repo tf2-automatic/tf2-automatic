@@ -1,5 +1,6 @@
 import { HeartbeatsService } from './heartbeats.service';
 import { HeartbeatsProcessor } from './heartbeats.processor';
+import { AxiosError } from 'axios';
 import { pack, unpack } from 'msgpackr';
 import { from, of, throwError } from 'rxjs';
 import SteamUser from 'steam-user';
@@ -114,7 +115,14 @@ describe('HeartbeatsService', () => {
       http.get.mockImplementation((url) =>
         url in responses
           ? of({ data: responses[url] })
-          : throwError(() => new Error('timeout')),
+          : throwError(() =>
+              url.includes('loading')
+                ? new AxiosError('Failed', undefined, undefined, undefined, {
+                    status: 503,
+                    data: { message: 'Friends list not loaded' },
+                  } as never)
+                : new Error('timeout'),
+            ),
       );
 
       const bots = await service.getFriendBots(new SteamID(ID));
@@ -125,16 +133,23 @@ describe('HeartbeatsService', () => {
       await expect(
         getFriendBots(['friend', 'invited', 'stranger', 'down']),
       ).resolves.toEqual(['friend']);
+      // A bot that never answers would block all inventory jobs
+      expect(http.get).toHaveBeenCalledWith(expect.any(String), {
+        timeout: expect.any(Number),
+      });
     });
 
     it('returns no bots when none is a friend', async () => {
       await expect(getFriendBots(['invited', 'stranger'])).resolves.toEqual([]);
     });
 
-    it('fails when a bot that did not respond may be the friend', async () => {
-      await expect(getFriendBots(['stranger', 'down'])).rejects.toThrow(
-        'Failed to get friend status from all bots',
-      );
-    });
+    it.each(['down', 'loading'])(
+      'fails when the friend status of a bot is unknown (%s)',
+      async (host) => {
+        await expect(getFriendBots(['stranger', host])).rejects.toThrow(
+          'Failed to get friend status from all bots',
+        );
+      },
+    );
   });
 });

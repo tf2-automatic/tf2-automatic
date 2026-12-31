@@ -8,6 +8,7 @@ import { BotSelectorService } from './bot-selector.service';
 
 const A = '76561198000000001';
 const B = '76561198000000002';
+const OWNER = '76561198000000003';
 
 function failed(status: number, message: string, headers = {}) {
   const err = new AxiosError('Request failed');
@@ -49,7 +50,7 @@ describe('BotSelectorService', () => {
         bot,
         metadata: {},
         state: {},
-        options: { steamid64: B, appid: 440, contextid: '2' },
+        options: { steamid64: OWNER, appid: 440, contextid: '2' },
       },
     }) as never;
 
@@ -73,11 +74,13 @@ describe('BotSelectorService', () => {
       } as never,
       {
         getRunningBots: async () => running.map((steamid64) => ({ steamid64 })),
-        getFriendBots: async () => {
+        getFriendBots: async (id: { getSteamID64(): string }) => {
           if (friendsError) {
             throw friendsError;
           }
-          return friends.map((steamid64) => ({ steamid64 }));
+          return id.getSteamID64() === OWNER
+            ? friends.map((steamid64) => ({ steamid64 }))
+            : [];
         },
         getBot: async (id: { getSteamID64(): string }) => ({
           steamid64: id.getSteamID64(),

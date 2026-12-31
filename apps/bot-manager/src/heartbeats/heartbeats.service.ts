@@ -56,6 +56,9 @@ export class BotNotRunningException extends CustomHttpException {
 const BOT_PREFIX = 'bots';
 const BOT_KEY = `${BOT_PREFIX}:STEAMID64`;
 
+// For requests that the bot answers from memory
+const BOT_REQUEST_TIMEOUT = 5000;
+
 @Injectable()
 export class HeartbeatsService implements BotStatus {
   private readonly logger = new Logger(HeartbeatsService.name);
@@ -111,14 +114,14 @@ export class HeartbeatsService implements BotStatus {
 
     const friends = bots.filter((_, i) => results[i] === true);
     if (friends.length === 0 && results.includes(null)) {
-      // A bot that did not respond may be a friend, so the job must be retried
+      // A bot with an unknown status may be a friend, so the job must be retried
       throw new Error('Failed to get friend status from all bots');
     }
 
     return friends;
   }
 
-  // Returns null if the bot did not respond
+  // Returns null if the status is unknown, for example when the friends list is not loaded
   private async isFriend(bot: Bot, steamid: SteamID): Promise<boolean | null> {
     try {
       const response = await firstValueFrom(
@@ -127,7 +130,7 @@ export class HeartbeatsService implements BotStatus {
             ':steamid',
             steamid.getSteamID64(),
           ),
-          { timeout: 1000 },
+          { timeout: BOT_REQUEST_TIMEOUT },
         ),
       );
 
@@ -358,7 +361,7 @@ export class HeartbeatsService implements BotStatus {
   private async getRunningBot(bot: Bot): Promise<RunningBot | null> {
     const response = await firstValueFrom(
       this.httpService.get(`${getBotUrl(bot)}${BOT_BASE_URL}${BOT_PATH}`, {
-        timeout: 5000,
+        timeout: BOT_REQUEST_TIMEOUT,
       }),
     ).catch((err) => {
       if (err.code === 'ECONNREFUSED') {
