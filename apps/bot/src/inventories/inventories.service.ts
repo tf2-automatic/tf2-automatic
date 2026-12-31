@@ -11,6 +11,10 @@ import SteamID from 'steamid';
 import { Inventory } from '@tf2-automatic/bot-data';
 import Bottleneck from 'bottleneck';
 import { calculateBackoff } from '@tf2-automatic/utils';
+import { RateLimitException } from '../common/exceptions/rate-limit.exception';
+
+// First backoff after a 429 from Steam
+const RATE_LIMIT_BACKOFF_MS = 30000;
 
 @Injectable()
 export class InventoriesService {
@@ -27,6 +31,7 @@ export class InventoriesService {
 
   private attempts = 0;
   private attemptAt = 0;
+  private rateLimitedUntil = 0;
 
   constructor(private readonly botService: BotService) {}
 
@@ -36,8 +41,14 @@ export class InventoriesService {
     contextid: number,
     tradableOnly = true,
   ): Promise<Inventory> {
+    // Refuse right away instead of after the requests in the queue
+    this.throwIfRateLimited();
+
     return this.limiter
       .schedule(async () => {
+        // Steam may have rate limited us while this request was in the queue
+        this.throwIfRateLimited();
+
         const difference = this.attemptAt - Date.now();
         if (difference > 0) {
           await new Promise((resolve) => {
@@ -53,11 +64,25 @@ export class InventoriesService {
           .catch((err) => {
             if (err instanceof UnauthorizedException) {
               this.attempts = 0;
-            } else {
-              this.attempts++;
-              this.attemptAt = Date.now() + calculateBackoff(this.attempts);
+              throw err;
             }
 
+            const rateLimited =
+              err instanceof HttpException &&
+              err.getStatus() === HttpStatus.TOO_MANY_REQUESTS;
+
+            const backoff = calculateBackoff(
+              ++this.attempts,
+              'exponential',
+              rateLimited ? RATE_LIMIT_BACKOFF_MS : undefined,
+            );
+
+            if (rateLimited) {
+              this.rateLimitedUntil = Date.now() + backoff;
+              throw new RateLimitException(err.message, backoff);
+            }
+
+            this.attemptAt = Date.now() + backoff;
             throw err;
           });
       })
@@ -71,6 +96,16 @@ export class InventoriesService {
 
         throw err;
       });
+  }
+
+  private throwIfRateLimited(): void {
+    const rateLimitedFor = this.rateLimitedUntil - Date.now();
+    if (rateLimitedFor > 0) {
+      throw new RateLimitException(
+        'Backing off from loading inventories',
+        rateLimitedFor,
+      );
+    }
   }
 
   private async fetchInventory(

@@ -9,6 +9,7 @@ import {
   ApiParam,
   ApiQuery,
   ApiTags,
+  ApiTooManyRequestsResponse,
 } from '@nestjs/swagger';
 import { ItemModel, ApiParamSteamID } from '@tf2-automatic/swagger';
 
@@ -42,6 +43,10 @@ export class InventoriesController {
   })
   @ApiOkResponse({
     type: [ItemModel],
+  })
+  @ApiTooManyRequestsResponse({
+    description:
+      'Too many requests. If Steam rate limits the bot, the Retry-After header is the number of seconds to wait',
   })
   getInventory(
     @Param('steamid', new ParseSteamIDPipe()) steamid: SteamID,
