@@ -24,9 +24,7 @@ When you add a job, you can set these retry options. All times are in millisecon
 
 ## Rate limits
 
-If a bot responds to a job with a 429 and a `Retry-After` header, the bot-manager does not use that bot for the same kind of job until the time is over. Other kinds of jobs can still use the bot. If all bots are rate limited, or if the job must use a rate limited bot, the job waits. This does not count as an attempt, but the job fails if it would be older than `maxTime`.
-
-This applies to inventory and escrow jobs. The bot currently only sends the header for inventories.
+If a bot is rate limited, the bot-manager uses another bot if the job allows it. Otherwise, the job waits until the rate limit ends. Waiting does not count as an attempt, but the job still fails if it becomes older than `maxTime`.
 
 ## Idempotency
 
