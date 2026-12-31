@@ -1,4 +1,3 @@
-import { InventoryPage } from '@tf2-automatic/bot-data';
 import SteamCommunity from 'steamcommunity';
 import SteamID from 'steamid';
 import { InventoriesService } from './inventories.service';
@@ -24,7 +23,7 @@ describe('InventoriesService', () => {
         getUserInventoryContents: (...args: unknown[]) =>
           fetch(args[args.length - 1]),
       }),
-      getCommunity: () => ({ httpRequest }),
+      getCommunity: () => Object.assign(new SteamCommunity(), { httpRequest }),
       getSteamID64: () => '76561198000000001',
     } as never);
   });
@@ -125,14 +124,12 @@ describe('InventoriesService', () => {
   });
 
   describe('getInventoryPage', () => {
-    const answer = (
-      err: Error | null,
-      body: unknown = null,
-      response: unknown = {},
-    ) =>
-      httpRequest.mockImplementationOnce((_uri, _options, cb) =>
-        cb(err, response, body),
-      );
+    const answer = (err: Error | null, body: unknown = null) =>
+      httpRequest.mockImplementationOnce(async (_uri, _options, cb) => {
+        // The library needs the answer to be asynchronous
+        await Promise.resolve();
+        cb(err, {}, structuredClone(body));
+      });
 
     async function getPage(cursor?: string): Promise<unknown> {
       const result = service
@@ -165,37 +162,23 @@ describe('InventoriesService', () => {
         { classid: '1', instanceid: '0', name: 'Key', tradable: 1 },
         { classid: '2', instanceid: '5', name: 'Hat', tradable: 0 },
       ],
-      asset_properties: [{ assetid: '10', asset_properties: [{ a: 1 }] }],
       more_items: 1,
       last_assetid: '10',
       total_inventory_count: 5,
     };
 
-    it('returns the same items as steamcommunity', async () => {
-      const community = new SteamCommunity();
-      community.httpRequest = ((_options: unknown, cb: CallableFunction) =>
-        Promise.resolve().then(() =>
-          cb(null, {}, { ...body, more_items: 0 }),
-        )) as never;
-      const expected = await new Promise((resolve) =>
-        community.getUserInventoryContents(
-          steamid,
-          440,
-          '2',
-          false,
-          'english',
-          (_err?: unknown, items?: unknown) => resolve(items),
-        ),
-      );
-
+    it('loads only the page after the cursor', async () => {
       answer(null, body);
-      const page = (await getPage('12')) as InventoryPage;
 
-      expect(page).toMatchObject({ cursor: '10', total: 5 });
-      expect(JSON.parse(JSON.stringify(page.items))).toEqual(
-        JSON.parse(JSON.stringify(expected)),
-      );
-      expect(page.items).toHaveLength(2);
+      await expect(getPage('12')).resolves.toMatchObject({
+        items: [
+          { assetid: '11', name: 'Key', tradable: true, pos: 1 },
+          { assetid: '10', name: 'Hat', tradable: false, pos: 2 },
+        ],
+        cursor: '10',
+        total: 5,
+      });
+      expect(httpRequest).toHaveBeenCalledTimes(1);
       expect(httpRequest.mock.calls[0][1].qs).toEqual({
         l: 'english',
         count: 1000,
@@ -225,9 +208,8 @@ describe('InventoriesService', () => {
     });
 
     it('does not blame the cursor for an error on the first page', async () => {
-      const err = new Error('HTTP error 500');
-      answer(err);
-      await expect(getPage()).resolves.toBe(err);
+      answer(new Error('HTTP error 500'));
+      await expect(getPage()).resolves.toEqual(new Error('HTTP error 500'));
     });
 
     it('fails if the cursor does not move', async () => {

@@ -9,42 +9,12 @@ import {
 import { BotService } from '../bot/bot.service';
 import { InventoryCallback } from 'steam-tradeoffer-manager';
 import SteamID from 'steamid';
-import { Inventory, InventoryPage, Item } from '@tf2-automatic/bot-data';
-import CEconItem from 'steamcommunity/classes/CEconItem';
+import { Inventory, InventoryPage } from '@tf2-automatic/bot-data';
+import type SteamCommunity from 'steamcommunity';
 import Bottleneck from 'bottleneck';
 import { calculateBackoff } from '@tf2-automatic/utils';
 import { RateLimitException } from '../common/exceptions/rate-limit.exception';
 import { RateLimit } from '../common/rate-limit';
-
-// The most that Steam allows
-const PAGE_SIZE = 1000;
-
-// The types do not have the last argument
-const EconItem = CEconItem as unknown as new (
-  item: unknown,
-  description: unknown,
-  contextid: number,
-  assetProperties: unknown,
-) => Item;
-
-interface SteamAsset {
-  assetid: string;
-  classid: string;
-  instanceid?: string;
-  currencyid?: string;
-}
-
-interface SteamInventoryResponse {
-  success?: number;
-  error?: string;
-  Error?: string;
-  assets?: SteamAsset[];
-  descriptions?: { classid: string; instanceid?: string }[];
-  asset_properties?: { assetid: string; asset_properties: unknown }[];
-  more_items?: number;
-  last_assetid?: string;
-  total_inventory_count?: number;
-}
 
 @Injectable()
 export class InventoriesService {
@@ -180,7 +150,6 @@ export class InventoriesService {
     });
   }
 
-  // Does the same as getUserInventoryContents in steamcommunity, but for one page
   private async fetchInventoryPage(
     steamid: SteamID,
     appid: number,
@@ -193,130 +162,72 @@ export class InventoriesService {
       `Getting inventory page ${steamid64}/${appid}/${contextid}?cursor=${cursor ?? ''}...`,
     );
 
-    const body = await new Promise<SteamInventoryResponse | null>(
-      (resolve, reject) => {
-        this.community.httpRequest(
-          `https://steamcommunity.com/inventory/${steamid64}/${appid}/${contextid}`,
-          {
-            headers: {
-              Referer: `https://steamcommunity.com/profiles/${steamid64}/inventory`,
-            },
-            qs: { l: 'english', count: PAGE_SIZE, start_assetid: cursor },
-            json: true,
-          },
-          (
-            err: Error | null,
-            _response?: unknown,
-            body?: SteamInventoryResponse | null,
-          ) => {
-            if (!err) {
-              return resolve(body ?? null);
+    let next: string | null = null;
+    let refused = false;
+
+    // The library always loads all pages, so change its request to load only one
+    const community: SteamCommunity = Object.create(this.community);
+    community.httpRequest = ((
+      options: { uri: string; qs: object },
+      callback: CallableFunction,
+      source: string,
+    ) =>
+      this.community.httpRequest(
+        options.uri,
+        { ...options, qs: { ...options.qs, start_assetid: cursor } },
+        (
+          err?: Error | null,
+          response?: unknown,
+          body?: { more_items?: number; last_assetid?: string } | null,
+        ) => {
+          // Steam returns a 500 if the item is no longer in the inventory
+          refused = cursor !== undefined && err?.message === 'HTTP error 500';
+
+          if (!err && body?.more_items) {
+            if (!body.last_assetid || body.last_assetid === cursor) {
+              return callback(new Error('Malformed response'));
             }
 
-            if (err.message === 'HTTP error 403' && body === null) {
-              // Our own inventory is never private to us
-              if (steamid64 === this.botService.getSteamID64()) {
-                this.community.emit('sessionExpired', err);
-              }
+            next = body.last_assetid;
+            body.more_items = 0;
+          }
 
-              return reject(
-                this.convertError(new Error('This profile is private.')),
-              );
-            }
+          callback(err, response, body);
+        },
+        source,
+      )) as never;
 
-            // Steam returns this if the item is no longer in the inventory
-            if (err.message === 'HTTP error 500' && cursor) {
-              this.logger.warn(
-                `Error getting inventory page: Steam did not accept the cursor ${cursor}`,
-              );
-              return reject(
-                new GoneException('Steam did not accept the cursor'),
-              );
-            }
+    return new Promise((resolve, reject) => {
+      const callback = (
+        err?: Error | null,
+        items: Inventory = [],
+        _currency?: unknown,
+        total = 0,
+      ) => {
+        if (refused) {
+          this.logger.warn(`Steam did not accept the cursor ${cursor}`);
+          return reject(new GoneException('Steam did not accept the cursor'));
+        }
 
-            const message =
-              err.message === 'HTTP error 500' ? body?.error : undefined;
-            reject(this.convertError(message ? new Error(message) : err));
-          },
-          'steamcommunity',
+        if (err) {
+          return reject(this.convertError(err));
+        }
+
+        this.logger.debug(
+          `Got inventory page ${steamid64}/${appid}/${contextid} with ${items.length} of ${total} items`,
         );
-      },
-    );
+        resolve({ items, cursor: next, total });
+      };
 
-    const page = this.parsePage(body, appid, contextid, cursor);
-
-    this.logger.debug(
-      `Got inventory page ${steamid64}/${appid}/${contextid} with ${page.items.length} of ${page.total} items`,
-    );
-
-    return page;
-  }
-
-  private parsePage(
-    body: SteamInventoryResponse | null,
-    appid: number,
-    contextid: number,
-    cursor?: string,
-  ): InventoryPage {
-    const total = body?.total_inventory_count ?? 0;
-
-    // Steam leaves out the assets if a CS2 inventory has no visible items
-    if (
-      body?.success &&
-      (body.total_inventory_count === 0 ||
-        (Number(appid) === 730 && !body.assets))
-    ) {
-      return { items: [], cursor: null, total };
-    }
-
-    const next = body?.more_items ? body.last_assetid : null;
-
-    if (
-      !body?.success ||
-      !body.assets ||
-      !body.descriptions ||
-      next === undefined ||
-      // The same page would load forever
-      (next !== null && next === cursor)
-    ) {
-      throw this.convertError(
-        new Error(body?.error || body?.Error || 'Malformed response'),
-      );
-    }
-
-    const getKey = (item: { classid: string; instanceid?: string }) =>
-      `${item.classid}_${item.instanceid || '0'}`;
-
-    const descriptions = new Map(
-      body.descriptions.map((description) => [
-        getKey(description),
-        description,
-      ]),
-    );
-    const properties = new Map(
-      body.asset_properties?.map((entry) => [
-        entry.assetid,
-        entry.asset_properties,
-      ]),
-    );
-
-    const items: Inventory = [];
-    body.assets.forEach((asset, index) => {
-      if (asset.currencyid) {
-        return;
-      }
-
-      items.push(
-        new EconItem(
-          { ...asset, pos: index + 1 },
-          descriptions.get(getKey(asset)),
-          contextid,
-          properties.get(asset.assetid) ?? null,
-        ),
+      community.getUserInventoryContents(
+        steamid,
+        appid,
+        String(contextid),
+        false,
+        'english',
+        callback,
       );
     });
-
-    return { items, cursor: next, total };
   }
 
   private convertError(err: Error): Error {
