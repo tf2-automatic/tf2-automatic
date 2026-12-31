@@ -74,7 +74,7 @@ export class InventoriesProcessor extends CustomWorkerHost<InventoryJobData> {
     const inventory = await this.inventoriesService.fetchInventoryBySteamID(
       steamid,
       // TODO: Implement idempotency store in redis for the bot-manager
-      job.attemptsMade > 0,
+      job.data.options.useCache || job.attemptsMade > 0,
     );
 
     await this.inventoriesService.saveInventory(steamid, {

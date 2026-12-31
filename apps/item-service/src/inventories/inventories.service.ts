@@ -204,9 +204,15 @@ export class InventoriesService
       event.type === INVENTORY_CHANGED_EVENT &&
       event.data.reason === InventoryChangedEventReason.TF2;
 
-    await this.addJob(steamid, {
-      delay: shouldDelay ? INVENTORY_TF2_LOAD_DELAY : undefined,
-    });
+    // The bot-manager updated its cache, so only load from Steam if a waiting job must do that
+    const existing = await this.queueManager.getJobById(this.getJobId(steamid));
+    const useCache = !existing || existing.data.options.useCache === true;
+
+    await this.addJob(
+      steamid,
+      { delay: shouldDelay ? INVENTORY_TF2_LOAD_DELAY : undefined },
+      useCache,
+    );
   }
 
   private async handleTF2GainedEvent(event: TF2GainedEvent) {
@@ -222,6 +228,7 @@ export class InventoriesService
   async addJob(
     steamid: SteamID,
     dto?: EnqueueInventoryDto,
+    useCache = false,
   ): Promise<CustomJob<InventoryJobData>> {
     return this.queueManager.addJob(
       this.getJobId(steamid),
@@ -229,6 +236,7 @@ export class InventoriesService
       {
         steamid64: steamid.getSteamID64(),
         ttl: dto?.ttl,
+        useCache,
       },
       dto,
     );
