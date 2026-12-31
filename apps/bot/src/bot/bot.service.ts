@@ -54,6 +54,9 @@ const FILE_PATHS = {
     path.join(`bots/${username}`, 'tpa.txt'),
 };
 
+const INVENTORY_URL = 'https://steamcommunity.com/inventory/';
+const INVENTORY_REQUEST_MIN_TIME_MS = 1000;
+
 export const STEAM_COMMUNITY_HEADERS = {
   'accept-language': 'en-US,en;q=0.9',
 };
@@ -93,6 +96,7 @@ export class BotService implements OnModuleDestroy {
   private playing = false;
 
   private histogramEnds: Map<string, HistogramEndCallback> = new Map();
+  private nextInventoryRequestAt = 0;
 
   private readonly username =
     this.configService.getOrThrow<SteamAccountConfig>('steam').username;
@@ -121,14 +125,36 @@ export class BotService implements OnModuleDestroy {
       url.search = '';
       url.hash = '';
 
-      this.histogramEnds.set(
-        requestID,
-        this.steamApiRequestDuration.startTimer({
-          method: options.method ?? 'GET',
-          url: url.toString().replace(/\/\d+/g, '/:number'),
-        }),
-      );
-      continueRequest();
+      const isInventory = options.url.startsWith(INVENTORY_URL);
+
+      const sendRequest = () => {
+        if (isInventory) {
+          // The timer can fire late
+          this.nextInventoryRequestAt = Math.max(
+            this.nextInventoryRequestAt,
+            Date.now() + INVENTORY_REQUEST_MIN_TIME_MS,
+          );
+        }
+
+        this.histogramEnds.set(
+          requestID,
+          this.steamApiRequestDuration.startTimer({
+            method: options.method ?? 'GET',
+            url: url.toString().replace(/\/\d+/g, '/:number'),
+          }),
+        );
+        continueRequest();
+      };
+
+      const wait = isInventory ? this.reserveInventoryRequest() : 0;
+      if (wait > 0) {
+        setTimeout(sendRequest, wait);
+      } else {
+        sendRequest();
+      }
+
+      // Without this, steamcommunity sends the request right away
+      return true;
     };
 
     this.community.on('postHttpRequest', (requestID, _, __, ___, response) => {
@@ -272,6 +298,14 @@ export class BotService implements OnModuleDestroy {
           });
       },
     );
+  }
+
+  // Returns how long to wait before the request can be sent
+  private reserveInventoryRequest(): number {
+    const now = Date.now();
+    const sendAt = Math.max(now, this.nextInventoryRequestAt);
+    this.nextInventoryRequestAt = sendAt + INVENTORY_REQUEST_MIN_TIME_MS;
+    return sendAt - now;
   }
 
   getBot(): Bot {

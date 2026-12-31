@@ -91,8 +91,8 @@ describe('InventoriesService', () => {
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 
-  it('backs off for at most a minute', async () => {
-    for (const wait of [30000, 60000, 60000]) {
+  it('backs off for at most 3 minutes', async () => {
+    for (const wait of [30000, 60000, 120000, 180000, 180000]) {
       failWith('HTTP error 429');
       await expect(get()).resolves.toMatchObject({ retryAfter: wait / 1000 });
       await jest.advanceTimersByTimeAsync(wait);
@@ -100,6 +100,26 @@ describe('InventoriesService', () => {
 
     succeed();
     await expect(get()).resolves.toEqual([]);
+  });
+
+  it('does not count other errors for the wait after a 429', async () => {
+    for (let i = 0; i < 3; i++) {
+      failWith('Malformed response');
+      await get();
+      await jest.advanceTimersByTimeAsync(5000);
+    }
+
+    failWith('HTTP error 429');
+    await expect(get()).resolves.toMatchObject({ retryAfter: 30 });
+    await jest.advanceTimersByTimeAsync(30000);
+
+    failWith('Malformed response');
+    await get();
+    await jest.advanceTimersByTimeAsync(60000);
+
+    // The other error does not reset the 429 count
+    failWith('HTTP error 429');
+    await expect(get()).resolves.toMatchObject({ retryAfter: 60 });
   });
 
   it('waits instead of refusing after another error', async () => {

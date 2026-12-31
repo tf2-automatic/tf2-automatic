@@ -97,6 +97,19 @@ describe('CustomWorkerHost', () => {
     expect(processor.failures[0]).toBeInstanceOf(UnrecoverableError);
   });
 
+  it('uses the default maximum age of the processor unless the job has one', async () => {
+    class LongProcessor extends TestProcessor {
+      protected override readonly defaultMaxTime = 240000;
+    }
+
+    const processor = new LongProcessor();
+    const job = makeJob({ timestamp: Date.now() - 200000 });
+    await expect(processor.process(job)).resolves.toBe('ok');
+
+    job.data.retry = { maxTime: 10000 };
+    await expect(processor.process(job)).rejects.toThrow('Job is too old');
+  });
+
   it('calls onJobFailed exactly once with the transformed 4xx error', async () => {
     const processor = new TestProcessor(axios404());
 

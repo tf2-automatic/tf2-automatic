@@ -30,6 +30,9 @@ import { InventoryJobData } from './inventories.types';
   },
 })
 export class InventoriesProcessor extends CustomWorkerHost<InventoryJobData> {
+  // Must be longer than the 3 minutes that a bot can wait after a 429 from Steam
+  protected override readonly defaultMaxTime = 4 * 60 * 1000;
+
   constructor(
     private readonly inventoriesService: InventoriesService,
     private readonly botSelector: BotSelectorService,

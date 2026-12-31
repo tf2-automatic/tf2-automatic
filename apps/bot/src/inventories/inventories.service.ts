@@ -14,21 +14,25 @@ import { calculateBackoff } from '@tf2-automatic/utils';
 import { RateLimitException } from '../common/exceptions/rate-limit.exception';
 import { RateLimit } from '../common/rate-limit';
 
+// Steam can block an IP for minutes. Inventory jobs in bot-manager must live longer than this
+const MAX_RATE_LIMIT_BACKOFF_MS = 3 * 60 * 1000;
+
 @Injectable()
 export class InventoriesService {
   private readonly logger = new Logger(InventoriesService.name);
 
   private readonly manager = this.botService.getManager();
 
+  // BotService spaces the requests
   private readonly limiter = new Bottleneck({
     maxConcurrent: 1,
-    minTime: 1000,
     highWater: 3,
     strategy: Bottleneck.strategy.OVERFLOW,
   });
 
   private readonly rateLimit = new RateLimit(
     'Backing off from loading inventories',
+    MAX_RATE_LIMIT_BACKOFF_MS,
   );
   private attemptAt = 0;
 

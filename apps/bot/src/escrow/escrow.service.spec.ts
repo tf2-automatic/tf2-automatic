@@ -172,6 +172,16 @@ describe('EscrowService', () => {
       await expect(get(undefined, '1')).resolves.toBe(7);
     });
 
+    it('backs off for at most a minute', async () => {
+      limitPage();
+      for (const retryAfter of [30, 60, 60]) {
+        await expect(get(undefined, '1')).resolves.toMatchObject({
+          retryAfter,
+        });
+        jest.advanceTimersByTime(retryAfter * 1000);
+      }
+    });
+
     it('answers with the shortest wait when both are limited', async () => {
       limitWebApi();
       await get('token');
