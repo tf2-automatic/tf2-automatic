@@ -170,12 +170,13 @@ export class TF2Controller {
   @Get(TF2_BACKPACK_PATH)
   @ApiOperation({
     summary: 'Get backpack',
-    description: 'Get items in backpack',
+    description:
+      'Get items in backpack. Connects to TF2 first if needed, and responds with 503 if the backpack does not load.',
   })
   @ApiOkResponse({
     type: [TF2ItemModel],
   })
-  getBackpack(): TF2Item[] {
+  getBackpack(): Promise<TF2Item[]> {
     return this.tf2Service.getBackpack();
   }
 }

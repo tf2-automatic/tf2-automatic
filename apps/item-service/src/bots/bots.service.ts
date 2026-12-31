@@ -47,7 +47,10 @@ export class BotsService {
   async getTF2Inventory(bot: ManagerBot): Promise<TF2Item[]> {
     const url = this.getBotUrl(bot, TF2_BACKPACK_FULL_PATH);
 
-    const response = await firstValueFrom(this.httpService.get<TF2Item[]>(url));
+    // The bot can take long to connect to TF2, so leave time for the fallback
+    const response = await firstValueFrom(
+      this.httpService.get<TF2Item[]>(url, { timeout: 5000 }),
+    );
 
     return response.data;
   }
