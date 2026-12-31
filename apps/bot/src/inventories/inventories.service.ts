@@ -9,6 +9,7 @@ import {
 import { BotService } from '../bot/bot.service';
 import { InventoryCallback } from 'steam-tradeoffer-manager';
 import SteamID from 'steamid';
+import SteamUser from 'steam-user';
 import { Inventory, InventoryPage } from '@tf2-automatic/bot-data';
 import Bottleneck from 'bottleneck';
 import { calculateBackoff } from '@tf2-automatic/utils';
@@ -163,14 +164,14 @@ export class InventoriesService {
 
     return new Promise((resolve, reject) => {
       const callback = (
-        err?: (Error & { code?: number }) | null,
+        err?: (Error & { eresult?: string }) | null,
         items: Inventory = [],
         _currency?: unknown,
         total = 0,
         nextCursor: string | null = null,
       ) => {
-        // Steam returns a 500 if the item is no longer in the inventory
-        if (cursor && err?.code === 500) {
+        // The item is no longer in the inventory
+        if (cursor && Number(err?.eresult) === SteamUser.EResult.NoMatch) {
           this.logger.warn(`Steam did not accept the cursor ${cursor}`);
           return reject(new GoneException('Steam did not accept the cursor'));
         }

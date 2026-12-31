@@ -199,7 +199,7 @@ describe('InventoriesService', () => {
     });
 
     it.each([
-      ['a refused cursor', 500, null, '10', 410],
+      ['a refused cursor', 500, { error: 'k_EResultNoMatch (42)' }, '10', 410],
       ['a private inventory', 403, null, undefined, 401],
       ['another client error', 400, null, undefined, 424],
     ])('has its own status for %s', async (_, code, body, cursor, status) => {
@@ -208,9 +208,9 @@ describe('InventoriesService', () => {
       await expect(getPage(cursor)).resolves.toMatchObject({ status });
     });
 
-    it('does not blame the cursor for an error on the first page', async () => {
+    it('does not blame the cursor for another error', async () => {
       answer(new Error('HTTP error 500'));
-      await expect(getPage()).resolves.toEqual(new Error('HTTP error 500'));
+      await expect(getPage('10')).resolves.toEqual(new Error('HTTP error 500'));
     });
 
     it('shares the rate limit with the whole inventory', async () => {
