@@ -1,4 +1,9 @@
-import { Injectable, Logger } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  ServiceUnavailableException,
+} from '@nestjs/common';
+import { OnEvent } from '@nestjs/event-emitter';
 import SteamUser from 'steam-user';
 import SteamID from 'steamid';
 import {
@@ -24,6 +29,8 @@ export class FriendsService {
 
   private readonly client = this.botService.getClient();
 
+  private friendsLoaded = false;
+
   constructor(
     private readonly botService: BotService,
     private readonly eventsService: EventsService,
@@ -31,6 +38,7 @@ export class FriendsService {
     private readonly friendRelationships: Gauge<'relationship'>,
   ) {
     this.client.on('friendsList', () => {
+      this.friendsLoaded = true;
       this.updateFriendRelationsMetric();
     });
 
@@ -79,6 +87,20 @@ export class FriendsService {
     });
   }
 
+  @OnEvent('bot.disconnected')
+  handleBotDisconnected(): void {
+    this.friendsLoaded = false;
+  }
+
+  // The list is empty after a login until Steam sends it
+  private getRelationships(): SteamUser['myFriends'] {
+    if (!this.friendsLoaded) {
+      throw new ServiceUnavailableException('Friends list not loaded');
+    }
+
+    return this.client.myFriends;
+  }
+
   private updateFriendRelationsMetric() {
     const relations = Object.values(this.client.myFriends);
 
@@ -115,8 +137,10 @@ export class FriendsService {
   }
 
   async getFriends(): Promise<Friends> {
-    return Object.keys(this.client.myFriends).map((steamid64) => {
-      const relationship = this.client.myFriends[steamid64];
+    const relationships = this.getRelationships();
+
+    return Object.keys(relationships).map((steamid64) => {
+      const relationship = relationships[steamid64];
 
       return {
         steamid64,
@@ -126,7 +150,7 @@ export class FriendsService {
   }
 
   async getFriend(steamid: SteamID): Promise<Friend> {
-    const relationship = this.client.myFriends[steamid.getSteamID64()];
+    const relationship = this.getRelationships()[steamid.getSteamID64()];
 
     return {
       steamid64: steamid.getSteamID64(),
@@ -165,14 +189,14 @@ export class FriendsService {
       });
   }
 
-  deleteFriend(steamid: SteamID): Promise<void> {
+  async deleteFriend(steamid: SteamID): Promise<void> {
     const steamid64 = steamid.getSteamID64();
     this.logger.debug(`Deleting friend ${steamid64}...`);
 
     // Not a friend, nothing to delete
     let removed: Promise<unknown> = Promise.resolve();
 
-    if (this.client.myFriends[steamid64] !== undefined) {
+    if (this.getRelationships()[steamid64] !== undefined) {
       // Register before removing so the event can't be missed
       removed = waitForEvent(this.client, 'friendRelationship#' + steamid64, {
         filter: (_sid, relationship) =>

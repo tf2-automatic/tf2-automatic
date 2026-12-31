@@ -1,6 +1,12 @@
+import { ServiceUnavailableException } from '@nestjs/common';
 import { EventEmitter } from 'events';
+import { EventEmitter2, EventEmitterModule } from '@nestjs/event-emitter';
+import { Test } from '@nestjs/testing';
+import { getToken } from '@willsoto/nestjs-prometheus';
 import SteamID from 'steamid';
 import SteamUser from 'steam-user';
+import { BotService } from '../bot/bot.service';
+import { EventsService } from '../events/events.service';
 import { FriendsService } from './friends.service';
 
 describe('FriendsService', () => {
@@ -34,6 +40,7 @@ describe('FriendsService', () => {
       { publish: jest.fn().mockResolvedValue(undefined) } as never,
       { set: jest.fn() } as never,
     );
+    client.emit('friendsList');
   });
 
   afterEach(() => jest.useRealTimers());
@@ -59,5 +66,68 @@ describe('FriendsService', () => {
     expect(
       client.listenerCount('friendRelationship#' + target.getSteamID64()),
     ).toBe(0);
+  });
+
+  describe('when the friends list is not loaded', () => {
+    const error = new ServiceUnavailableException('Friends list not loaded');
+
+    beforeEach(() => {
+      client.myFriends = {};
+      service.handleBotDisconnected();
+    });
+
+    it('rejects requests that need the list', async () => {
+      await expect(service.getFriends()).rejects.toEqual(error);
+      await expect(service.getFriend(target)).rejects.toEqual(error);
+      await expect(service.isFriend(target)).rejects.toEqual(error);
+      await expect(service.deleteFriend(target)).rejects.toEqual(error);
+      expect(client.removeFriend).not.toHaveBeenCalled();
+    });
+
+    it('returns the list after it is loaded', async () => {
+      client.myFriends = { [target.getSteamID64()]: Friend };
+      client.emit('friendsList');
+
+      await expect(service.getFriends()).resolves.toEqual([
+        { steamid64: target.getSteamID64(), relationship: Friend },
+      ]);
+      await expect(service.isFriend(target)).resolves.toBe(true);
+    });
+
+    it('returns an empty list if the bot has no friends', async () => {
+      client.emit('friendsList');
+
+      await expect(service.getFriends()).resolves.toEqual([]);
+    });
+  });
+
+  it('listens for bot.disconnected', async () => {
+    const module = await Test.createTestingModule({
+      imports: [EventEmitterModule.forRoot()],
+      providers: [
+        FriendsService,
+        { provide: BotService, useValue: { getClient: () => client } },
+        { provide: EventsService, useValue: {} },
+        {
+          provide: getToken('bot_friend_relationships'),
+          useValue: { set: jest.fn() },
+        },
+      ],
+    }).compile();
+    await module.init();
+    const friends = module.get(FriendsService);
+
+    await expect(friends.getFriends()).rejects.toThrow(
+      'Friends list not loaded',
+    );
+    client.emit('friendsList');
+    await expect(friends.getFriends()).resolves.toHaveLength(1);
+
+    module.get(EventEmitter2).emit('bot.disconnected');
+
+    await expect(friends.getFriends()).rejects.toThrow(
+      'Friends list not loaded',
+    );
+    await module.close();
   });
 });
