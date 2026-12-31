@@ -13,6 +13,7 @@ import { NestEventsService } from '@tf2-automatic/nestjs-events';
 import {
   CustomJob,
   CustomWorkerHost,
+  DelayJobError,
   DelaysOfflineBotJobs,
   CustomUnrecoverableError,
   bullWorkerSettings,
@@ -21,6 +22,7 @@ import {
   errorToEvent,
 } from '@tf2-automatic/queue';
 import { ClsService } from 'nestjs-cls';
+import { isAxiosError } from 'axios';
 import { InventoryJobData } from './inventories.types';
 
 @DelaysOfflineBotJobs()
@@ -45,7 +47,17 @@ export class InventoriesProcessor extends CustomWorkerHost<InventoryJobData> {
     job: CustomJob<InventoryJobData>,
     err: unknown,
   ): Promise<void> {
-    return botAttemptErrorHandler(this.cls, err, job);
+    await botAttemptErrorHandler(this.cls, err, job);
+
+    if (isAxiosError(err) && err.response?.status === 429) {
+      const retryAfter = Number(err.response.headers['retry-after']);
+      if (Number.isInteger(retryAfter) && retryAfter > 0) {
+        await this.inventoriesService.saveRateLimit(
+          this.cls.get('bot'),
+          retryAfter,
+        );
+      }
+    }
   }
 
   async onJobFailed(
@@ -93,16 +105,23 @@ export class InventoriesProcessor extends CustomWorkerHost<InventoryJobData> {
   }
 
   private async selectBot(job: CustomJob<InventoryJobData>): Promise<Bot> {
-    if (job.data.bot) {
-      const botSteamID = new SteamID(job.data.bot);
+    const bots = job.data.bot
+      ? [await this.heartbeatsService.getBot(new SteamID(job.data.bot))]
+      : await this.heartbeatsService.getRunningBots();
 
-      return this.heartbeatsService.getBot(botSteamID);
+    const rateLimits = await Promise.all(
+      bots.map((bot) => this.inventoriesService.getRateLimit(bot.steamid64)),
+    );
+
+    const available = bots.filter((_, i) => rateLimits[i] === 0);
+    if (bots.length > 0 && available.length === 0) {
+      throw new DelayJobError(
+        'All bots are rate limited',
+        Math.min(...rateLimits),
+      );
     }
 
-    // Get list of bots
-    const bots = await this.heartbeatsService.getRunningBots();
-
-    return selectBot(job, bots);
+    return selectBot(job, available);
   }
 
   private async handleJob(

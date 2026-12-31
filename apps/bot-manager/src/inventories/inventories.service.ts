@@ -153,6 +153,16 @@ export class InventoriesService
     return response.data;
   }
 
+  async saveRateLimit(steamid64: string, seconds: number): Promise<void> {
+    await this.redis.set(this.getRateLimitKey(steamid64), 1, 'EX', seconds);
+  }
+
+  // Milliseconds until the bot can load inventories again, or 0
+  async getRateLimit(steamid64: string): Promise<number> {
+    const ttl = await this.redis.pttl(this.getRateLimitKey(steamid64));
+    return Math.max(ttl, 0);
+  }
+
   async saveInventory(
     steamid: SteamID,
     appid: number,
@@ -640,6 +650,10 @@ export class InventoriesService
       {},
       InventoryChangedEventReason.TF2,
     );
+  }
+
+  private getRateLimitKey(steamid64: string) {
+    return `inventory-rate-limit:${steamid64}`;
   }
 
   private getKey(steamid64: string, appid: number, contextid: string) {

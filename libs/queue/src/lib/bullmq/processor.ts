@@ -9,6 +9,7 @@ import {
   CustomError,
   CustomHttpException,
   CustomUnrecoverableError,
+  DelayJobError,
 } from './errors';
 import { HttpError } from '@tf2-automatic/bot-data';
 import {
@@ -183,6 +184,18 @@ export abstract class CustomWorkerHost<
 
     return this.processJob(job)
       .catch(async (err) => {
+        // Fails below if the job is too old after the delay
+        if (
+          err instanceof DelayJobError &&
+          job.timestamp + maxTime >= Date.now() + err.delay
+        ) {
+          await job.moveToDelayed(Date.now() + err.delay, token);
+          this.logger.warn(
+            `Job ${this.describeJob(job)} delayed for ${err.delay}ms: ${err.message}`,
+          );
+          throw new DelayedError();
+        }
+
         await this.preErrorHandler(job, err);
 
         const statusAndResponse = this.getStatusAndResponseFromError(err);
@@ -213,8 +226,16 @@ export abstract class CustomWorkerHost<
         throw err;
       })
       .catch(async (err) => {
+        // The job is not finished, it only waits
+        if (err instanceof DelayedError) {
+          throw err;
+        }
+
         // Check if job will be too old when it can be retried again
-        const delay = customBackoffStrategy(job.attemptsMade + 1, job);
+        const delay =
+          err instanceof DelayJobError
+            ? err.delay
+            : customBackoffStrategy(job.attemptsMade + 1, job);
         const tooOld = job.timestamp < Date.now() + delay - maxTime;
 
         // Only rewrite the error if the job would otherwise have been retried
