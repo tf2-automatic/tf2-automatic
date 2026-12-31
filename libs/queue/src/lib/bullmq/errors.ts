@@ -74,3 +74,13 @@ export class CustomHttpException extends HttpException {
     super(message, status);
   }
 }
+
+// Runs the job again after the delay (in milliseconds) without counting it as a failed attempt
+export class DelayJobError extends Error {
+  constructor(
+    message: string,
+    readonly delay: number,
+  ) {
+    super(message);
+  }
+}
