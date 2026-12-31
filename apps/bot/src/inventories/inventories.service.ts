@@ -11,6 +11,7 @@ import SteamID from 'steamid';
 import { Inventory } from '@tf2-automatic/bot-data';
 import Bottleneck from 'bottleneck';
 import { calculateBackoff } from '@tf2-automatic/utils';
+import { RateLimitException } from '../common/exceptions/rate-limit.exception';
 
 // First backoff after a 429 from Steam
 const RATE_LIMIT_BACKOFF_MS = 30000;
@@ -41,13 +42,6 @@ export class InventoriesService {
 
   constructor(private readonly botService: BotService) {}
 
-  // Seconds until Steam can be asked again, 0 when it does not rate limit us
-  getRetryAfter(): number {
-    return this.rateLimited
-      ? Math.max(0, Math.ceil((this.attemptAt - Date.now()) / 1000))
-      : 0;
-  }
-
   async getInventory(
     steamid: SteamID,
     appid: number,
@@ -56,15 +50,11 @@ export class InventoriesService {
   ): Promise<Inventory> {
     return this.limiter
       .schedule(async () => {
-        const retryAfter = this.getRetryAfter();
-        if (retryAfter > 0) {
-          throw new HttpException(
-            `Rate limited by Steam, try again in ${retryAfter}s`,
-            HttpStatus.TOO_MANY_REQUESTS,
-          );
+        const difference = this.attemptAt - Date.now();
+        if (difference > 0 && this.rateLimited) {
+          throw new RateLimitException('Rate limited by Steam', difference);
         }
 
-        const difference = this.attemptAt - Date.now();
         if (difference > 0) {
           await new Promise((resolve) => {
             setTimeout(resolve, difference);
@@ -82,13 +72,17 @@ export class InventoriesService {
             } else {
               this.attempts++;
               this.rateLimited = isRateLimited(err);
-              this.attemptAt =
-                Date.now() +
-                calculateBackoff(
-                  this.attempts,
-                  'exponential',
-                  this.rateLimited ? RATE_LIMIT_BACKOFF_MS : undefined,
-                );
+
+              const backoff = calculateBackoff(
+                this.attempts,
+                'exponential',
+                this.rateLimited ? RATE_LIMIT_BACKOFF_MS : undefined,
+              );
+              this.attemptAt = Date.now() + backoff;
+
+              if (this.rateLimited) {
+                throw new RateLimitException(err.message, backoff);
+              }
             }
 
             throw err;

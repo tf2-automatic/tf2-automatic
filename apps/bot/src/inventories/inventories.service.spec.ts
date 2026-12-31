@@ -1,5 +1,6 @@
 import SteamID from 'steamid';
 import { InventoriesService } from './inventories.service';
+import { RateLimitException } from '../common/exceptions/rate-limit.exception';
 
 describe('InventoriesService', () => {
   const steamid = new SteamID('76561198120070906');
@@ -31,20 +32,25 @@ describe('InventoriesService', () => {
   const succeed = () => fetch.mockImplementationOnce((cb) => cb(null, []));
 
   async function get(): Promise<unknown> {
-    const result = service
-      .getInventory(steamid, 440, 2)
-      .catch((err) => err.message);
+    const result = service.getInventory(steamid, 440, 2).catch((err) => err);
     await jest.advanceTimersByTimeAsync(1000);
     return result;
   }
 
   it('answers without a request while Steam rate limits us', async () => {
     failWith('HTTP error 429');
-    await expect(get()).resolves.toBe('Steam returned HTTP error 429');
+    await expect(get()).resolves.toEqual(
+      new RateLimitException('Steam returned HTTP error 429', 30000),
+    );
 
     // Refuses until the end of the 30 seconds
     await jest.advanceTimersByTimeAsync(27000);
-    await expect(get()).resolves.toBe('Rate limited by Steam, try again in 2s');
+    const refused = await get();
+    expect(refused).toBeInstanceOf(RateLimitException);
+    expect(refused).toMatchObject({
+      message: 'Rate limited by Steam',
+      retryAfter: 2,
+    });
     expect(fetch).toHaveBeenCalledTimes(1);
 
     await jest.advanceTimersByTimeAsync(1000);

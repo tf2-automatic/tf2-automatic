@@ -1,14 +1,4 @@
-import {
-  Controller,
-  Get,
-  HttpException,
-  HttpStatus,
-  Param,
-  ParseBoolPipe,
-  Query,
-  Res,
-} from '@nestjs/common';
-import type { Response } from 'express';
+import { Controller, Get, Param, ParseBoolPipe, Query } from '@nestjs/common';
 import { InventoriesService } from './inventories.service';
 import { INVENTORIES_BASE_URL, INVENTORY_PATH } from '@tf2-automatic/bot-data';
 import { ParseSteamIDPipe } from '@tf2-automatic/nestjs-steamid-pipe';
@@ -58,32 +48,18 @@ export class InventoriesController {
     description:
       'Too many requests. If Steam rate limits the bot, the Retry-After header is the number of seconds to wait',
   })
-  async getInventory(
-    @Res({ passthrough: true }) response: Response,
+  getInventory(
     @Param('steamid', new ParseSteamIDPipe()) steamid: SteamID,
     @Param('appid') appid: number,
     @Param('contextid') contextid: number,
     @Query('tradableOnly', new ParseBoolPipe({ optional: true }))
     tradableOnly?: boolean,
   ) {
-    try {
-      return await this.inventoriesService.getInventory(
-        steamid,
-        appid,
-        contextid,
-        tradableOnly,
-      );
-    } catch (err) {
-      const retryAfter = this.inventoriesService.getRetryAfter();
-      if (
-        retryAfter > 0 &&
-        err instanceof HttpException &&
-        err.getStatus() === HttpStatus.TOO_MANY_REQUESTS
-      ) {
-        response.setHeader('Retry-After', retryAfter);
-      }
-
-      throw err;
-    }
+    return this.inventoriesService.getInventory(
+      steamid,
+      appid,
+      contextid,
+      tradableOnly,
+    );
   }
 }
