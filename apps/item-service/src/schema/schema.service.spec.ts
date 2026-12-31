@@ -14,6 +14,12 @@ jest.mock('bullmq', () => ({
 }));
 
 describe('SchemaService', () => {
+  const updateTimeout = 5 * 60 * 1000;
+  const currentUrl = 'https://example.com/items_game.1.txt';
+  const newUrl = 'https://example.com/items_game.2.txt';
+
+  const queue = { add: jest.fn() };
+
   const options = { time: 1, useClosestSchema: false };
 
   // Redis hashes of one schema with a single item
@@ -26,21 +32,31 @@ describe('SchemaService', () => {
   };
 
   const redis = {
+    // The last check was a moment ago
+    get: jest.fn(async () => Math.floor(Date.now() / 1000).toString()),
+    set: jest.fn(),
+    hgetallBuffer: jest.fn(async () => ({
+      '1': pack({ time: 1, version: currentUrl }),
+    })),
     hmgetBuffer: jest.fn(async (key: string, ...fields: string[]) =>
       fields.map((field) => hashes[key]?.[field] ?? null),
     ),
   };
 
   const service = new SchemaService(
-    {} as never,
+    queue as never,
     { getOrThrow: () => redis } as unknown as RedisService,
     {} as NestEventsService,
     {
-      getOrThrow: () => ({ updateTimeout: 0 }),
+      getOrThrow: () => ({ updateTimeout }),
     } as unknown as ConfigService<never>,
     {} as NestStorageService,
     {} as HttpService,
   );
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
 
   it('only rejects the unknown defindex of a batch', async () => {
     const { schema } = service.getTF2Parser(options) as unknown as {
@@ -76,6 +92,30 @@ describe('SchemaService', () => {
     expect(unknown).toEqual({
       status: 'rejected',
       reason: expect.any(NotFoundException),
+    });
+  });
+
+  describe('createJobsIfNewUrl', () => {
+    it('adds a deduplicated job for a new url despite a recent check', async () => {
+      await service.createJobsIfNewUrl(newUrl);
+
+      expect(redis.set).toHaveBeenCalledWith(
+        'schema:last-checked',
+        expect.any(Number),
+      );
+      expect(queue.add).toHaveBeenCalledTimes(1);
+      expect(queue.add).toHaveBeenCalledWith(
+        'url',
+        { time: expect.any(Number), force: false },
+        { deduplication: { id: newUrl, ttl: updateTimeout } },
+      );
+    });
+
+    it('adds nothing for the current url', async () => {
+      await service.createJobsIfNewUrl(currentUrl);
+
+      expect(redis.set).not.toHaveBeenCalled();
+      expect(queue.add).not.toHaveBeenCalled();
     });
   });
 });

@@ -12,7 +12,7 @@ import {
   TF2SchemaEvent as BotSchemaEvent,
 } from '@tf2-automatic/bot-data';
 import { NestEventsService } from '@tf2-automatic/nestjs-events';
-import { FlowProducer, Queue } from 'bullmq';
+import { FlowProducer, JobsOptions, Queue } from 'bullmq';
 import Redis, { ChainableCommander } from 'ioredis';
 import { Config, SchemaConfig } from '../common/config/configuration';
 import { ConfigService } from '@nestjs/config';
@@ -590,7 +590,13 @@ export class SchemaService implements OnApplicationBootstrap {
       return;
     }
 
-    await this.createJobs();
+    const now = Math.floor(Date.now() / 1000);
+    await this.redis.set(LAST_CHECKED_KEY, now);
+
+    // Every bot publishes the same url
+    await this.createSchemaJob(now, false, {
+      deduplication: { id: url, ttl: this.updateTimeout },
+    });
   }
 
   async createJobs(
@@ -629,11 +635,15 @@ export class SchemaService implements OnApplicationBootstrap {
     return schema.version === url;
   }
 
-  private createSchemaJob(time: number, force = false) {
-    return this.queue.add('url', {
-      time,
-      force,
-    });
+  private createSchemaJob(time: number, force = false, options?: JobsOptions) {
+    return this.queue.add(
+      'url',
+      {
+        time,
+        force,
+      },
+      options,
+    );
   }
 
   private createItemsJob(job: Job, start: number) {
