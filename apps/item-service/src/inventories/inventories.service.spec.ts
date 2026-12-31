@@ -75,4 +75,103 @@ describe('InventoriesService', () => {
       'Inventory not found',
     );
   });
+
+  describe('cache of the bot-manager', () => {
+    const time = Math.floor(Date.now() / 1000);
+    const metadata = { steamid64: steamid.getSteamID64(), time };
+    const inventory = { appid: 440, contextid: '2' };
+
+    let job: { data: object; [key: string]: unknown } | undefined;
+    let handlers: Record<string, (event: object) => Promise<void>>;
+    let service: InventoriesService;
+
+    beforeEach(async () => {
+      job = undefined;
+      handlers = {};
+
+      const queue = {
+        opts: {},
+        getJob: async () => job,
+        add: async (_: string, data: object) => {
+          const added = {
+            data,
+            timestamp: Date.now(),
+            delay: 0,
+            getState: async () => 'waiting',
+            updateData: async (updated: object) => {
+              added.data = updated;
+            },
+            changeDelay: async () => undefined,
+          };
+          job = added;
+          return added;
+        },
+      };
+
+      service = new InventoriesService(
+        {
+          subscribe: async (
+            _: string,
+            __: string,
+            [type]: string[],
+            handler: (event: object) => Promise<void>,
+          ) => {
+            handlers[type] = handler;
+          },
+        } as unknown as NestEventsService,
+        {} as BotsService,
+        {} as SchemaService,
+        {} as ManagerService,
+        {
+          getOrThrow: () => ({ hget: async () => null }),
+        } as unknown as RedisService,
+        {} as RelayService,
+        queue as never,
+        { has: () => false } as unknown as ClsService,
+      );
+      await service.onApplicationBootstrap();
+    });
+
+    const changed = () =>
+      handlers['inventories.changed']({
+        type: 'inventories.changed',
+        data: inventory,
+        metadata,
+      });
+    const loaded = () =>
+      handlers['inventories.loaded']({
+        type: 'inventories.loaded',
+        data: inventory,
+        metadata,
+      });
+    const gained = () => handlers['tf2.gained']({ data: {}, metadata });
+    const data = () => job?.data;
+
+    it('is used after an inventory was loaded or changed', async () => {
+      await loaded();
+      expect(data()).toMatchObject({ options: { useCache: true } });
+
+      await changed();
+      expect(data()).toMatchObject({ options: { useCache: true } });
+    });
+
+    it.each([
+      ['a user asks to load the inventory', () => service.addJob(steamid)],
+      ['a bot gets a TF2 item', () => gained()],
+    ])('is not used if %s', async (_, load) => {
+      await load();
+      expect(data()).toMatchObject({ options: { useCache: false } });
+
+      // The waiting job must still load from Steam
+      await changed();
+      expect(data()).toMatchObject({ options: { useCache: false } });
+    });
+
+    it('is not used if a user asks while a cached load is waiting', async () => {
+      await changed();
+      await service.addJob(steamid);
+
+      expect(data()).toMatchObject({ options: { useCache: false } });
+    });
+  });
 });

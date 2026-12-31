@@ -43,6 +43,7 @@ export interface InventoryJobOptions {
   steamid64: string;
   ttl?: number;
   tradableOnly?: boolean;
+  useCache?: boolean;
 }
 
 interface InventoryEventData {
