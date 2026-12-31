@@ -1,5 +1,10 @@
 import { Controller, Get, Param, Query, UseGuards } from '@nestjs/common';
-import { ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
+import {
+  ApiOperation,
+  ApiQuery,
+  ApiTags,
+  ApiTooManyRequestsResponse,
+} from '@nestjs/swagger';
 import {
   ESCROW_BASE_URL,
   ESCROW_GET_DURATION,
@@ -34,6 +39,10 @@ export class EscrowController {
     name: 'offerId',
     description: 'The ID of an existing trade offer',
     required: false,
+  })
+  @ApiTooManyRequestsResponse({
+    description:
+      'Steam rate limits the bot. The Retry-After header is the number of seconds to wait',
   })
   async getEscrowDuration(
     @Param('steamid', ParseSteamIDPipe) steamid: SteamID,
