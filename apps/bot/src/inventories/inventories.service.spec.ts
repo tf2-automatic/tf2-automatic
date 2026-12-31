@@ -48,7 +48,7 @@ describe('InventoriesService', () => {
     const refused = await get();
     expect(refused).toBeInstanceOf(RateLimitException);
     expect(refused).toMatchObject({
-      message: 'Rate limited by Steam',
+      message: 'Backing off from loading inventories',
       retryAfter: 2,
     });
     expect(fetch).toHaveBeenCalledTimes(1);

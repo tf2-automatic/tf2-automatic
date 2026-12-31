@@ -45,7 +45,10 @@ export class InventoriesService {
       .schedule(async () => {
         const rateLimitedFor = this.rateLimitedUntil - Date.now();
         if (rateLimitedFor > 0) {
-          throw new RateLimitException('Rate limited by Steam', rateLimitedFor);
+          throw new RateLimitException(
+            'Backing off from loading inventories',
+            rateLimitedFor,
+          );
         }
 
         const difference = this.attemptAt - Date.now();
