@@ -189,7 +189,7 @@ patchedDependencies:
   kvparser@1.0.2: eaace29f7e05cfb36a2afeec82e5c7e1bd808c449ea40f4cc3509949c69007f3
   redlock@5.0.0-beta.2: 4958ecbcfae64a5f66f02db5c5f8189f127f0063fc4cedb1de6607f825e5f549
   tf2-currencies@1.2.4: 9cbad624be06780012c61459e0b4a14fad06b34623afb8296183eab2d733f331
-  tf2@4.0.0: 9203a4235186bc5072d12d3cd10e8fbb48d41ffcac3e2e3a987af608474c5b3d
+  tf2@4.0.0: f7f652160f8f698ebc4f9b739d862f0c281b23c5f96574a2ad565b9fffb1f420
 
 importers:
 
@@ -332,7 +332,7 @@ importers:
         version: 2.1.0
       tf2:
         specifier: ^4.0.0
-        version: 4.0.0(patch_hash=9203a4235186bc5072d12d3cd10e8fbb48d41ffcac3e2e3a987af608474c5b3d)
+        version: 4.0.0(patch_hash=f7f652160f8f698ebc4f9b739d862f0c281b23c5f96574a2ad565b9fffb1f420)
       tf2-currencies:
         specifier: ^1.2.4
         version: 1.2.4(patch_hash=9cbad624be06780012c61459e0b4a14fad06b34623afb8296183eab2d733f331)
@@ -17038,7 +17038,7 @@ snapshots:
     dependencies:
       pluralize: 7.0.0
 
-  tf2@4.0.0(patch_hash=9203a4235186bc5072d12d3cd10e8fbb48d41ffcac3e2e3a987af608474c5b3d):
+  tf2@4.0.0(patch_hash=f7f652160f8f698ebc4f9b739d862f0c281b23c5f96574a2ad565b9fffb1f420):
     dependencies:
       '@doctormckay/stdlib': 2.10.0
       bytebuffer: 5.0.1

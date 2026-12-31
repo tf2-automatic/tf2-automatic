@@ -1,4 +1,4 @@
-import { Controller, Get, Param, Query } from '@nestjs/common';
+import { Controller, Get, Param, Query, UseGuards } from '@nestjs/common';
 import { ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import {
   ESCROW_BASE_URL,
@@ -8,9 +8,11 @@ import {
 import { ParseSteamIDPipe } from '@tf2-automatic/nestjs-steamid-pipe';
 import SteamID from 'steamid';
 import { ApiParamSteamID } from '@tf2-automatic/swagger';
+import { ReadyGuard } from '../bot/ready.guard';
 import { EscrowService } from './escrow.service';
 
 @ApiTags('Escrow')
+@UseGuards(ReadyGuard)
 @Controller(ESCROW_BASE_URL)
 export class EscrowController {
   constructor(private readonly escrowService: EscrowService) {}

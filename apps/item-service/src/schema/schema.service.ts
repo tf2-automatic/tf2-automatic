@@ -1373,27 +1373,7 @@ export class SchemaService implements OnApplicationBootstrap {
   }
 
   private getTF2ParserSchema(options?: SchemaLookupOptions): TF2ParserSchema {
-    const itemLoader = new Dataloader<number, ItemsGameItem>(
-      async (defindexes) => {
-        const strings = defindexes.map((defindex) => defindex.toString());
-
-        const match = await this.getItemsByDefindexes(strings, true, options);
-
-        const items = new Array(defindexes.length);
-
-        for (let i = 0; i < defindexes.length; i++) {
-          const defindex = defindexes[i];
-          if (!match[defindex]) {
-            throw new NotFoundException('Item not found');
-          }
-
-          items[i] = match[defindex];
-        }
-
-        return items;
-      },
-    );
-
+    const itemLoader = this.getItemByDefindexLoader(true, options);
     const paintLoader = this.getPaintLoader(options);
     const strangePartLoader = this.getStrangePartLoader(false, options);
 
@@ -1433,6 +1413,7 @@ export class SchemaService implements OnApplicationBootstrap {
             result[i] = new NotFoundException(
               `Item with name "${name}" not found`,
             );
+            continue;
           }
 
           let match = items[0];

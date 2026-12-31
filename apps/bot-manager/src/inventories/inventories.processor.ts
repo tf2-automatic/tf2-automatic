@@ -1,6 +1,6 @@
 import { Processor } from '@nestjs/bullmq';
 import { InventoriesService } from './inventories.service';
-import { HeartbeatsService } from '../heartbeats/heartbeats.service';
+import { BotSelectorService } from '../heartbeats/bot-selector.service';
 import SteamID from 'steamid';
 import {
   Bot,
@@ -16,8 +16,6 @@ import {
   DelaysOfflineBotJobs,
   CustomUnrecoverableError,
   bullWorkerSettings,
-  selectBot,
-  botAttemptErrorHandler,
   errorToEvent,
 } from '@tf2-automatic/queue';
 import { ClsService } from 'nestjs-cls';
@@ -34,7 +32,7 @@ import { InventoryJobData } from './inventories.types';
 export class InventoriesProcessor extends CustomWorkerHost<InventoryJobData> {
   constructor(
     private readonly inventoriesService: InventoriesService,
-    private readonly heartbeatsService: HeartbeatsService,
+    private readonly botSelector: BotSelectorService,
     private readonly eventsService: NestEventsService,
     private readonly cls: ClsService,
   ) {
@@ -45,7 +43,7 @@ export class InventoriesProcessor extends CustomWorkerHost<InventoryJobData> {
     job: CustomJob<InventoryJobData>,
     err: unknown,
   ): Promise<void> {
-    return botAttemptErrorHandler(this.cls, err, job);
+    return this.botSelector.handleError(job, err);
   }
 
   async onJobFailed(
@@ -83,26 +81,13 @@ export class InventoriesProcessor extends CustomWorkerHost<InventoryJobData> {
   }
 
   async processJob(job: CustomJob<InventoryJobData>) {
-    const bot = await this.selectBot(job);
+    const bot = await this.botSelector.selectBot(job);
 
     this.logger.debug(`Bot ${bot.steamid64} selected`);
 
     this.cls.set('bot', bot.steamid64);
 
     return this.handleJob(job, bot);
-  }
-
-  private async selectBot(job: CustomJob<InventoryJobData>): Promise<Bot> {
-    if (job.data.bot) {
-      const botSteamID = new SteamID(job.data.bot);
-
-      return this.heartbeatsService.getBot(botSteamID);
-    }
-
-    // Get list of bots
-    const bots = await this.heartbeatsService.getRunningBots();
-
-    return selectBot(job, bots);
   }
 
   private async handleJob(
