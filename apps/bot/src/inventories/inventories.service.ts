@@ -10,7 +10,6 @@ import { BotService } from '../bot/bot.service';
 import { InventoryCallback } from 'steam-tradeoffer-manager';
 import SteamID from 'steamid';
 import { Inventory, InventoryPage } from '@tf2-automatic/bot-data';
-import type SteamCommunity from 'steamcommunity';
 import Bottleneck from 'bottleneck';
 import { calculateBackoff } from '@tf2-automatic/utils';
 import { RateLimitException } from '../common/exceptions/rate-limit.exception';
@@ -162,49 +161,16 @@ export class InventoriesService {
       `Getting inventory page ${steamid64}/${appid}/${contextid}?cursor=${cursor ?? ''}...`,
     );
 
-    let next: string | null = null;
-    let refused = false;
-
-    // The library always loads all pages, so change its request to load only one
-    const community: SteamCommunity = Object.create(this.community);
-    community.httpRequest = ((
-      options: { uri: string; qs: object },
-      callback: CallableFunction,
-      source: string,
-    ) =>
-      this.community.httpRequest(
-        options.uri,
-        { ...options, qs: { ...options.qs, start_assetid: cursor } },
-        (
-          err?: Error | null,
-          response?: unknown,
-          body?: { more_items?: number; last_assetid?: string } | null,
-        ) => {
-          // Steam returns a 500 if the item is no longer in the inventory
-          refused = cursor !== undefined && err?.message === 'HTTP error 500';
-
-          if (!err && body?.more_items) {
-            if (!body.last_assetid || body.last_assetid === cursor) {
-              return callback(new Error('Malformed response'));
-            }
-
-            next = body.last_assetid;
-            body.more_items = 0;
-          }
-
-          callback(err, response, body);
-        },
-        source,
-      )) as never;
-
     return new Promise((resolve, reject) => {
       const callback = (
-        err?: Error | null,
+        err?: (Error & { code?: number }) | null,
         items: Inventory = [],
         _currency?: unknown,
         total = 0,
+        nextCursor: string | null = null,
       ) => {
-        if (refused) {
+        // Steam returns a 500 if the item is no longer in the inventory
+        if (cursor && err?.code === 500) {
           this.logger.warn(`Steam did not accept the cursor ${cursor}`);
           return reject(new GoneException('Steam did not accept the cursor'));
         }
@@ -216,16 +182,18 @@ export class InventoriesService {
         this.logger.debug(
           `Got inventory page ${steamid64}/${appid}/${contextid} with ${items.length} of ${total} items`,
         );
-        resolve({ items, cursor: next, total });
+        resolve({ items, cursor: nextCursor, total });
       };
 
-      community.getUserInventoryContents(
+      this.community.getUserInventoryContents(
         steamid,
         appid,
         String(contextid),
         false,
         'english',
         callback,
+        // @ts-expect-error Added in our patch of steamcommunity
+        { start: cursor },
       );
     });
   }

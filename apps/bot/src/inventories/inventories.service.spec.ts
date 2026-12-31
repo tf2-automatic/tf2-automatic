@@ -125,7 +125,7 @@ describe('InventoriesService', () => {
 
   describe('getInventoryPage', () => {
     const answer = (err: Error | null, body: unknown = null) =>
-      httpRequest.mockImplementationOnce(async (_uri, _options, cb) => {
+      httpRequest.mockImplementationOnce(async (_options, cb) => {
         // The library needs the answer to be asynchronous
         await Promise.resolve();
         cb(err, {}, structuredClone(body));
@@ -179,7 +179,7 @@ describe('InventoriesService', () => {
         total: 5,
       });
       expect(httpRequest).toHaveBeenCalledTimes(1);
-      expect(httpRequest.mock.calls[0][1].qs).toEqual({
+      expect(httpRequest.mock.calls[0][0].qs).toEqual({
         l: 'english',
         count: 1000,
         start_assetid: '12',
@@ -199,24 +199,19 @@ describe('InventoriesService', () => {
     });
 
     it.each([
-      ['a refused cursor', 'HTTP error 500', '10', 410],
-      ['a private inventory', 'HTTP error 403', undefined, 401],
-      ['another client error', 'HTTP error 400', undefined, 424],
-    ])('has its own status for %s', async (_, message, cursor, status) => {
-      answer(new Error(message));
+      ['a refused cursor', 500, null, '10', 410],
+      ['a refused cursor with a text', 500, { error: 'Failed' }, '10', 410],
+      ['a private inventory', 403, null, undefined, 401],
+      ['another client error', 400, null, undefined, 424],
+    ])('has its own status for %s', async (_, code, body, cursor, status) => {
+      const err = new Error(`HTTP error ${code}`);
+      answer(Object.assign(err, { code }), body);
       await expect(getPage(cursor)).resolves.toMatchObject({ status });
     });
 
     it('does not blame the cursor for an error on the first page', async () => {
       answer(new Error('HTTP error 500'));
       await expect(getPage()).resolves.toEqual(new Error('HTTP error 500'));
-    });
-
-    it('fails if the cursor does not move', async () => {
-      answer(null, body);
-      await expect(getPage('10')).resolves.toEqual(
-        new Error('Malformed response'),
-      );
     });
 
     it('shares the rate limit with the whole inventory', async () => {

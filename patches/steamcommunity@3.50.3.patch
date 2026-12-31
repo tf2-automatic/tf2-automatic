@@ -1,0 +1,45 @@
+diff --git a/components/users.js b/components/users.js
+index f415582de6526c24d175bd33bb18c016ab97c7d9..b8a1ff7e1c74f15c2ccba55ba2273dcc1871b52a 100644
+--- a/components/users.js
++++ b/components/users.js
+@@ -561,8 +561,9 @@ SteamCommunity.prototype.getUserInventory = function(userID, appID, contextID, t
+  * @param {boolean} tradableOnly - true to get only tradable items and currencies
+  * @param {string} [language] - The language of item descriptions to return. Omit for default (which may either be English or your account's chosen language)
+  * @param {function} callback
++ * @param {{start?: string}} [page] - Only load the page after this assetid. The callback gets the assetid for the next page, or null
+  */
+-SteamCommunity.prototype.getUserInventoryContents = function(userID, appID, contextID, tradableOnly, language, callback) {
++SteamCommunity.prototype.getUserInventoryContents = function(userID, appID, contextID, tradableOnly, language, callback, page) {
+ 	if (typeof language === 'function') {
+ 		callback = language;
+ 		language = "english";
+@@ -580,7 +581,7 @@ SteamCommunity.prototype.getUserInventoryContents = function(userID, appID, cont
+ 	}
+ 
+ 	var pos = 1;
+-	get([], []);
++	get([], [], page && page.start);
+ 
+ 	function get(inventory, currency, start) {
+ 		self.httpRequest({
+@@ -609,6 +610,7 @@ SteamCommunity.prototype.getUserInventoryContents = function(userID, appID, cont
+ 
+ 				if (err.message == "HTTP error 500" && body && body.error) {
+ 					err = new Error(body.error);
++					err.code = 500;
+ 
+ 					var match = body.error.match(/^(.+) \((\d+)\)$/);
+ 					if (match) {
+@@ -665,10 +667,10 @@ SteamCommunity.prototype.getUserInventoryContents = function(userID, appID, cont
+ 				}
+ 			}
+ 
+-			if (body.more_items) {
++			if (body.more_items && !page) {
+ 				get(inventory, currency, body.last_assetid);
+ 			} else {
+-				callback(null, inventory, currency, body.total_inventory_count);
++				callback(null, inventory, currency, body.total_inventory_count, body.more_items ? body.last_assetid : null);
+ 			}
+ 		}, "steamcommunity");
+ 	}
