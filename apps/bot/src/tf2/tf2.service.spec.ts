@@ -8,7 +8,6 @@ import { EventsService } from '../events/events.service';
 import { TF2Service } from './tf2.service';
 
 jest.mock('tf2', () => {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { EventEmitter } = require('events');
   return {
     __esModule: true,
