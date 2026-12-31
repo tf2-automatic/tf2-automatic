@@ -375,21 +375,27 @@ export class TF2Service implements OnApplicationShutdown {
     if (!this.isBackpackLoaded()) {
       this.assertTF2Wanted();
 
-      // Requests share one task so they do not wait behind each other
-      this.backpackPromise ??= this.enqueue<() => Promise<void>>({
-        type: TaskType.Backpack,
-      }).finally(() => {
-        this.backpackPromise = null;
-      });
+      // Without this, each request waits for its own timeout when TF2 is down
+      if (this.backpackPromise === null) {
+        this.backpackPromise = this.loadBackpack();
+      }
 
-      await this.backpackPromise.catch((err) => {
-        throw new ServiceUnavailableException(
-          'Backpack not loaded: ' + err.message,
-        );
-      });
+      await this.backpackPromise;
     }
 
     return this.getLoadedBackpack();
+  }
+
+  private async loadBackpack(): Promise<void> {
+    try {
+      await this.queue.push({ type: TaskType.Backpack });
+    } catch (err) {
+      throw new ServiceUnavailableException(
+        'Backpack not loaded: ' + err.message,
+      );
+    } finally {
+      this.backpackPromise = null;
+    }
   }
 
   private assertTF2Wanted(): void {
