@@ -3,6 +3,7 @@ import {
   ListingError,
   DesiredListing as DesiredListingInterface,
 } from '@tf2-automatic/bptf-manager-data';
+import hash from 'object-hash';
 import SteamID from 'steamid';
 import hashListing from '../utils/desired-listing-hash';
 
@@ -83,6 +84,20 @@ export class DesiredListing {
     this.updatedAt = updatedAt;
 
     return this;
+  }
+
+  isDifferent(other: DesiredListing): boolean {
+    return (
+      hash(this.listing, { respectType: false }) !==
+      hash(other.listing, { respectType: false })
+    );
+  }
+
+  // The quantity of a listing on backpack.tf can't be updated
+  needsRecreate(other: DesiredListing): boolean {
+    return (
+      (this.listing.item?.quantity ?? 1) !== (other.listing.item?.quantity ?? 1)
+    );
   }
 
   toJSON(): DesiredListingInterface {

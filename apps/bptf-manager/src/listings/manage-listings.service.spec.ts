@@ -290,13 +290,18 @@ describe('ManageListingsService', () => {
       );
     });
 
-    it('leaves a quantity set during an update to the create queue', async () => {
+    it('queues a create for a quantity set during an update', async () => {
       const mocks = setup();
       const hash = read(mocks, makeDesired(1, 'L1'), makeDesired(1, 'L1', 2));
 
       await mocks.service.updateListings(token, [hash]);
 
-      expect(mocks.transaction.zadd).not.toHaveBeenCalled();
+      expect(mocks.transaction.zadd).toHaveBeenCalledTimes(1);
+      expect(mocks.transaction.zadd).toHaveBeenCalledWith(
+        createKey,
+        expect.anything(),
+        hash,
+      );
     });
 
     it('does not retry a listing that failed because of its item', async () => {
