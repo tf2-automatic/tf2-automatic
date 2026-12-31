@@ -188,6 +188,7 @@ patchedDependencies:
   '@types/steamcommunity': 5279185a387fa33d52e31772b008a12a247b674a417a96073c103ffb64f69c21
   kvparser@1.0.2: eaace29f7e05cfb36a2afeec82e5c7e1bd808c449ea40f4cc3509949c69007f3
   redlock@5.0.0-beta.2: 4958ecbcfae64a5f66f02db5c5f8189f127f0063fc4cedb1de6607f825e5f549
+  steamcommunity@3.50.3: b97d7aafcca36022e5167163a89c75b1972ccfcd18e35214ab6db5a053cdcfe7
   tf2-currencies@1.2.4: 9cbad624be06780012c61459e0b4a14fad06b34623afb8296183eab2d733f331
   tf2@4.0.0: f7f652160f8f698ebc4f9b739d862f0c281b23c5f96574a2ad565b9fffb1f420
 
@@ -326,7 +327,7 @@ importers:
         version: 5.3.0(supports-color@8.1.1)
       steamcommunity:
         specifier: ^3.50.3
-        version: 3.50.3(supports-color@8.1.1)
+        version: 3.50.3(patch_hash=b97d7aafcca36022e5167163a89c75b1972ccfcd18e35214ab6db5a053cdcfe7)(supports-color@8.1.1)
       steamid:
         specifier: ^2.1.0
         version: 2.1.0
@@ -16738,7 +16739,7 @@ snapshots:
       fast-deep-equal: 2.0.1
       file-manager: 1.0.1
       languages: 0.1.3
-      steamcommunity: 3.50.3(supports-color@8.1.1)
+      steamcommunity: 3.50.3(patch_hash=b97d7aafcca36022e5167163a89c75b1972ccfcd18e35214ab6db5a053cdcfe7)(supports-color@8.1.1)
       steamid: 1.1.3
     transitivePeerDependencies:
       - supports-color
@@ -16765,7 +16766,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  steamcommunity@3.50.3(supports-color@8.1.1):
+  steamcommunity@3.50.3(patch_hash=b97d7aafcca36022e5167163a89c75b1972ccfcd18e35214ab6db5a053cdcfe7)(supports-color@8.1.1):
     dependencies:
       '@doctormckay/user-agents': 1.1.0
       async: 2.6.4

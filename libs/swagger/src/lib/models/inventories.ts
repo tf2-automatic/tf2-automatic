@@ -4,6 +4,7 @@ import {
   Asset,
   Description,
   Inventory,
+  InventoryPage,
   Item,
   Tag,
 } from '@tf2-automatic/bot-data';
@@ -176,6 +177,28 @@ export class ItemModel extends AssetModel implements Item {
     description: 'An object containing additional data about the item',
   })
   app_data?: Record<string, unknown> | undefined;
+}
+
+export class InventoryPageModel implements InventoryPage {
+  @ApiProperty({
+    type: [ItemModel],
+    description: 'The items on the page',
+  })
+  items: Inventory;
+
+  @ApiProperty({
+    example: '1234567890',
+    description: 'Used to get the next page. It is null on the last page',
+    type: String,
+    nullable: true,
+  })
+  cursor: string | null;
+
+  @ApiProperty({
+    example: 1071,
+    description: 'The number of items in the whole inventory',
+  })
+  total: number;
 }
 
 export class CachedInventoryModel implements InventoryResponse {

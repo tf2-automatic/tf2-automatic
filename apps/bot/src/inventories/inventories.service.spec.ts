@@ -1,3 +1,4 @@
+import SteamCommunity from 'steamcommunity';
 import SteamID from 'steamid';
 import { InventoriesService } from './inventories.service';
 import { RateLimitException } from '../common/exceptions/rate-limit.exception';
@@ -6,6 +7,7 @@ describe('InventoriesService', () => {
   const steamid = new SteamID('76561198120070906');
 
   let fetch: jest.Mock;
+  let httpRequest: jest.Mock;
   let service: InventoriesService;
 
   beforeEach(() => {
@@ -15,11 +17,13 @@ describe('InventoriesService', () => {
     jest.spyOn(Math, 'random').mockImplementation(() => ++calls * 1e-9);
 
     fetch = jest.fn();
+    httpRequest = jest.fn();
     service = new InventoriesService({
       getManager: () => ({
         getUserInventoryContents: (...args: unknown[]) =>
           fetch(args[args.length - 1]),
       }),
+      getCommunity: () => Object.assign(new SteamCommunity(), { httpRequest }),
       getSteamID64: () => '76561198000000001',
     } as never);
   });
@@ -117,5 +121,114 @@ describe('InventoriesService', () => {
     expect(fetch).toHaveBeenCalledTimes(2);
     await jest.advanceTimersByTimeAsync(200);
     await expect(result).resolves.toEqual([]);
+  });
+
+  describe('getInventoryPage', () => {
+    const answer = (err: Error | null, body: unknown = null) =>
+      httpRequest.mockImplementationOnce(async (_options, cb) => {
+        // The library needs the answer to be asynchronous
+        await Promise.resolve();
+        cb(err, {}, structuredClone(body));
+      });
+
+    async function getPage(cursor?: string): Promise<unknown> {
+      const result = service
+        .getInventoryPage(steamid, 440, 2, cursor)
+        .catch((err) => err);
+      await jest.advanceTimersByTimeAsync(1000);
+      return result;
+    }
+
+    const body = {
+      success: 1,
+      assets: [
+        {
+          appid: 440,
+          contextid: '2',
+          assetid: '11',
+          classid: '1',
+          amount: '1',
+        },
+        {
+          appid: 440,
+          contextid: '2',
+          assetid: '10',
+          classid: '2',
+          instanceid: '5',
+          amount: '1',
+        },
+      ],
+      descriptions: [
+        { classid: '1', instanceid: '0', name: 'Key', tradable: 1 },
+        { classid: '2', instanceid: '5', name: 'Hat', tradable: 0 },
+      ],
+      more_items: 1,
+      last_assetid: '10',
+      total_inventory_count: 5,
+    };
+
+    it('loads only the page after the cursor', async () => {
+      answer(null, body);
+
+      await expect(getPage('12')).resolves.toMatchObject({
+        items: [
+          { assetid: '11', name: 'Key', tradable: true, pos: 1 },
+          { assetid: '10', name: 'Hat', tradable: false, pos: 2 },
+        ],
+        cursor: '10',
+        total: 5,
+      });
+      expect(httpRequest).toHaveBeenCalledTimes(1);
+      expect(httpRequest.mock.calls[0][0].qs).toEqual({
+        l: 'english',
+        count: 1000,
+        start_assetid: '12',
+      });
+    });
+
+    it('has no cursor on the last page and for an empty inventory', async () => {
+      answer(null, { ...body, more_items: undefined });
+      await expect(getPage()).resolves.toMatchObject({ cursor: null });
+
+      answer(null, { success: 1, total_inventory_count: 0 });
+      await expect(getPage()).resolves.toEqual({
+        items: [],
+        cursor: null,
+        total: 0,
+      });
+    });
+
+    it.each([
+      ['a refused cursor', 500, { error: 'k_EResultNoMatch (42)' }, '10', 410],
+      ['a private inventory', 403, null, undefined, 401],
+      ['another client error', 400, null, undefined, 424],
+    ])('has its own status for %s', async (_, code, body, cursor, status) => {
+      const err = new Error(`HTTP error ${code}`);
+      answer(Object.assign(err, { code }), body);
+      await expect(getPage(cursor)).resolves.toMatchObject({ status });
+    });
+
+    it('does not blame the cursor for another error', async () => {
+      answer(new Error('HTTP error 500'));
+      await expect(getPage('10')).resolves.toEqual(new Error('HTTP error 500'));
+    });
+
+    it('does not wait after a refused cursor', async () => {
+      for (let i = 0; i < 3; i++) {
+        answer(new Error('HTTP error 500'), { error: 'k_EResultNoMatch (42)' });
+        await expect(getPage('10')).resolves.toMatchObject({ status: 410 });
+      }
+
+      answer(null, body);
+      await getPage();
+      expect(httpRequest).toHaveBeenCalledTimes(4);
+    });
+
+    it('shares the rate limit with the whole inventory', async () => {
+      answer(new Error('HTTP error 429'), { error: 'Slow down' });
+      await expect(getPage()).resolves.toBeInstanceOf(RateLimitException);
+      await expect(get()).resolves.toBeInstanceOf(RateLimitException);
+      expect(fetch).not.toHaveBeenCalled();
+    });
   });
 });
