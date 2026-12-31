@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Injectable,
   Logger,
   ServiceUnavailableException,
@@ -193,14 +194,23 @@ export class FriendsService {
     const steamid64 = steamid.getSteamID64();
     this.logger.debug(`Deleting friend ${steamid64}...`);
 
+    const { None, Blocked, Ignored, IgnoredFriend } =
+      SteamUser.EFriendRelationship;
+    const relationship = this.getRelationships()[steamid64];
+
+    if (relationship === Ignored || relationship === IgnoredFriend) {
+      throw new BadRequestException('Account is blocked, unblock it instead');
+    }
+
     // Not a friend, nothing to delete
     let removed: Promise<unknown> = Promise.resolve();
 
-    if (this.getRelationships()[steamid64] !== undefined) {
+    // Blocked means that the bot declined a friend request, not that it blocked the account
+    if (relationship !== undefined && relationship !== Blocked) {
       // Register before removing so the event can't be missed
       removed = waitForEvent(this.client, 'friendRelationship#' + steamid64, {
-        filter: (_sid, relationship) =>
-          relationship === SteamUser.EFriendRelationship.None,
+        filter: (_sid, newRelationship) =>
+          newRelationship === None || newRelationship === Blocked,
         timeout: 5000,
         timeoutError: 'Timeout',
       });

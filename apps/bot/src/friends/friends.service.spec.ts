@@ -1,4 +1,7 @@
-import { ServiceUnavailableException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { EventEmitter } from 'events';
 import { EventEmitter2, EventEmitterModule } from '@nestjs/event-emitter';
 import { Test } from '@nestjs/testing';
@@ -14,6 +17,8 @@ describe('FriendsService', () => {
   const other = new SteamID('76561198000000002');
   const None = SteamUser.EFriendRelationship.None;
   const Friend = SteamUser.EFriendRelationship.Friend;
+  const { Blocked, RequestRecipient, Ignored, IgnoredFriend } =
+    SteamUser.EFriendRelationship;
 
   let client: EventEmitter & {
     myFriends: Record<string, number>;
@@ -57,6 +62,31 @@ describe('FriendsService', () => {
     await expect(service.deleteFriend(target)).resolves.toBeUndefined();
     expect(client.removeFriend).not.toHaveBeenCalled();
   });
+
+  it('resolves when Steam changes a declined request to blocked', async () => {
+    client.myFriends = { [target.getSteamID64()]: RequestRecipient };
+    const promise = service.deleteFriend(target);
+    expect(client.removeFriend).toHaveBeenCalledWith(target);
+    emit(target, Blocked);
+    await expect(promise).resolves.toBeUndefined();
+  });
+
+  it('resolves immediately when the request is already declined', async () => {
+    client.myFriends = { [target.getSteamID64()]: Blocked };
+    await expect(service.deleteFriend(target)).resolves.toBeUndefined();
+    expect(client.removeFriend).not.toHaveBeenCalled();
+  });
+
+  it.each([Ignored, IgnoredFriend])(
+    'rejects when the account is blocked (relationship %i)',
+    async (relationship) => {
+      client.myFriends = { [target.getSteamID64()]: relationship };
+      await expect(service.deleteFriend(target)).rejects.toEqual(
+        new BadRequestException('Account is blocked, unblock it instead'),
+      );
+      expect(client.removeFriend).not.toHaveBeenCalled();
+    },
+  );
 
   it('rejects after 5s and removes the listener', async () => {
     const promise = service.deleteFriend(target);

@@ -79,7 +79,7 @@ export class FriendsController {
   @ApiOperation({
     summary: 'Delete friend',
     description:
-      'Remove a user from your friends list or cancel a friend request',
+      'Remove a user from your friends list, or cancel or decline a friend request. Responds with a 400 if the account is blocked.',
   })
   @ApiParamSteamID()
   @ApiOkResponse({
