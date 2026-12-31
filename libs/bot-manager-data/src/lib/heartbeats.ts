@@ -11,7 +11,7 @@ export interface BotHeartbeat {
   port: number;
   interval: number;
   version?: string;
-  rateLimitGroup?: string | null;
+  rateLimitGroup?: string;
 }
 
 export const BOT_EVENT_PREFIX = 'bots';

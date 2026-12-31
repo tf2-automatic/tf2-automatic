@@ -32,17 +32,4 @@ describe('configuration', () => {
       14 * 24 * 60 * 60 * 1000,
     );
   });
-
-  it.each([
-    ['server-1', 'server-1'],
-    ['', null],
-    [undefined, null],
-  ])('reads the rate limit group %j as %j', (value, expected) => {
-    delete process.env.RATE_LIMIT_GROUP;
-    if (value !== undefined) {
-      process.env.RATE_LIMIT_GROUP = value;
-    }
-
-    expect(configuration().manager.rateLimitGroup).toBe(expected);
-  });
 });

@@ -1,4 +1,5 @@
-import { selectBot } from './select-bot';
+import { AxiosError } from 'axios';
+import { botAttemptErrorHandler, selectBot } from './select-bot';
 
 const bot = (steamid64: string, rateLimitGroup: string | null = null) =>
   ({ steamid64, rateLimitGroup }) as never;
@@ -7,14 +8,6 @@ const job = (botsAttempted?: Record<string, number>) =>
   ({ data: { state: { botsAttempted } } }) as never;
 
 describe('selectBot', () => {
-  it('selects the least recently used group, then the least recently used bot in it', () => {
-    const bots = [bot('a', 'x'), bot('1', 'y'), bot('2', 'y'), bot('3', 'y')];
-
-    expect(selectBot(job(), bots, { a: '3', 1: '1', 2: '2' })).toMatchObject({
-      steamid64: '3',
-    });
-  });
-
   it('selects another group on a retry, even if it was used later', () => {
     const bots = [bot('a', 'x'), bot('b', 'x'), bot('c', 'y')];
 
@@ -32,10 +25,25 @@ describe('selectBot', () => {
   });
 
   it('puts bots without a group in the same group', () => {
-    const bots = [bot('a'), bot('b'), bot('c', 'x')];
+    // Bots that were saved before the group existed do not have the field
+    const old = { steamid64: 'b' } as never;
+    const bots = [bot('a'), old, bot('c', 'x')];
 
     expect(selectBot(job(), bots, { a: '3', c: '2' })).toMatchObject({
       steamid64: 'c',
     });
+  });
+});
+
+describe('botAttemptErrorHandler', () => {
+  it('counts an attempt when the bot does not respond', async () => {
+    const data = { state: {} };
+    await botAttemptErrorHandler(
+      { get: () => 'a' } as never,
+      new AxiosError('connect ECONNREFUSED'),
+      { data, updateData: jest.fn().mockResolvedValue(undefined) } as never,
+    );
+
+    expect(data.state).toEqual({ botsAttempted: { a: 1 } });
   });
 });

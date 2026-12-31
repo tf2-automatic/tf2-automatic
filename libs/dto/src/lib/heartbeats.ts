@@ -46,11 +46,9 @@ export class BotHeartbeatDto implements BotHeartbeat {
     example: 'server-1',
     description:
       'The rate limit group of the bot. Bots in the same group share a rate limit',
-    type: String,
-    nullable: true,
     required: false,
   })
   @IsString()
   @IsOptional()
-  rateLimitGroup?: string | null;
+  rateLimitGroup?: string;
 }

@@ -81,12 +81,7 @@ export class BotSelectorService {
 
   async handleError(job: BotJob, err: unknown): Promise<void> {
     await botAttemptErrorHandler(this.cls, err, job);
-
-    // Not set if the job failed before a bot was selected
-    const key: string | undefined = this.cls.get('rateLimitKey');
-    if (key !== undefined) {
-      await this.rateLimits.saveFromError(key, err);
-    }
+    await this.rateLimits.saveFromError(this.cls.get('rateLimitKey'), err);
   }
 
   private getLastUsedKey(job: BotJob): string {

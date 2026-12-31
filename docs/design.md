@@ -34,8 +34,6 @@ If a job does not ask for a specific bot, the groups take turns, and then the bo
 
 By default, all bots are in the same group, because they usually run on the same machine. If your bots use different IP addresses, for example because of a proxy, set `RATE_LIMIT_GROUP` on the bots. Use the same name for all bots that share an IP address, and a different name for each IP address. Otherwise, bots that are not rate limited also have to wait.
 
-All bots without `RATE_LIMIT_GROUP` are in one group, also if other bots have a name.
-
 The group does not change when the IP address of a bot changes, for example when a container restarts. If your bots no longer share an IP address, change the variable.
 
 ## Idempotency

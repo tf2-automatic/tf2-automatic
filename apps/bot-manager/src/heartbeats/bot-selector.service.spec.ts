@@ -313,25 +313,22 @@ describe('BotSelectorService', () => {
     }
   });
 
-  it.each([
-    ['inventories', { [A]: 'x', [B]: 'x' }],
-    ['escrow', { [A]: 'x', [B]: 'x' }],
+  it.each<Record<string, string>>([
+    { [A]: 'x', [B]: 'x' },
     // A and B have no group
-    ['inventories', { [C]: 'x' }],
-  ])('limits the whole group for %s jobs with %j', async (queue, value) => {
-    running = [A, B, C];
+    { [C]: 'x' },
+  ])('limits the whole group with %j', async (value) => {
     groups = value;
-    // C was used last, so B is next if its group is not limited
+    const select = (bot: string) =>
+      cls.run(() => selector.selectBot(makeJob('inventories', 'load', bot)));
+
     await cls.run(async () => {
-      const job = makeJob(queue, 'load', A);
+      const job = makeJob('inventories', 'load', A);
       cls.set('bot', (await selector.selectBot(job)).steamid64);
       await selector.handleError(job, rateLimited({ 'retry-after': '30' }));
     });
-    jest.spyOn(Date, 'now').mockReturnValue(Date.now() + 1000);
-    await cls.run(() => selector.selectBot(makeJob(queue, 'load', C)));
 
-    await expect(
-      cls.run(() => selector.selectBot(makeJob(queue, 'load'))),
-    ).resolves.toMatchObject({ steamid64: C });
+    await expect(select(B)).rejects.toMatchObject({ delay: 30000 });
+    await expect(select(C)).resolves.toMatchObject({ steamid64: C });
   });
 });

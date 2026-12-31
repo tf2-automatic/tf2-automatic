@@ -49,7 +49,7 @@ export interface ManagerConfig {
   enabled: boolean;
   url?: string;
   heartbeatInterval?: number;
-  rateLimitGroup: string | null;
+  rateLimitGroup?: string;
 }
 
 export interface CacheConfig {
@@ -110,8 +110,7 @@ export default (): Config => {
         'integer',
         20000,
       ),
-      // Docker Compose can pass an empty value
-      rateLimitGroup: getEnv('RATE_LIMIT_GROUP', 'string') || null,
+      rateLimitGroup: getEnv('RATE_LIMIT_GROUP', 'string'),
     },
     cache: {
       recentThreshold: getEnvWithDefault(
