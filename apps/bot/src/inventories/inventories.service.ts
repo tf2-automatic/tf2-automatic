@@ -16,13 +16,6 @@ import { RateLimitException } from '../common/exceptions/rate-limit.exception';
 // First backoff after a 429 from Steam
 const RATE_LIMIT_BACKOFF_MS = 30000;
 
-function isRateLimited(err: unknown): boolean {
-  return (
-    err instanceof HttpException &&
-    err.getStatus() === HttpStatus.TOO_MANY_REQUESTS
-  );
-}
-
 @Injectable()
 export class InventoriesService {
   private readonly logger = new Logger(InventoriesService.name);
@@ -38,7 +31,7 @@ export class InventoriesService {
 
   private attempts = 0;
   private attemptAt = 0;
-  private rateLimited = false;
+  private rateLimitedUntil = 0;
 
   constructor(private readonly botService: BotService) {}
 
@@ -50,11 +43,12 @@ export class InventoriesService {
   ): Promise<Inventory> {
     return this.limiter
       .schedule(async () => {
-        const difference = this.attemptAt - Date.now();
-        if (difference > 0 && this.rateLimited) {
-          throw new RateLimitException('Rate limited by Steam', difference);
+        const rateLimitedFor = this.rateLimitedUntil - Date.now();
+        if (rateLimitedFor > 0) {
+          throw new RateLimitException('Rate limited by Steam', rateLimitedFor);
         }
 
+        const difference = this.attemptAt - Date.now();
         if (difference > 0) {
           await new Promise((resolve) => {
             setTimeout(resolve, difference);
@@ -69,22 +63,25 @@ export class InventoriesService {
           .catch((err) => {
             if (err instanceof UnauthorizedException) {
               this.attempts = 0;
-            } else {
-              this.attempts++;
-              this.rateLimited = isRateLimited(err);
-
-              const backoff = calculateBackoff(
-                this.attempts,
-                'exponential',
-                this.rateLimited ? RATE_LIMIT_BACKOFF_MS : undefined,
-              );
-              this.attemptAt = Date.now() + backoff;
-
-              if (this.rateLimited) {
-                throw new RateLimitException(err.message, backoff);
-              }
+              throw err;
             }
 
+            const rateLimited =
+              err instanceof HttpException &&
+              err.getStatus() === HttpStatus.TOO_MANY_REQUESTS;
+
+            const backoff = calculateBackoff(
+              ++this.attempts,
+              'exponential',
+              rateLimited ? RATE_LIMIT_BACKOFF_MS : undefined,
+            );
+
+            if (rateLimited) {
+              this.rateLimitedUntil = Date.now() + backoff;
+              throw new RateLimitException(err.message, backoff);
+            }
+
+            this.attemptAt = Date.now() + backoff;
             throw err;
           });
       })
