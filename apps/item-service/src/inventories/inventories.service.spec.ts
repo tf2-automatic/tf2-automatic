@@ -2,6 +2,7 @@ import { RedisService } from '@liaoliaots/nestjs-redis';
 import { NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { NestEventsService } from '@tf2-automatic/nestjs-events';
 import { RelayService } from '@tf2-automatic/nestjs-relay';
+import { pack } from 'msgpackr';
 import { ClsService } from 'nestjs-cls';
 import SteamID from 'steamid';
 import { BotsService } from '../bots/bots.service';
@@ -22,7 +23,7 @@ jest.mock('bullmq', () => ({
 describe('InventoriesService', () => {
   const steamid = new SteamID('76561198120070906');
 
-  function createService(parseError: Error) {
+  function createService(parseError?: Error, redis: object = {}) {
     return new InventoriesService(
       {} as NestEventsService,
       {
@@ -39,7 +40,7 @@ describe('InventoriesService', () => {
           .fn()
           .mockResolvedValue({ steamid64: steamid.getSteamID64() }),
       } as unknown as ManagerService,
-      { getOrThrow: () => ({}) } as unknown as RedisService,
+      { getOrThrow: () => redis } as unknown as RedisService,
       {} as RelayService,
       { opts: {} } as never,
       {} as ClsService,
@@ -60,5 +61,18 @@ describe('InventoriesService', () => {
     await expect(service.fetchInventoryBySteamID(steamid)).resolves.toEqual([
       expect.objectContaining({ assetid: '1', defindex: -1, quality: -1 }),
     ]);
+  });
+
+  it.each([
+    ['a cached error', [Buffer.from('1'), pack({ statusCode: 403 }), null]],
+    ['an expired inventory', [null, null, null]],
+  ])('treats %s as a missing inventory', async (_, fields) => {
+    const service = createService(undefined, {
+      hmgetBuffer: async () => fields,
+    });
+
+    await expect(service.getItemByAsset(steamid, '1')).rejects.toThrow(
+      'Inventory not found',
+    );
   });
 });

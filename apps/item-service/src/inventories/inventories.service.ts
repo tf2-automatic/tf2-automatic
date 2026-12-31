@@ -253,12 +253,17 @@ export class InventoriesService
   ): Promise<RequiredItemAttributes> {
     const key = this.getInventoryKey(steamid.getSteamID64());
 
-    const exists = await this.redis.exists(key);
-    if (!exists) {
+    const [timestamp, error, match] = await this.redis.hmgetBuffer(
+      key,
+      'timestamp',
+      'error',
+      'item:' + asset,
+    );
+
+    // A cached error says nothing about which assets exist
+    if (timestamp === null || error !== null) {
       throw new NotFoundException('Inventory not found');
     }
-
-    const match = await this.redis.hgetBuffer(key, 'item:' + asset);
 
     if (match === null) {
       throw new NotFoundException('Asset not found');
