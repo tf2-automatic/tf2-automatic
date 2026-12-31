@@ -18,6 +18,7 @@ import {
   bullWorkerSettings,
   errorToEvent,
 } from '@tf2-automatic/queue';
+import { isAxiosError } from 'axios';
 import { ClsService } from 'nestjs-cls';
 import { InventoryJobData } from './inventories.types';
 
@@ -87,7 +88,32 @@ export class InventoriesProcessor extends CustomWorkerHost<InventoryJobData> {
 
     this.cls.set('bot', bot.steamid64);
 
-    return this.handleJob(job, bot);
+    try {
+      return await this.handleJob(job, bot);
+    } catch (err) {
+      const isPrivate = isAxiosError(err) && err.response?.status === 401;
+      if (!isPrivate || job.data.bot) {
+        throw err;
+      }
+
+      // The inventory may be visible to friends only
+      const friend = await this.botSelector.selectFriendBot(
+        job,
+        new SteamID(job.data.options.steamid64),
+        bot,
+      );
+      if (friend === null) {
+        throw err;
+      }
+
+      this.logger.debug(
+        `Inventory is private, trying friend bot ${friend.steamid64}`,
+      );
+
+      this.cls.set('bot', friend.steamid64);
+
+      return this.handleJob(job, friend);
+    }
   }
 
   private async handleJob(
