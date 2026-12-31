@@ -31,11 +31,11 @@ describe('selectBot', () => {
     });
   });
 
-  it('does not mix up a group with a bot that has the same name', () => {
-    const bots = [bot('a'), bot('b', 'a'), bot('c')];
+  it('puts bots without a group in the same group', () => {
+    const bots = [bot('a'), bot('b'), bot('c', 'x')];
 
-    expect(selectBot(job(), bots, { a: '1', b: '3', c: '2' })).toMatchObject({
-      steamid64: 'a',
+    expect(selectBot(job(), bots, { a: '3', c: '2' })).toMatchObject({
+      steamid64: 'c',
     });
   });
 });

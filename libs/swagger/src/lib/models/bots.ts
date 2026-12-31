@@ -37,7 +37,7 @@ export class BotModel implements Bot {
   @ApiProperty({
     example: 'server-1',
     description:
-      'The rate limit group of the bot. Is null if the bot is not in a group',
+      'The rate limit group of the bot. All bots with null are in the same group',
     type: String,
     nullable: true,
   })

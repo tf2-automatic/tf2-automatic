@@ -66,7 +66,7 @@ describe('BotSelectorService', () => {
     running = [A, B];
     friends = [];
     friendsError = null;
-    groups = {};
+    groups = { [A]: 'a', [B]: 'b' };
     limits = new Map();
     const lastUsed: Record<string, Record<string, string>> = {};
     const bot = (steamid64: string) => ({
@@ -255,9 +255,7 @@ describe('BotSelectorService', () => {
 
       await expect(run()).rejects.toThrow('Slow down');
       expect(usedBots()).toEqual([A, B]);
-      expect([...limits.keys()]).toEqual([
-        `rate-limit:inventories:load:bot:${B}`,
-      ]);
+      expect([...limits.keys()]).toEqual([`rate-limit:inventories:load:b`]);
     });
 
     it('does not try a friend bot after other errors', async () => {
@@ -286,7 +284,7 @@ describe('BotSelectorService', () => {
     it('waits when the friend bot is rate limited', async () => {
       friends = [B];
       running = [A];
-      limits.set(`rate-limit:inventories:load:bot:${B}`, 30000);
+      limits.set(`rate-limit:inventories:load:b`, 30000);
 
       await expect(run()).rejects.toBeInstanceOf(DelayedError);
       expect(usedBots()).toEqual([A]);
@@ -315,23 +313,25 @@ describe('BotSelectorService', () => {
     }
   });
 
-  it.each(['inventories', 'escrow'])(
-    'limits the whole group for %s jobs',
-    async (queue) => {
-      running = [A, B, C];
-      groups = { [A]: 'x', [B]: 'x' };
-      // C was used last, so B is next if its group is not limited
-      await cls.run(async () => {
-        const job = makeJob(queue, 'load', A);
-        cls.set('bot', (await selector.selectBot(job)).steamid64);
-        await selector.handleError(job, rateLimited({ 'retry-after': '30' }));
-      });
-      jest.spyOn(Date, 'now').mockReturnValue(Date.now() + 1000);
-      await cls.run(() => selector.selectBot(makeJob(queue, 'load', C)));
+  it.each([
+    ['inventories', { [A]: 'x', [B]: 'x' }],
+    ['escrow', { [A]: 'x', [B]: 'x' }],
+    // A and B have no group
+    ['inventories', { [C]: 'x' }],
+  ])('limits the whole group for %s jobs with %j', async (queue, value) => {
+    running = [A, B, C];
+    groups = value;
+    // C was used last, so B is next if its group is not limited
+    await cls.run(async () => {
+      const job = makeJob(queue, 'load', A);
+      cls.set('bot', (await selector.selectBot(job)).steamid64);
+      await selector.handleError(job, rateLimited({ 'retry-after': '30' }));
+    });
+    jest.spyOn(Date, 'now').mockReturnValue(Date.now() + 1000);
+    await cls.run(() => selector.selectBot(makeJob(queue, 'load', C)));
 
-      await expect(
-        cls.run(() => selector.selectBot(makeJob(queue, 'load'))),
-      ).resolves.toMatchObject({ steamid64: C });
-    },
-  );
+    await expect(
+      cls.run(() => selector.selectBot(makeJob(queue, 'load'))),
+    ).resolves.toMatchObject({ steamid64: C });
+  });
 });

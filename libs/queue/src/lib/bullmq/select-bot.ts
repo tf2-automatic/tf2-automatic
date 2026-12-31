@@ -23,11 +23,9 @@ export async function botAttemptErrorHandler<
   }
 }
 
-// Bots without a rate limit group are their own group
+// Bots without a rate limit group share one, because they probably use the same IP address
 export function getGroup(bot: Bot): string {
-  return bot.rateLimitGroup
-    ? `group:${bot.rateLimitGroup}`
-    : `bot:${bot.steamid64}`;
+  return bot.rateLimitGroup ?? '';
 }
 
 interface Usage {
