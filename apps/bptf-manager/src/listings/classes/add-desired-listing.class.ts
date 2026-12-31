@@ -1,5 +1,4 @@
 import { DesiredListing } from './desired-listing.class';
-import hash from 'object-hash';
 
 export class AddDesiredListing extends DesiredListing {
   private force: boolean | undefined;
@@ -16,15 +15,8 @@ export class AddDesiredListing extends DesiredListing {
     this.force = force;
   }
 
-  isDifferent(other: DesiredListing): boolean {
-    if (this.isForced()) {
-      return true;
-    }
-
-    return (
-      hash(this.getListing(), { respectType: false }) !==
-      hash(other.getListing(), { respectType: false })
-    );
+  override isDifferent(other: DesiredListing): boolean {
+    return this.isForced() || super.isDifferent(other);
   }
 
   inherit(other: DesiredListing): void {
@@ -47,12 +39,7 @@ export class AddDesiredListing extends DesiredListing {
       return;
     }
 
-    if (
-      (this.getListing().item?.quantity ?? 1) !==
-      (other.getListing().item?.quantity ?? 1)
-    ) {
-      // Quantity changed, the listing needs to be recreated in order to
-      // reflect the new quantity
+    if (this.needsRecreate(other)) {
       this.setForce(true);
     }
   }
