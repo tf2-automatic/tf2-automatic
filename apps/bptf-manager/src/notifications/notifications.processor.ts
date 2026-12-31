@@ -9,6 +9,7 @@ import SteamID from 'steamid';
 import { isAxiosError } from 'axios';
 import { NotificationsService } from './notifications.service';
 import { JobData } from './interfaces/queue';
+import { failWithoutToken } from '../agents/processors/register-agents.processor';
 import { RateLimitsService } from '../rate-limits/rate-limits.service';
 
 @Processor('notifications', {
@@ -47,7 +48,9 @@ export class NotificationsProcessor extends AccountWorkerHost {
   ): Promise<void> {
     const steamid = new SteamID(job.data.steamid64);
 
-    const token = await this.tokensService.getToken(steamid);
+    const token = await this.tokensService
+      .getToken(steamid)
+      .catch(failWithoutToken);
 
     const key = steamid.getSteamID64();
 

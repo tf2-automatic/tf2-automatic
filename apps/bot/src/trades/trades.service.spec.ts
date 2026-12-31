@@ -34,4 +34,16 @@ describe('TradesService', () => {
     );
     expect(offer.getUserDetails).not.toHaveBeenCalled();
   });
+
+  it('reports a Steam rate limit on user details as 429', async () => {
+    const offer = {
+      partner: { getSteamID64: () => '76561198120070906' },
+      getUserDetails: jest.fn((cb) => cb(new Error('HTTP error 429'))),
+    };
+
+    await expect(service.getUserDetails(offer as never)).rejects.toMatchObject({
+      status: 429,
+      message: 'Steam returned HTTP error 429',
+    });
+  });
 });

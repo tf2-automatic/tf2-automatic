@@ -27,3 +27,5 @@ Before you write an issue, a pull request or a comment, read these:
 - [Pull request template](./.github/pull_request_template.md): use it for the description of the pull request.
 
 If you do not use the GitHub website, the templates are usually not filled in for you, so use them yourself.
+
+Before you create an issue for a bug, investigate the cause and reproduce the bug. Include the proof in the issue, for example the steps, the output or a failing test. If you cannot reproduce it, do not create the issue.

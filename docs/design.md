@@ -22,6 +22,10 @@ When you add a job, you can set these retry options. All times are in millisecon
 - maxDelay: The maximum wait time between attempts.
 - jitter: The fraction, from 0 to 1, that the wait time is randomly reduced by. It spreads out retries of jobs that failed at the same time.
 
+## Rate limits
+
+If a bot is rate limited, the bot-manager uses another bot if the job allows it. Otherwise, the job waits until the rate limit ends. Waiting does not count as an attempt, but the job still fails if it becomes older than `maxTime`.
+
 ## Idempotency
 
 If you do not know whether a request to a bot succeeded, use an idempotency key to safely send it again. See [send a request again safely](features.md#send-a-request-again-safely).

@@ -8,6 +8,7 @@ import {
   CustomError,
   CustomHttpException,
   CustomUnrecoverableError,
+  DelayJobError,
 } from './errors';
 import type { CustomJob, JobData } from './types';
 
@@ -197,6 +198,38 @@ describe('CustomWorkerHost', () => {
 
     await expect(processor.process(makeJob())).resolves.toBe('ok');
     expect(processor.failures).toHaveLength(0);
+  });
+
+  it('delays a job without failing it', async () => {
+    const processor = new TestProcessor(new DelayJobError('Limited', 30000));
+    const moveToDelayed = jest.fn().mockResolvedValue(undefined);
+    const before = Date.now();
+
+    await expect(
+      processor.process(makeJob({ moveToDelayed }), 'token'),
+    ).rejects.toBeInstanceOf(DelayedError);
+
+    expect(moveToDelayed).toHaveBeenCalledWith(expect.any(Number), 'token');
+    const until = moveToDelayed.mock.calls[0][0];
+    expect(until).toBeGreaterThanOrEqual(before + 30000);
+    expect(until).toBeLessThanOrEqual(Date.now() + 30000);
+    expect(processor.failures).toHaveLength(0);
+  });
+
+  it('fails a job that is too old after the delay', async () => {
+    const processor = new TestProcessor(new DelayJobError('Limited', 30000));
+    const moveToDelayed = jest.fn();
+
+    // 20s left
+    await expect(
+      processor.process(
+        makeJob({ timestamp: Date.now() - 100000, moveToDelayed }),
+        'token',
+      ),
+    ).rejects.toThrow('Job is too old to be retried');
+
+    expect(moveToDelayed).not.toHaveBeenCalled();
+    expect(processor.failures).toHaveLength(1);
   });
 
   it('delays a job for an offline bot without attempting it', async () => {

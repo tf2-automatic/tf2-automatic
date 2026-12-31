@@ -1,20 +1,17 @@
 import { Processor } from '@nestjs/bullmq';
 import { Job } from 'bullmq';
 import {
-  botAttemptErrorHandler,
   bullWorkerSettings,
   CustomJob,
   CustomUnrecoverableError,
   CustomWorkerHost,
   DelaysOfflineBotJobs,
-  selectBot,
 } from '@tf2-automatic/queue';
 import { ClsService } from 'nestjs-cls';
 import { EscrowJobData } from './escrow.types';
 import { EscrowService } from './escrow.service';
 import SteamID from 'steamid';
-import { Bot } from '@tf2-automatic/bot-manager-data';
-import { HeartbeatsService } from '../heartbeats/heartbeats.service';
+import { BotSelectorService } from '../heartbeats/bot-selector.service';
 
 @DelaysOfflineBotJobs()
 @Processor('escrow', {
@@ -27,7 +24,7 @@ import { HeartbeatsService } from '../heartbeats/heartbeats.service';
 export class EscrowProcessor extends CustomWorkerHost<EscrowJobData> {
   constructor(
     private readonly escrowService: EscrowService,
-    private readonly heartbeatsService: HeartbeatsService,
+    private readonly botSelector: BotSelectorService,
     private readonly cls: ClsService,
   ) {
     super(cls);
@@ -37,7 +34,7 @@ export class EscrowProcessor extends CustomWorkerHost<EscrowJobData> {
     job: CustomJob<EscrowJobData>,
     err: unknown,
   ): Promise<void> {
-    return botAttemptErrorHandler(this.cls, err, job);
+    return this.botSelector.handleError(job, err);
   }
 
   async onJobFailed(
@@ -61,7 +58,7 @@ export class EscrowProcessor extends CustomWorkerHost<EscrowJobData> {
   }
 
   async processJob(job: Job<EscrowJobData>): Promise<void> {
-    const bot = await this.selectBot(job);
+    const bot = await this.botSelector.selectBot(job);
 
     this.logger.debug(`Bot ${bot.steamid64} selected`);
 
@@ -84,18 +81,5 @@ export class EscrowProcessor extends CustomWorkerHost<EscrowJobData> {
         ttl: job.data.options.ttl,
       },
     );
-  }
-
-  private async selectBot(job: CustomJob<EscrowJobData>): Promise<Bot> {
-    if (job.data.bot) {
-      const botSteamID = new SteamID(job.data.bot);
-
-      return this.heartbeatsService.getBot(botSteamID);
-    }
-
-    // Get list of bots
-    const bots = await this.heartbeatsService.getRunningBots();
-
-    return selectBot(job, bots);
   }
 }
