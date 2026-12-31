@@ -728,7 +728,7 @@ export class TradesService {
     return this.mapOffer(offer);
   }
 
-  private assertNotSelf(partner: string | { getSteamID64(): string }): void {
+  assertNotSelf(partner: string | { getSteamID64(): string }): void {
     const steamid =
       typeof partner === 'string' ? partner : partner.getSteamID64();
 
