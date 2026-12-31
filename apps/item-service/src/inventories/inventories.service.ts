@@ -413,11 +413,19 @@ export class InventoriesService
   private async getAndParseEconInventory(
     steamid: SteamID,
     useCache: boolean,
+    loadedSince = 0,
   ): Promise<InventoryItem[]> {
-    const inventory = await this.managerService.fetchInventoryBySteamID(
+    let inventory = await this.managerService.fetchInventoryBySteamID(
       steamid,
       useCache,
     );
+
+    if (useCache && inventory.timestamp < loadedSince) {
+      inventory = await this.managerService.fetchInventoryBySteamID(
+        steamid,
+        false,
+      );
+    }
 
     return this.parseEconItems(inventory.items, inventory.timestamp);
   }
@@ -457,9 +465,11 @@ export class InventoriesService
     await this.redis.del(key);
   }
 
+  // A cached inventory from before loadedSince (in seconds) is loaded again
   async fetchInventoryBySteamID(
     steamid: SteamID,
     useCache = true,
+    loadedSince = 0,
   ): Promise<InventoryItem[]> {
     // Check if the SteamID is a bot
     const bot = await this.managerService
@@ -474,15 +484,23 @@ export class InventoriesService
 
     let parsed: InventoryItem[];
     if (bot) {
-      parsed = await this.getAndParseInventoryByBot(bot, useCache);
+      parsed = await this.getAndParseInventoryByBot(bot, useCache, loadedSince);
     } else {
-      parsed = await this.getAndParseEconInventory(steamid, useCache);
+      parsed = await this.getAndParseEconInventory(
+        steamid,
+        useCache,
+        loadedSince,
+      );
     }
 
     return parsed;
   }
 
-  private async getAndParseInventoryByBot(bot: Bot, useCache: boolean) {
+  private async getAndParseInventoryByBot(
+    bot: Bot,
+    useCache: boolean,
+    loadedSince = 0,
+  ) {
     const steamid = new SteamID(bot.steamid64);
 
     let parsed: InventoryItem[];
@@ -494,7 +512,11 @@ export class InventoriesService
         throw err;
       }
 
-      parsed = await this.getAndParseEconInventory(steamid, useCache);
+      parsed = await this.getAndParseEconInventory(
+        steamid,
+        useCache,
+        loadedSince,
+      );
     }
 
     return parsed;

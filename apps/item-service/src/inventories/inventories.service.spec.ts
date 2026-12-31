@@ -76,6 +76,36 @@ describe('InventoriesService', () => {
     );
   });
 
+  it.each([
+    ['uses an inventory that was loaded in time', 100, 1],
+    ['loads an old inventory again', 99, 2],
+  ])('%s', async (_, timestamp, requests) => {
+    const fetchInventoryBySteamID = jest
+      .fn()
+      .mockResolvedValueOnce({ timestamp, items: [] })
+      .mockResolvedValueOnce({ timestamp: 101, items: [] });
+
+    const service = new InventoriesService(
+      {} as NestEventsService,
+      {} as BotsService,
+      { getEconParser: () => ({}) } as unknown as SchemaService,
+      {
+        getBotBySteamID: async () => null,
+        fetchInventoryBySteamID,
+      } as unknown as ManagerService,
+      { getOrThrow: () => ({}) } as unknown as RedisService,
+      {} as RelayService,
+      { opts: {} } as never,
+      {} as ClsService,
+    );
+
+    await service.fetchInventoryBySteamID(steamid, true, 100);
+
+    expect(fetchInventoryBySteamID.mock.calls.map((call) => call[1])).toEqual(
+      [true, false].slice(0, requests),
+    );
+  });
+
   describe('cache of the bot-manager', () => {
     const time = Math.floor(Date.now() / 1000);
     const metadata = { steamid64: steamid.getSteamID64(), time };
