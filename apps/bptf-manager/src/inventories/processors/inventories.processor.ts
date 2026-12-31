@@ -1,8 +1,7 @@
 import { OnWorkerEvent, Processor } from '@nestjs/bullmq';
 import { ClsService } from 'nestjs-cls';
 import { AccountWorkerHost } from '../../common/account-worker-host';
-import { bullWorkerSettings, printUnexpectedError } from '@tf2-automatic/queue';
-import { Logger } from '@nestjs/common';
+import { bullWorkerSettings } from '@tf2-automatic/queue';
 import { InventoriesService } from '../inventories.service';
 import { Job } from 'bullmq';
 import SteamID from 'steamid';
@@ -16,8 +15,6 @@ import {
   settings: bullWorkerSettings,
 })
 export class InventoriesProcessor extends AccountWorkerHost {
-  private readonly logger = new Logger(InventoriesProcessor.name);
-
   constructor(
     private readonly inventoriesService: InventoriesService,
     private readonly tokensService: TokensService,
@@ -58,18 +55,6 @@ export class InventoriesProcessor extends AccountWorkerHost {
       inventory,
       job.data,
     );
-  }
-
-  @OnWorkerEvent('error')
-  onError(err: Error): void {
-    this.logger.error('Error in worker');
-    console.error(err);
-  }
-
-  @OnWorkerEvent('failed')
-  onFailed(job: Job<InventoriesJobData>, err: Error): void {
-    this.logger.warn(`Failed to request inventory refresh: ${err.message}`);
-    printUnexpectedError(err);
   }
 
   @OnWorkerEvent('completed')

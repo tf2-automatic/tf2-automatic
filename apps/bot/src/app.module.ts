@@ -19,7 +19,8 @@ import { ManagerModule } from './manager/manager.module';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { PrometheusModule } from '@willsoto/nestjs-prometheus';
 import { getStorageConfig, getUserAgent } from '@tf2-automatic/config';
-import { APP_INTERCEPTOR } from '@nestjs/core';
+import { APP_FILTER, APP_INTERCEPTOR } from '@nestjs/core';
+import { RateLimitExceptionFilter } from './common/exceptions/rate-limit.exception';
 import {
   IdempotencyInterceptor,
   UserAgentInterceptor,
@@ -29,6 +30,10 @@ import { ClsModule } from 'nestjs-cls';
 
 @Module({
   providers: [
+    {
+      provide: APP_FILTER,
+      useClass: RateLimitExceptionFilter,
+    },
     {
       provide: APP_INTERCEPTOR,
       useClass: IdempotencyInterceptor,

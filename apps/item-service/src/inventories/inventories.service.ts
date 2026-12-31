@@ -5,6 +5,7 @@ import {
   NotFoundException,
   OnApplicationBootstrap,
   OnModuleDestroy,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import {
   Bot,
@@ -203,9 +204,15 @@ export class InventoriesService
       event.type === INVENTORY_CHANGED_EVENT &&
       event.data.reason === InventoryChangedEventReason.TF2;
 
-    await this.addJob(steamid, {
-      delay: shouldDelay ? INVENTORY_TF2_LOAD_DELAY : undefined,
-    });
+    // The bot-manager updated its cache, so only load from Steam if a waiting job must do that
+    const existing = await this.queueManager.getJobById(this.getJobId(steamid));
+    const useCache = !existing || existing.data.options.useCache === true;
+
+    await this.addJob(
+      steamid,
+      { delay: shouldDelay ? INVENTORY_TF2_LOAD_DELAY : undefined },
+      useCache,
+    );
   }
 
   private async handleTF2GainedEvent(event: TF2GainedEvent) {
@@ -221,6 +228,7 @@ export class InventoriesService
   async addJob(
     steamid: SteamID,
     dto?: EnqueueInventoryDto,
+    useCache = false,
   ): Promise<CustomJob<InventoryJobData>> {
     return this.queueManager.addJob(
       this.getJobId(steamid),
@@ -228,6 +236,7 @@ export class InventoriesService
       {
         steamid64: steamid.getSteamID64(),
         ttl: dto?.ttl,
+        useCache,
       },
       dto,
     );
@@ -252,12 +261,17 @@ export class InventoriesService
   ): Promise<RequiredItemAttributes> {
     const key = this.getInventoryKey(steamid.getSteamID64());
 
-    const exists = await this.redis.exists(key);
-    if (!exists) {
+    const [timestamp, error, match] = await this.redis.hmgetBuffer(
+      key,
+      'timestamp',
+      'error',
+      'item:' + asset,
+    );
+
+    // A cached error says nothing about which assets exist
+    if (timestamp === null || error !== null) {
       throw new NotFoundException('Inventory not found');
     }
-
-    const match = await this.redis.hgetBuffer(key, 'item:' + asset);
 
     if (match === null) {
       throw new NotFoundException('Asset not found');
@@ -608,6 +622,11 @@ export class InventoriesService
   ): InventoryItem {
     if (!(error instanceof NotFoundException)) {
       throw error;
+    }
+
+    // The queue retries a 503 but caches a 404
+    if (error.message === 'Schema not found') {
+      throw new ServiceUnavailableException(error.message);
     }
 
     this.logger.warn(

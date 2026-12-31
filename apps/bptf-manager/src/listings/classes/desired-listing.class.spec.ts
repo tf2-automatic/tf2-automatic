@@ -58,4 +58,28 @@ describe('DesiredListing', () => {
       updatedAt: 0,
     });
   });
+
+  it.each([
+    ['nothing', {}, false, false],
+    ['the price', { currencies: { keys: 2 } }, true, false],
+    ['the details', { details: 'new' }, true, false],
+    ['the quantity', { item: { defindex: 5021, quantity: 2 } }, true, true],
+  ])('compares listings when %s changed', (_, change, different, recreate) => {
+    const create = (changes: object) =>
+      new DesiredListing(
+        new SteamID('76561198120070906'),
+        {
+          item: { defindex: 5021 },
+          currencies: { keys: 1 },
+          ...changes,
+        } as never,
+        0,
+      );
+
+    const before = create({});
+    const after = create(change);
+
+    expect(after.isDifferent(before)).toBe(different);
+    expect(after.needsRecreate(before)).toBe(recreate);
+  });
 });

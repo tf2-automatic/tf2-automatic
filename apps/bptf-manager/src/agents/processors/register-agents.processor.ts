@@ -1,8 +1,8 @@
 import { OnWorkerEvent, Processor } from '@nestjs/bullmq';
 import { ClsService } from 'nestjs-cls';
 import { AccountWorkerHost } from '../../common/account-worker-host';
-import { bullWorkerSettings, printUnexpectedError } from '@tf2-automatic/queue';
-import { Logger, NotFoundException } from '@nestjs/common';
+import { bullWorkerSettings } from '@tf2-automatic/queue';
+import { NotFoundException } from '@nestjs/common';
 import { Job, UnrecoverableError } from 'bullmq';
 import SteamID from 'steamid';
 import { TokensService } from '../../tokens/tokens.service';
@@ -20,8 +20,6 @@ export function failWithoutToken(err: unknown): never {
   settings: bullWorkerSettings,
 })
 export class RegisterAgentsProcessor extends AccountWorkerHost {
-  private readonly logger = new Logger(RegisterAgentsProcessor.name);
-
   constructor(
     private readonly agentsService: AgentsService,
     private readonly tokensService: TokensService,
@@ -47,18 +45,6 @@ export class RegisterAgentsProcessor extends AccountWorkerHost {
       .catch(failWithoutToken);
 
     await this.agentsService.registerAgent(token, agent.userAgent ?? undefined);
-  }
-
-  @OnWorkerEvent('error')
-  onError(err: Error): void {
-    this.logger.error('Error in worker');
-    console.error(err);
-  }
-
-  @OnWorkerEvent('failed')
-  onFailed(job: Job, err: Error): void {
-    this.logger.warn(`Failed to register agent: ${err.message}`);
-    printUnexpectedError(err);
   }
 
   @OnWorkerEvent('completed')

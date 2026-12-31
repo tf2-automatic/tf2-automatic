@@ -1,13 +1,11 @@
-import { OnWorkerEvent, Processor } from '@nestjs/bullmq';
+import { Processor } from '@nestjs/bullmq';
 import { ClsService } from 'nestjs-cls';
 import { AccountWorkerHost } from '../../common/account-worker-host';
 import { bullWorkerSettings } from '@tf2-automatic/queue';
-import { Logger } from '@nestjs/common';
 import { Job } from 'bullmq';
 import { CurrentListingsService } from '../current-listings.service';
 import { TokensService } from '../../tokens/tokens.service';
 import SteamID from 'steamid';
-import { isAxiosError } from 'axios';
 import { JobData, JobType } from '../interfaces/get-listings.queue.interface';
 import { GetListingsResponse } from '../interfaces/bptf.interface';
 import { RateLimitedEndpoint } from '../../common/config/configuration';
@@ -18,8 +16,6 @@ import { RateLimitsService } from '../../rate-limits/rate-limits.service';
   concurrency: 2,
 })
 export class GetListingsProcessor extends AccountWorkerHost {
-  private readonly logger = new Logger(GetListingsProcessor.name);
-
   constructor(
     private readonly currentListingsService: CurrentListingsService,
     private readonly tokensService: TokensService,
@@ -106,25 +102,5 @@ export class GetListingsProcessor extends AccountWorkerHost {
     );
 
     await this.currentListingsService.handleListingsResponse(job, response);
-  }
-
-  @OnWorkerEvent('error')
-  onError(err: Error): void {
-    this.logger.error('Error in worker');
-    console.error(err);
-  }
-
-  @OnWorkerEvent('failed')
-  onFailed(job: Job, err: Error): void {
-    this.logger.warn(
-      `Failed to refresh listings for job ${job.id}: ${err.message}`,
-    );
-
-    if (isAxiosError(err)) {
-      console.error('Status code ' + err.response?.status);
-      console.error(err.response?.data);
-    } else {
-      console.error(err);
-    }
   }
 }

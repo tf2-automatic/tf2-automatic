@@ -8,6 +8,7 @@ import {
   CustomError,
   CustomHttpException,
   CustomUnrecoverableError,
+  DelayJobError,
 } from './errors';
 import type { CustomJob, JobData } from './types';
 
@@ -199,6 +200,38 @@ describe('CustomWorkerHost', () => {
     expect(processor.failures).toHaveLength(0);
   });
 
+  it('delays a job without failing it', async () => {
+    const processor = new TestProcessor(new DelayJobError('Limited', 30000));
+    const moveToDelayed = jest.fn().mockResolvedValue(undefined);
+    const before = Date.now();
+
+    await expect(
+      processor.process(makeJob({ moveToDelayed }), 'token'),
+    ).rejects.toBeInstanceOf(DelayedError);
+
+    expect(moveToDelayed).toHaveBeenCalledWith(expect.any(Number), 'token');
+    const until = moveToDelayed.mock.calls[0][0];
+    expect(until).toBeGreaterThanOrEqual(before + 30000);
+    expect(until).toBeLessThanOrEqual(Date.now() + 30000);
+    expect(processor.failures).toHaveLength(0);
+  });
+
+  it('fails a job that is too old after the delay', async () => {
+    const processor = new TestProcessor(new DelayJobError('Limited', 30000));
+    const moveToDelayed = jest.fn();
+
+    // 20s left
+    await expect(
+      processor.process(
+        makeJob({ timestamp: Date.now() - 100000, moveToDelayed }),
+        'token',
+      ),
+    ).rejects.toThrow('Job is too old to be retried');
+
+    expect(moveToDelayed).not.toHaveBeenCalled();
+    expect(processor.failures).toHaveLength(1);
+  });
+
   it('delays a job for an offline bot without attempting it', async () => {
     @DelaysOfflineBotJobs()
     class DelayingProcessor extends TestProcessor {}
@@ -254,45 +287,16 @@ describe('CustomWorkerHost', () => {
     await expect(processor.process(job, 'token')).resolves.toBe('ok');
   });
 
-  describe('printing errors', () => {
-    let print: jest.SpyInstance;
+  it('prints the original error of a job that is too old to be retried', async () => {
+    const print = jest.spyOn(console, 'error').mockImplementation();
+    const err = new TypeError('x is undefined');
+    const job = makeJob({ timestamp: Date.now() - 90000, attemptsMade: 10 });
 
-    beforeEach(() => {
-      print = jest.spyOn(console, 'error').mockImplementation(() => undefined);
-    });
+    await expect(new TestProcessor(err).process(job)).rejects.toThrow(
+      'Job is too old to be retried',
+    );
+    expect(print).toHaveBeenCalledWith(err);
 
-    afterEach(() => print.mockRestore());
-
-    const fail = (err: Error) =>
-      (
-        new TestProcessor() as unknown as {
-          onFailed(job: unknown, err: Error): void;
-        }
-      ).onFailed(makeJob(), err);
-
-    it('prints an unexpected error with its stack', () => {
-      const err = new TypeError('x is undefined');
-      fail(err);
-      expect(print).toHaveBeenCalledWith(err);
-    });
-
-    it.each([
-      new UnrecoverableError('Job is too old'),
-      new CustomError('Boom', {}),
-      axios404(),
-    ])('does not print the known error %s', (err) => {
-      fail(err);
-      expect(print).not.toHaveBeenCalled();
-    });
-
-    it('prints the original error of a job that is too old to be retried', async () => {
-      const err = new TypeError('x is undefined');
-      const job = makeJob({ timestamp: Date.now() - 90000, attemptsMade: 10 });
-
-      await expect(new TestProcessor(err).process(job)).rejects.toThrow(
-        'Job is too old to be retried',
-      );
-      expect(print).toHaveBeenCalledWith(err);
-    });
+    print.mockRestore();
   });
 });

@@ -9,16 +9,10 @@ import {
   CustomError,
   CustomHttpException,
   CustomUnrecoverableError,
-  printUnexpectedError,
+  DelayJobError,
 } from './errors';
 import { HttpError } from '@tf2-automatic/bot-data';
-import {
-  HttpException,
-  Inject,
-  Logger,
-  OnModuleInit,
-  Optional,
-} from '@nestjs/common';
+import { HttpException, Inject, OnModuleInit, Optional } from '@nestjs/common';
 import { AssertionError } from 'assert';
 import { ClsWorkerHost } from './cls-worker-host';
 import {
@@ -40,8 +34,6 @@ export abstract class CustomWorkerHost<
   >
   implements OnModuleInit
 {
-  logger = new Logger(this.constructor.name);
-
   @Optional()
   @Inject(BotStatus)
   private readonly botStatus?: BotStatus;
@@ -184,6 +176,18 @@ export abstract class CustomWorkerHost<
 
     return this.processJob(job)
       .catch(async (err) => {
+        // Fails below if the job is too old after the delay
+        if (
+          err instanceof DelayJobError &&
+          job.timestamp + maxTime >= Date.now() + err.delay
+        ) {
+          await job.moveToDelayed(Date.now() + err.delay, token);
+          this.logger.warn(
+            `Job ${this.describeJob(job)} delayed for ${err.delay}ms: ${err.message}`,
+          );
+          throw new DelayedError();
+        }
+
         await this.preErrorHandler(job, err);
 
         const statusAndResponse = this.getStatusAndResponseFromError(err);
@@ -214,8 +218,16 @@ export abstract class CustomWorkerHost<
         throw err;
       })
       .catch(async (err) => {
+        // The job is not finished, it only waits
+        if (err instanceof DelayedError) {
+          throw err;
+        }
+
         // Check if job will be too old when it can be retried again
-        const delay = customBackoffStrategy(job.attemptsMade + 1, job);
+        const delay =
+          err instanceof DelayJobError
+            ? err.delay
+            : customBackoffStrategy(job.attemptsMade + 1, job);
         const tooOld = job.timestamp < Date.now() + delay - maxTime;
 
         // Only rewrite the error if the job would otherwise have been retried
@@ -225,7 +237,7 @@ export abstract class CustomWorkerHost<
           );
 
           // The failed event only gets the new error
-          printUnexpectedError(err);
+          this.logErrorDetails(err);
 
           await this.jobFailed(job, failure);
 
@@ -251,26 +263,6 @@ export abstract class CustomWorkerHost<
       this.logger.error('Error in onJobFailed handler');
       console.error(hookErr);
     });
-  }
-
-  @OnWorkerEvent('error')
-  private onError(err: Error): void {
-    this.logger.error('Error in worker');
-    console.error(err);
-  }
-
-  @OnWorkerEvent('failed')
-  private onFailed(job: Job, err: Error): void {
-    this.logger.warn(`Failed job ${job.id}: ${err.message}`);
-    if (isAxiosError(err)) {
-      if (err.response !== undefined) {
-        console.log(err.response.data);
-      }
-    } else if (err instanceof HttpException) {
-      console.log(err);
-    } else {
-      printUnexpectedError(err);
-    }
   }
 
   @OnWorkerEvent('completed')

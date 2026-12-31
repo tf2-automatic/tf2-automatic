@@ -22,6 +22,10 @@ When you add a job, you can set these retry options. All times are in millisecon
 - maxDelay: The maximum wait time between attempts.
 - jitter: The fraction, from 0 to 1, that the wait time is randomly reduced by. It spreads out retries of jobs that failed at the same time.
 
+## Rate limits
+
+If a bot is rate limited, the bot-manager uses another bot if the job allows it. Otherwise, the job waits until the rate limit ends. Waiting does not count as an attempt, but the job still fails if it becomes older than `maxTime`.
+
 ## Idempotency
 
 If you do not know whether a request to a bot succeeded, use an idempotency key to safely send it again. See [send a request again safely](features.md#send-a-request-again-safely).
@@ -44,7 +48,7 @@ Steam limits how many requests you can send, so the applications cache the data 
 
 - The bot-manager caches inventories for 10 minutes by default. You can set a different time (`ttl`) when you load an inventory, or skip the cache when you fetch one. The cached inventory is updated when items are traded. See [how cached inventories are updated](features.md#how-cached-inventories-are-updated).
 - The bot-manager caches escrow durations (how many days Steam holds a trade) for 2 minutes by default.
-- The item-service saves parsed inventories, and updates them when the bot-manager publishes that an inventory was loaded or changed.
+- The item-service saves parsed inventories, and updates them when the bot-manager publishes that an inventory was loaded or changed. It then uses the TF2 backpack for bots and the cache of the bot-manager for other accounts, so it usually does not load the inventory from Steam again.
 
 ## Heartbeats
 

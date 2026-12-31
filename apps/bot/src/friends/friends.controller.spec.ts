@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { FriendsController } from './friends.controller';
+import { BotService } from '../bot/bot.service';
 import { FriendsService } from './friends.service';
 
 describe('FriendsController', () => {
@@ -11,6 +12,10 @@ describe('FriendsController', () => {
       providers: [
         {
           provide: FriendsService,
+          useValue: {},
+        },
+        {
+          provide: BotService,
           useValue: {},
         },
       ],

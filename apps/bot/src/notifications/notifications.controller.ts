@@ -1,13 +1,21 @@
-import { Body, Controller, Post, ValidationPipe } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Post,
+  UseGuards,
+  ValidationPipe,
+} from '@nestjs/common';
 import { ApiBody, ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   NOTIFICATIONS_BASE_URL,
   NOTIFICATIONS_READ_PATH,
 } from '@tf2-automatic/bot-data';
 import { NotificationsReadDto } from '@tf2-automatic/dto';
+import { ReadyGuard } from '../bot/ready.guard';
 import { NotificationsService } from './notifications.service';
 
 @ApiTags('Notifications')
+@UseGuards(ReadyGuard)
 @Controller(NOTIFICATIONS_BASE_URL)
 export class NotificationsController {
   constructor(private readonly notificationsService: NotificationsService) {}

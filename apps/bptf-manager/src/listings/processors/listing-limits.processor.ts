@@ -1,8 +1,7 @@
-import { OnWorkerEvent, Processor } from '@nestjs/bullmq';
+import { Processor } from '@nestjs/bullmq';
 import { ClsService } from 'nestjs-cls';
 import { AccountWorkerHost } from '../../common/account-worker-host';
 import { bullWorkerSettings } from '@tf2-automatic/queue';
-import { Logger } from '@nestjs/common';
 import { ListingLimitsService } from '../listing-limits.service';
 import { TokensService } from '../../tokens/tokens.service';
 import { Job } from 'bullmq';
@@ -15,8 +14,6 @@ import SteamID from 'steamid';
   settings: bullWorkerSettings,
 })
 export class ListingLimitsProcessor extends AccountWorkerHost {
-  private readonly logger = new Logger(ListingLimitsProcessor.name);
-
   constructor(
     private readonly listingLimitsService: ListingLimitsService,
     private readonly tokensService: TokensService,
@@ -58,25 +55,5 @@ export class ListingLimitsProcessor extends AccountWorkerHost {
         },
       )
       .then((response) => response.data);
-  }
-
-  @OnWorkerEvent('error')
-  onError(err: Error): void {
-    this.logger.error('Error in worker');
-    console.error(err);
-  }
-
-  @OnWorkerEvent('failed')
-  onFailed(job: Job, err: Error): void {
-    this.logger.warn(
-      `Failed to get listing limits for job ${job.id}: ${err.message}`,
-    );
-
-    if (isAxiosError(err)) {
-      console.error('Status code ' + err.response?.status);
-      console.error(err.response?.data);
-    } else {
-      console.error(err);
-    }
   }
 }

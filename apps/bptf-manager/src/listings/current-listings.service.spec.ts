@@ -75,48 +75,51 @@ describe('CurrentListingsService', () => {
     expect(Object.keys(temp.mock.calls[0][1])).toEqual(['L1']);
   });
 
-  it.each(['', 'Item could not be resolved'])(
-    'treats %j as an item that does not exist',
-    async (message) => {
-      const redis = { multi: () => ({ exec: jest.fn() }) };
-      const emitAsync = jest.fn();
+  it.each([
+    ['', ListingError.ItemDoesNotExist],
+    ['Item could not be resolved', ListingError.ItemDoesNotExist],
+    ['Something new', ListingError.Unknown],
+  ])('maps %j to an error and keeps the message', async (message, error) => {
+    const redis = { multi: () => ({ exec: jest.fn() }) };
+    const emitAsync = jest.fn();
 
-      const service = new CurrentListingsService(
-        { getOrThrow: () => redis } as unknown as RedisService,
-        {} as HttpService,
-        { emitAsync } as unknown as EventEmitter2,
-        {
-          getLimits: jest.fn().mockResolvedValue({ cap: 10, used: 0 }),
-        } as unknown as ListingLimitsService,
-        {} as never,
-      );
+    const service = new CurrentListingsService(
+      { getOrThrow: () => redis } as unknown as RedisService,
+      {} as HttpService,
+      { emitAsync } as unknown as EventEmitter2,
+      {
+        getLimits: jest.fn().mockResolvedValue({ cap: 10, used: 0 }),
+      } as unknown as ListingLimitsService,
+      {} as never,
+    );
 
-      const internals = service as unknown as {
-        _createListings: () => Promise<unknown>;
-        saveTempListings: () => Promise<void>;
-      };
-      jest
-        .spyOn(internals, '_createListings')
-        .mockResolvedValue([{ error: { message } }]);
-      jest.spyOn(internals, 'saveTempListings').mockResolvedValue(undefined);
+    const internals = service as unknown as {
+      _createListings: () => Promise<unknown>;
+      saveTempListings: () => Promise<void>;
+    };
+    jest
+      .spyOn(internals, '_createListings')
+      .mockResolvedValue([{ error: { message } }]);
+    jest.spyOn(internals, 'saveTempListings').mockResolvedValue(undefined);
 
-      const desired = new DesiredListing(
-        steamid,
-        { id: '1', currencies: { keys: 2 } },
-        0,
-      );
+    const desired = new DesiredListing(
+      steamid,
+      { id: '1', currencies: { keys: 2 } },
+      0,
+    );
 
-      await service.createListings(
-        { steamid64: steamid.getSteamID64(), value: 'token' },
-        [desired],
-      );
+    await service.createListings(
+      { steamid64: steamid.getSteamID64(), value: 'token' },
+      [desired],
+    );
 
-      expect(emitAsync).toHaveBeenCalledWith('current-listings.failed', {
-        steamid,
-        errors: { [desired.getHash()]: ListingError.ItemDoesNotExist },
-      });
-    },
-  );
+    expect(emitAsync).toHaveBeenCalledWith('current-listings.failed', {
+      steamid,
+      errors: {
+        [desired.getHash()]: { error, message: message || undefined },
+      },
+    });
+  });
 
   it('does not re-add listings deleted while updating', async () => {
     const current: Listing = {

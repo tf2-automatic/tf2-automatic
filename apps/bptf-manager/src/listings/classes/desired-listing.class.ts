@@ -3,6 +3,7 @@ import {
   ListingError,
   DesiredListing as DesiredListingInterface,
 } from '@tf2-automatic/bptf-manager-data';
+import hash from 'object-hash';
 import SteamID from 'steamid';
 import hashListing from '../utils/desired-listing-hash';
 
@@ -13,6 +14,7 @@ export class DesiredListing {
   private listing: AddListingDto;
   private priority: number | undefined;
   private error: ListingError | undefined;
+  private errorMessage: string | undefined;
   private lastAttemptedAt: number | undefined;
   private updatedAt: number;
 
@@ -59,8 +61,13 @@ export class DesiredListing {
     return this.error;
   }
 
-  setError(error: ListingError | undefined): this {
+  getErrorMessage(): string | undefined {
+    return this.errorMessage;
+  }
+
+  setError(error: ListingError | undefined, message?: string): this {
     this.error = error;
+    this.errorMessage = error === undefined ? undefined : message;
 
     return this;
   }
@@ -85,6 +92,20 @@ export class DesiredListing {
     return this;
   }
 
+  isDifferent(other: DesiredListing): boolean {
+    return (
+      hash(this.listing, { respectType: false }) !==
+      hash(other.listing, { respectType: false })
+    );
+  }
+
+  // The quantity of a listing on backpack.tf can't be updated
+  needsRecreate(other: DesiredListing): boolean {
+    return (
+      (this.listing.item?.quantity ?? 1) !== (other.listing.item?.quantity ?? 1)
+    );
+  }
+
   toJSON(): DesiredListingInterface {
     const listing: DesiredListingInterface = {
       hash: this.hash,
@@ -93,6 +114,7 @@ export class DesiredListing {
       listing: this.listing,
       priority: this.priority,
       error: this.error,
+      errorMessage: this.errorMessage,
       lastAttemptedAt: this.lastAttemptedAt,
       updatedAt: this.updatedAt,
     };
@@ -103,6 +125,10 @@ export class DesiredListing {
 
     if (this.error === undefined) {
       delete listing.error;
+    }
+
+    if (this.errorMessage === undefined) {
+      delete listing.errorMessage;
     }
 
     if (this.lastAttemptedAt === undefined) {

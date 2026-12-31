@@ -2,11 +2,9 @@ import { OnWorkerEvent, Processor } from '@nestjs/bullmq';
 import { ClsService } from 'nestjs-cls';
 import { AccountWorkerHost } from '../../common/account-worker-host';
 import { bullWorkerSettings } from '@tf2-automatic/queue';
-import { Logger } from '@nestjs/common';
 import { Job, Worker } from 'bullmq';
 import SteamID from 'steamid';
 import { TokensService } from '../../tokens/tokens.service';
-import { isAxiosError } from 'axios';
 import {
   JobData,
   JobName,
@@ -27,8 +25,6 @@ export class ManageListingsProcessor extends AccountWorkerHost<
   CustomJob,
   Worker<JobData, JobResult, JobName>
 > {
-  private readonly logger = new Logger(ManageListingsProcessor.name);
-
   private readonly createBatchSize = 100;
   private readonly deleteBatchSize = 100;
   private readonly deleteArchivedBatchSize = 100;
@@ -281,23 +277,6 @@ export class ManageListingsProcessor extends AccountWorkerHost<
     await this.manageListingsService.planListings(steamid);
 
     return false;
-  }
-
-  @OnWorkerEvent('error')
-  onError(err: Error): void {
-    this.logger.error('Error in worker');
-    console.error(err);
-  }
-
-  @OnWorkerEvent('failed')
-  onFailed(job: Job, err: Error): void {
-    this.logger.warn(`Failed to ${job.name} listings: ${err.message}`);
-
-    if (isAxiosError(err)) {
-      console.error(err.response?.data);
-    } else {
-      console.error(err);
-    }
   }
 
   @OnWorkerEvent('completed')

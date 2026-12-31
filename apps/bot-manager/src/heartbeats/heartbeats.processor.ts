@@ -1,6 +1,5 @@
-import { printUnexpectedError } from '@tf2-automatic/queue';
-import { OnWorkerEvent, Processor, WorkerHost } from '@nestjs/bullmq';
-import { Logger } from '@nestjs/common';
+import { Processor } from '@nestjs/bullmq';
+import { LoggingWorkerHost } from '@tf2-automatic/queue';
 import { Job } from 'bullmq';
 import {
   BotNotFoundException,
@@ -11,9 +10,7 @@ import { HeartbeatsQueue } from './interfaces/queue.interface';
 import SteamID from 'steamid';
 
 @Processor('heartbeats')
-export class HeartbeatsProcessor extends WorkerHost {
-  private readonly logger = new Logger(HeartbeatsProcessor.name);
-
+export class HeartbeatsProcessor extends LoggingWorkerHost {
   constructor(private readonly heartbeatsService: HeartbeatsService) {
     super();
   }
@@ -58,17 +55,5 @@ export class HeartbeatsProcessor extends WorkerHost {
 
       throw err;
     }
-  }
-
-  @OnWorkerEvent('error')
-  onError(err: Error): void {
-    this.logger.error('Error in worker');
-    console.error(err);
-  }
-
-  @OnWorkerEvent('failed')
-  onFailed(job: Job<HeartbeatsQueue>, err: Error): void {
-    this.logger.warn(`Failed job ${job.id}: ${err.message}`);
-    printUnexpectedError(err);
   }
 }

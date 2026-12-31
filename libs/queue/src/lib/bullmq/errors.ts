@@ -1,7 +1,6 @@
 import type { HttpError } from '@tf2-automatic/bot-data';
 import { UnrecoverableError } from 'bullmq';
 import { HttpException } from '@nestjs/common';
-import { isAxiosError } from 'axios';
 
 export function createErrorMessage(message: string, response: HttpError) {
   let errorMessage = `Upstream error: ${response.message ?? message}`;
@@ -76,14 +75,12 @@ export class CustomHttpException extends HttpException {
   }
 }
 
-// Print errors that are not a known failure, their message alone hides the cause
-export function printUnexpectedError(err: unknown): void {
-  if (
-    !isAxiosError(err) &&
-    !(err instanceof HttpException) &&
-    !(err instanceof CustomError) &&
-    !(err instanceof UnrecoverableError)
+// Runs the job again after the delay (in milliseconds) without counting it as a failed attempt
+export class DelayJobError extends Error {
+  constructor(
+    message: string,
+    readonly delay: number,
   ) {
-    console.error(err);
+    super(message);
   }
 }

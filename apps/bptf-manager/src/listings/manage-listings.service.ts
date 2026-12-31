@@ -84,11 +84,19 @@ export class ManageListingsService {
 
   @OnEvent('desired-listings.added')
   private async addedDesired(event: DesiredListingsAddedEvent) {
+    await this.queueChanged(event.steamid, event.desired, (d) => d.isForced());
+  }
+
+  private async queueChanged<T extends DesiredListingClass>(
+    steamid: SteamID,
+    desired: T[],
+    needsRecreate: (desired: T) => boolean,
+  ): Promise<void> {
     // Add to create queue
     const create: DesiredListingClass[] = [];
     const update: DesiredListingClass[] = [];
 
-    event.desired.forEach((d) => {
+    desired.forEach((d) => {
       if (
         d.getError() === ListingError.InvalidItem ||
         d.getError() === ListingError.DuplicateListing ||
@@ -99,7 +107,7 @@ export class ManageListingsService {
         return;
       }
 
-      if (!d.getID() || d.isForced()) {
+      if (!d.getID() || needsRecreate(d)) {
         create.push(d);
       } else {
         update.push(d);
@@ -115,7 +123,7 @@ export class ManageListingsService {
     if (create.length > 0) {
       ManageListingsService.chainableQueueDesired(
         transaction,
-        event.steamid,
+        steamid,
         true,
         create,
       );
@@ -124,7 +132,7 @@ export class ManageListingsService {
     if (update.length > 0) {
       ManageListingsService.chainableQueueDesired(
         transaction,
-        event.steamid,
+        steamid,
         false,
         update,
       );
@@ -135,11 +143,11 @@ export class ManageListingsService {
     const promises: Promise<unknown>[] = [];
 
     if (create.length > 0) {
-      promises.push(this.createJob(event.steamid, ManageJobType.Create));
+      promises.push(this.createJob(steamid, ManageJobType.Create));
     }
 
     if (update.length > 0) {
-      promises.push(this.createJob(event.steamid, ManageJobType.Update));
+      promises.push(this.createJob(steamid, ManageJobType.Update));
     }
 
     await Promise.all(promises);
@@ -257,7 +265,7 @@ export class ManageListingsService {
   private async failedCurrentListings(event: CurrentListingsCreateFailedEvent) {
     const found =
       Object.values(event.errors).findIndex(
-        (error) => error === ListingError.ItemDoesNotExist,
+        ({ error }) => error === ListingError.ItemDoesNotExist,
       ) !== -1;
 
     if (found) {
@@ -460,7 +468,33 @@ export class ManageListingsService {
       ...hashes,
     );
 
+    await this.requeueChanged(steamid, desired);
+
     return result;
+  }
+
+  // Changes made during a request were removed from the queue with the sent listings
+  private async requeueChanged(
+    steamid: SteamID,
+    sent: DesiredListingClass[],
+  ): Promise<void> {
+    if (sent.length === 0) {
+      return;
+    }
+
+    const before = new Map(sent.map((d) => [d.getHash(), d]));
+    const latest = await this.desiredListingsService.getDesiredByHashes(
+      steamid,
+      Array.from(before.keys()),
+    );
+
+    const changed = Array.from(latest.values()).filter((d) =>
+      d.isDifferent(before.get(d.getHash())!),
+    );
+
+    await this.queueChanged(steamid, changed, (d) =>
+      d.needsRecreate(before.get(d.getHash())!),
+    );
   }
 
   @OnEvent('desired-listings.created', {
@@ -648,6 +682,11 @@ export class ManageListingsService {
     if (failed.length > 0) {
       await this.createJob(new SteamID(token.steamid64), ManageJobType.Create);
     }
+
+    await this.requeueChanged(
+      new SteamID(token.steamid64),
+      desired.filter((d) => !failed.includes(d)),
+    );
 
     return result;
   }
