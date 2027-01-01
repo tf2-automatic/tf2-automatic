@@ -377,6 +377,35 @@ describe('InventoriesProcessor', () => {
     expect(requests()[2]).toEqual([A, undefined]);
   });
 
+  it('uses a bot that is chosen during the load instead of a friend bot', async () => {
+    running = [A, B];
+    friends = [B];
+    load
+      .mockImplementationOnce(() => {
+        throw failed(401);
+      })
+      .mockReturnValueOnce(page(['2'], '2'))
+      .mockReturnValueOnce(page(['1'], null));
+
+    await expectNextPage();
+    Object.assign(job.data, { bot: A });
+    await run();
+
+    expect(requests()[2]).toEqual([A, '2']);
+  });
+
+  it('saves the error when the inventory becomes private between two pages', async () => {
+    load.mockReturnValueOnce(page(['2'], '2')).mockImplementationOnce(() => {
+      throw failed(401);
+    });
+
+    await expectNextPage();
+    await expect(run()).rejects.toThrow('Failed');
+
+    await expect(inventory()).rejects.toMatchObject({ status: 401 });
+    expect([...memory.hashes.keys()]).toEqual([`inventory:${OWNER}:440:2`]);
+  });
+
   it('loads all pages with the chosen bot', async () => {
     running = [A, B];
     Object.assign(job.data, { bot: B });

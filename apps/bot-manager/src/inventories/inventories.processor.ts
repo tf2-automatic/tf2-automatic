@@ -88,7 +88,10 @@ export class InventoriesProcessor extends CustomWorkerHost<InventoryJobData> {
   }
 
   async processJob(job: CustomJob<InventoryJobData>) {
-    const progress = await this.getProgress(job);
+    const progress = await this.inventoryCacheService.getProgress(
+      job.data.options,
+      job.timestamp,
+    );
     const steamid = new SteamID(job.data.options.steamid64);
 
     // Other bots can not see the next pages either
@@ -125,7 +128,7 @@ export class InventoriesProcessor extends CustomWorkerHost<InventoryJobData> {
     }
   }
 
-  // Saves the inventory after the last page. Otherwise, the job waits in line again for the next page
+  // Saves the inventory after the last page. Otherwise, it throws DelayJobError to wait in line for the next page
   private async loadPage(
     job: CustomJob<InventoryJobData>,
     bot: Bot,
@@ -190,15 +193,6 @@ export class InventoriesProcessor extends CustomWorkerHost<InventoryJobData> {
         bot: bot.steamid64,
         ttl,
       },
-    );
-  }
-
-  private getProgress(
-    job: CustomJob<InventoryJobData>,
-  ): Promise<InventoryProgress | null> {
-    return this.inventoryCacheService.getProgress(
-      job.data.options,
-      job.timestamp,
     );
   }
 }
