@@ -96,7 +96,6 @@ export function createMemoryRedis(keyPrefix = '') {
       Object.fromEntries(hashes.get(keyPrefix + key) ?? []),
     // -1 for existing keys because expiry is not tracked
     ttl: async (key: string) => (has(key) ? -1 : -2),
-    // Returns all members
     // Only supports +inf as the maximum
     zrangebyscore: async (key: string, min: number | '-inf') =>
       (sortedSets.get(keyPrefix + key) ?? [])

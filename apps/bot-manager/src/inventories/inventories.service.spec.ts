@@ -241,7 +241,7 @@ describe('InventoriesService', () => {
       expect(cached()).toEqual(['1']);
     });
 
-    it('removes a cached error when items are gained', async () => {
+    it('does not change a cached error', async () => {
       await service.saveInventory(new SteamID(ours), 440, '2', {
         timestamp: now,
         bot: ours,
@@ -249,17 +249,11 @@ describe('InventoriesService', () => {
         result: null,
       });
 
-      // The error is newer than this trade
-      await receive(old);
-      await lose('5');
-      expect(redis.hashes.has(keyOf(ours))).toBe(true);
-
       await receive();
-      expect(redis.hashes.has(keyOf(ours))).toBe(false);
-      expect(publishEvent.mock.calls[0][2]).toMatchObject({
-        steamid64: ours,
-        gained: [{ assetid: '2' }],
-      });
+
+      expect(redis.hashes.get(keyOf(ours))?.has('error')).toBe(true);
+      expect(cached()).toEqual([]);
+      expect(publishEvent).not.toHaveBeenCalled();
     });
 
     it('forgets old events', async () => {

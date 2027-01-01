@@ -579,7 +579,7 @@ export class InventoriesService
           'error',
           ...assetids.map((assetid) => 'item:' + assetid),
         ),
-        this.getLostAssetIds(parts),
+        received.length > 0 ? this.getLostAssetIds(parts) : new Set<string>(),
       ]);
 
       if (signal.aborted) {
@@ -605,16 +605,13 @@ export class InventoriesService
         notLost.map((item) => [tradedAt, pack(item)]),
       );
 
-      // Can't update inventory if one does not exist
-      if (timestamp) {
+      // Can't update inventory if one does not exist, or if the last load failed
+      if (timestamp && !error) {
         // An inventory that was loaded after the trade already has the items
         const gained =
           tradedAt < Number(timestamp) - TRADE_TIME_MARGIN ? [] : notLost;
 
-        if (gained.length > 0 && error) {
-          // The next request loads the inventory instead of getting the old error
-          multi.del(key);
-        } else if (gained.length > 0) {
+        if (gained.length > 0) {
           multi.hmset(
             key,
             ...gained.flatMap((item) => ['item:' + item.assetid, pack(item)]),
