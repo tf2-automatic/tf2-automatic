@@ -31,7 +31,7 @@ import {
   InventoryChangedEvent,
   InventoryChangedEventReason,
 } from '@tf2-automatic/bot-manager-data';
-import { Redis } from 'ioredis';
+import { ChainableCommander, Redis } from 'ioredis';
 import { firstValueFrom } from 'rxjs';
 import SteamUser from 'steam-user';
 import SteamID from 'steamid';
@@ -58,6 +58,9 @@ interface InventoryIdentifier {
 }
 
 export const INVENTORY_EXPIRE_TIME = 600;
+
+// Must be longer than the longest load, and than the time until exchange details arrive
+export const INVENTORY_EVENTS_EXPIRE_TIME = 1800;
 
 @Injectable()
 export class InventoriesService
@@ -164,21 +167,27 @@ export class InventoriesService
       bot: result.bot,
     };
 
-    if (result.result) {
-      for (let i = 0; i < result.result.length; i++) {
-        const item = result.result[i];
-        save[`item:${item.assetid}`] = pack(item);
-      }
-    }
-
     if (result.error) {
       save.error = pack(result.error);
     }
 
-    const key = this.getKey(steamid.getSteamID64(), appid, contextid);
+    const identifier = { steamid64: steamid.getSteamID64(), appid, contextid };
+    const key = this.getKeyFromObject(identifier);
 
     // Save inventory in Redis and event in outbox
-    await this.locker.using([key], LockDuration.SHORT, async () => {
+    await this.locker.using([key], LockDuration.SHORT, async (signal) => {
+      const items = result.result
+        ? await this.applyEvents(identifier, result.result, result.timestamp)
+        : [];
+
+      if (signal.aborted) {
+        throw signal.error;
+      }
+
+      for (const item of items) {
+        save[`item:${item.assetid}`] = pack(item);
+      }
+
       const ttl = result.ttl ?? INVENTORY_EXPIRE_TIME;
 
       const multi = this.redis.multi().del(key).hset(key, save);
@@ -192,7 +201,7 @@ export class InventoriesService
           appid,
           contextid,
           timestamp: result.timestamp,
-          itemCount: result.result.length,
+          itemCount: items.length,
         } satisfies InventoryLoadedEvent['data'];
 
         this.relayService.publishEvent<InventoryLoadedEvent>(
@@ -205,6 +214,71 @@ export class InventoriesService
 
       await multi.exec();
     });
+  }
+
+  // Corrects an inventory from Steam with the items that were lost and gained while it loaded
+  private async applyEvents(
+    identifier: InventoryIdentifier,
+    items: Item[],
+    loadStartedAt: number,
+  ): Promise<Item[]> {
+    // Older changes are already in the inventory from Steam
+    const [lost, gained] = await Promise.all([
+      this.getLostAssetIds(identifier, loadStartedAt),
+      this.redis.zrangebyscoreBuffer(
+        this.getGainedKey(identifier),
+        loadStartedAt,
+        '+inf',
+      ),
+    ]);
+
+    const result = new Map<string, Item>();
+    for (const raw of gained) {
+      const item = unpack(raw) as Item;
+      result.set(item.assetid, item);
+    }
+
+    // The item from Steam wins over the one from the trade
+    items.forEach((item) => result.set(item.assetid, item));
+
+    lost.forEach((assetid) => {
+      // Only a part of a stack may be lost, so keep what Steam returned
+      if ((result.get(assetid)?.amount ?? 1) === 1) {
+        result.delete(assetid);
+      }
+    });
+
+    return [...result.values()];
+  }
+
+  // Asset ids are unique, so an item that was lost does not come back
+  private async getLostAssetIds(
+    identifier: InventoryIdentifier,
+    since: number | '-inf' = '-inf',
+  ): Promise<Set<string>> {
+    return new Set(
+      await this.redis.zrangebyscore(
+        this.getLostKey(identifier),
+        since,
+        '+inf',
+      ),
+    );
+  }
+
+  private saveEvents(
+    multi: ChainableCommander,
+    key: string,
+    members: (string | Buffer)[],
+  ): void {
+    if (members.length === 0) {
+      return;
+    }
+
+    const now = Math.floor(Date.now() / 1000);
+    multi
+      .zadd(key, ...members.flatMap((member) => [now, member]))
+      .zremrangebyscore(key, '-inf', now - INVENTORY_EVENTS_EXPIRE_TIME)
+      .expire(key, INVENTORY_EVENTS_EXPIRE_TIME);
   }
 
   async deleteInventory(
@@ -483,82 +557,75 @@ export class InventoriesService
     const key = this.getKeyFromObject(parts);
 
     return this.locker.using([key], LockDuration.SHORT, async (signal) => {
-      const exists = await this.redis.exists(key);
-      if (exists !== 1) {
-        // Can't update inventory if one does not exist
-        return;
-      }
+      const assetids = [...lost, ...gained.map((item) => item.assetid)];
+      const [[timestamp, error, ...items], lostBefore] = await Promise.all([
+        this.redis.hmgetBuffer(
+          key,
+          'timestamp',
+          'error',
+          ...assetids.map((assetid) => 'item:' + assetid),
+        ),
+        gained.length > 0 ? this.getLostAssetIds(parts) : new Set<string>(),
+      ]);
 
       if (signal.aborted) {
         throw signal.error;
       }
+
+      const cached = new Map(assetids.map((assetid, i) => [assetid, items[i]]));
+      const allLost = new Set([...lostBefore, ...lost]);
+      // The details of a trade can arrive after its items were lost again
+      const gainedToAdd = gained.filter((item) => !allLost.has(item.assetid));
 
       const multi = this.redis.multi();
 
-      const set = new Set<string>();
+      // Save the events even if there is no inventory, because it may be loading
+      this.saveEvents(multi, this.getLostKey(parts), lost);
+      this.saveEvents(
+        multi,
+        this.getGainedKey(parts),
+        gainedToAdd.map((item) => pack(item)),
+      );
 
-      if (gained.length > 0) {
-        // Set gained items
-        const args = gained.flatMap((item) => {
-          set.add(item.assetid);
-          return ['item:' + item.assetid, pack(item)];
+      // Can't update inventory if one does not exist, or if the last load failed
+      if (timestamp && !error) {
+        if (gainedToAdd.length > 0) {
+          multi.hmset(
+            key,
+            ...gainedToAdd.flatMap((item) => [
+              'item:' + item.assetid,
+              pack(item),
+            ]),
+          );
+        }
+
+        if (lost.length > 0) {
+          multi.hdel(key, ...lost.map((assetid) => 'item:' + assetid));
+        }
+
+        const newlyLost = lost.flatMap((assetid) => {
+          const item = cached.get(assetid);
+          return item ? [unpack(item) as Item] : [];
         });
-
-        multi.hmset(key, ...args);
-      }
-
-      if (lost.length > 0) {
-        const args = lost.map((assetid) => {
-          set.add(assetid);
-          return 'item:' + assetid;
-        });
-
-        multi.hdel(key, ...args);
-      }
-
-      const assetids = Array.from(set);
-      const assetidToIndex: Record<string, number> = {};
-
-      for (let i = 0; i < assetids.length; i++) assetidToIndex[assetids[i]] = i;
-
-      const matches = await this.redis
-        .hmgetBuffer(key, ...assetids.map((assetid) => 'item:' + assetid))
-        .then((raw) =>
-          raw.map((item) => (item === null ? null : (unpack(item) as Item))),
+        const newlyGained = gainedToAdd.filter(
+          (item) => !cached.get(item.assetid),
         );
 
-      if (signal.aborted) {
-        throw signal.error;
-      }
-
-      const newlyLost: Item[] = [];
-      for (const assetid of lost) {
-        const index = assetidToIndex[assetid];
-        const item = index !== undefined ? matches[index] : null;
-        if (item) newlyLost.push(item);
-      }
-
-      const newlyGained: Item[] = [];
-      for (const item of gained) {
-        const index = assetidToIndex[item.assetid];
-        const match = index !== undefined && matches[index] !== null;
-        if (!match) newlyGained.push(item);
-      }
-
-      if (newlyLost.length > 0 || newlyGained.length > 0) {
-        this.relayService.publishEvent<InventoryChangedEvent>(
-          multi,
-          INVENTORY_CHANGED_EVENT,
-          {
-            steamid64: parts.steamid64,
-            appid: parts.appid,
-            contextid: parts.contextid,
-            gained: newlyGained,
-            lost: newlyLost,
-            reason,
-          },
-          new SteamID(parts.steamid64),
-        );
+        if (newlyLost.length > 0 || newlyGained.length > 0) {
+          this.relayService.publishEvent<InventoryChangedEvent>(
+            multi,
+            INVENTORY_CHANGED_EVENT,
+            {
+              steamid64: parts.steamid64,
+              appid: parts.appid,
+              contextid: parts.contextid,
+              gained: newlyGained,
+              lost: newlyLost,
+              reason,
+            },
+            new SteamID(parts.steamid64),
+          );
+        }
       }
 
       await multi.exec();
@@ -644,6 +711,14 @@ export class InventoriesService
 
   private getKey(steamid64: string, appid: number, contextid: string) {
     return `inventory:${steamid64}:${appid}:${contextid}`;
+  }
+
+  private getLostKey(data: InventoryIdentifier) {
+    return `inventory-lost:${data.steamid64}:${data.appid}:${data.contextid}`;
+  }
+
+  private getGainedKey(data: InventoryIdentifier) {
+    return `inventory-gained:${data.steamid64}:${data.appid}:${data.contextid}`;
   }
 
   private getKeyFromObject(data: InventoryIdentifier) {
