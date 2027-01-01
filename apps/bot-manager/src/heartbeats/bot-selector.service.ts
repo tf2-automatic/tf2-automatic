@@ -80,7 +80,7 @@ export class BotSelectorService {
 
     // Saved before the bot is used, so that a bot that fails also has to wait for its turn
     await this.redis.hset(this.getLastUsedKey(job), bot.steamid64, Date.now());
-    this.cls.set('selectedBot', bot);
+    this.cls.set('bot', bot);
 
     return bot;
   }
@@ -93,7 +93,7 @@ export class BotSelectorService {
     await botAttemptErrorHandler(this.cls, err, job);
 
     // Not set if the job failed before a bot was selected
-    const bot: Bot | undefined = this.cls.get('selectedBot');
+    const bot: Bot | undefined = this.cls.get('bot');
     if (bot !== undefined) {
       const rateLimits =
         this.configService.getOrThrow<Config['rateLimits']>('rateLimits');

@@ -77,7 +77,7 @@ export class InventoriesProcessor extends CustomWorkerHost<InventoryJobData> {
           timestamp: this.cls.get('timestamp'),
           error: err.response,
           result: null,
-          bot: this.cls.get('bot'),
+          bot: this.cls.get('bot')?.steamid64,
           ttl: job.data.options.ttl,
         },
       );
@@ -88,8 +88,6 @@ export class InventoriesProcessor extends CustomWorkerHost<InventoryJobData> {
     const bot = await this.botSelector.selectBot(job);
 
     this.logger.debug(`Bot ${bot.steamid64} selected`);
-
-    this.cls.set('bot', bot.steamid64);
 
     try {
       return await this.handleJob(job, bot);
@@ -112,8 +110,6 @@ export class InventoriesProcessor extends CustomWorkerHost<InventoryJobData> {
       this.logger.debug(
         `Inventory is private, trying friend bot ${friend.steamid64}`,
       );
-
-      this.cls.set('bot', friend.steamid64);
 
       return this.handleJob(job, friend);
     }

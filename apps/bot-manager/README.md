@@ -29,7 +29,7 @@ You configure the bot-manager using environment variables. It uses the shared va
 | ESCROW_RATE_LIMIT_BACKOFF | Like `INVENTORY_RATE_LIMIT_BACKOFF`, but for escrow | No | 30 seconds |
 | ESCROW_RATE_LIMIT_MAX_BACKOFF | Like `INVENTORY_RATE_LIMIT_MAX_BACKOFF`, but for escrow | No | 60 seconds |
 
-If the backoff is higher than the maximum, the group waits for the maximum.
+The minimum for these variables is 10000. If the backoff is higher than the maximum, the group waits for the maximum.
 
 A job fails if it is older than its [`maxTime`](../../docs/design.md#queues) when the wait ends. The default is 10 minutes for inventories and 2 minutes for escrow, so if you increase the wait, also increase the `maxTime` of your jobs.
 

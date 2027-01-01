@@ -39,7 +39,7 @@ describe('botAttemptErrorHandler', () => {
   it('counts an attempt when the bot does not respond', async () => {
     const data = { state: {} };
     await botAttemptErrorHandler(
-      { get: () => 'a' } as never,
+      { get: () => bot('a') } as never,
       new AxiosError('connect ECONNREFUSED'),
       { data, updateData: jest.fn().mockResolvedValue(undefined) } as never,
     );

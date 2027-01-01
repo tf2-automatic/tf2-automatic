@@ -358,7 +358,7 @@ describe('BotSelectorService', () => {
     running = [A];
     await cls.run(async () => {
       const job = makeJob('escrow', 'load');
-      cls.set('bot', (await selector.selectBot(job)).steamid64);
+      await selector.selectBot(job);
       await selector.handleError(job, rateLimited({ 'retry-after': '30' }));
     });
 
@@ -386,7 +386,7 @@ describe('BotSelectorService', () => {
 
     await cls.run(async () => {
       const job = makeJob('inventories', 'load', A);
-      cls.set('bot', (await selector.selectBot(job)).steamid64);
+      await selector.selectBot(job);
       await selector.handleError(job, rateLimited({ 'retry-after': '30' }));
     });
 

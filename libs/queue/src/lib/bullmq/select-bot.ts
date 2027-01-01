@@ -6,7 +6,7 @@ import { Bot } from '@tf2-automatic/bot-manager-data';
 export async function botAttemptErrorHandler<
   JobDataType extends JobData<unknown, BotsAttemptedState>,
 >(cls: ClsService, err: unknown, job: CustomJob<JobDataType>) {
-  const bot: string | undefined = cls.get('bot');
+  const bot: string | undefined = cls.get('bot')?.steamid64;
 
   // Errors without a response count too, or a bot that crashed is tried again and again
   if (isAxiosError(err) && bot !== undefined) {
