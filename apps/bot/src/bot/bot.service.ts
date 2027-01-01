@@ -672,14 +672,9 @@ export class BotService implements OnModuleDestroy {
 
     const cookies = await this.waitForWebSession();
 
-    const apiKey =
+    // We assume the API key is valid
+    this.manager.apiKey =
       this.configService.getOrThrow<SteamAccountConfig>('steam').apiKey;
-    if (apiKey) {
-      // We assume the API key is valid
-      this.manager.apiKey = apiKey;
-    } else {
-      this.logger.log('Getting API key...');
-    }
 
     await this.setCookies(cookies);
 

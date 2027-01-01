@@ -10,6 +10,7 @@ describe('validation', () => {
         STEAM_PASSWORD: 'password',
         STEAM_SHARED_SECRET: 'sharedSecret',
         STEAM_IDENTITY_SECRET: 'identitySecret',
+        STEAM_API_KEY: 'apiKey',
         EVENTS_TYPE: 'rabbitmq',
         RABBITMQ_HOST: 'host',
         RABBITMQ_PORT: 5672,
@@ -22,6 +23,17 @@ describe('validation', () => {
     ).toBeUndefined();
   });
 
+  it.each([undefined, ''])('should require STEAM_API_KEY, not %p', (value) => {
+    const { error } = validation.validate(
+      { STEAM_API_KEY: value },
+      { abortEarly: false },
+    );
+
+    expect(error?.details.map((detail) => detail.path[0])).toContain(
+      'STEAM_API_KEY',
+    );
+  });
+
   it('should give error with an invalid configuration', () => {
     expect(
       validation.validate({
@@ -31,6 +43,7 @@ describe('validation', () => {
         STEAM_PASSWORD: 'password',
         STEAM_SHARED_SECRET: 'sharedSecret',
         STEAM_IDENTITY_SECRET: 'identitySecret',
+        STEAM_API_KEY: 'apiKey',
       }).error,
     ).toBeDefined();
   });

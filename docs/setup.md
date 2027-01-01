@@ -33,6 +33,7 @@ If you do not use the sample, you must set at least these environment variables 
 - STEAM_PASSWORD
 - STEAM_SHARED_SECRET
 - STEAM_IDENTITY_SECRET
+- STEAM_API_KEY
 - RABBITMQ_HOST
 - RABBITMQ_PORT
 - RABBITMQ_USERNAME

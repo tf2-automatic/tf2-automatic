@@ -31,7 +31,7 @@ You configure the bot using environment variables. It uses the shared variables 
 | STEAM_PASSWORD | Password of the Steam account | Yes |  |
 | STEAM_SHARED_SECRET | Shared secret of the Steam account | Yes |  |
 | STEAM_IDENTITY_SECRET | Identity secret of the Steam account | Yes |  |
-| STEAM_API_KEY | Steam API key of the account. If it is not set, the bot gets the key from Steam. See issue [#345](https://github.com/tf2-automatic/tf2-automatic/issues/345) | No |  |
+| STEAM_API_KEY | Steam API key. The item-service uses it to get the TF2 schema. Use the key of the bot account, although the bot does not check which account the key belongs to. You can create one at https://steamcommunity.com/dev/apikey | Yes |  |
 | STEAM_PROXY_URL | Proxy for all communication with Steam. Must be an `http://` URL | No |  |
 | STEAM_DEFAULT_GAME | App id of the game to play if you did not set a list of games using the API | No |  |
 | WEB_SESSION_REFRESH_INTERVAL | Milliseconds between checks of the Steam web session. The minimum is 60000 | No | 10 minutes |
