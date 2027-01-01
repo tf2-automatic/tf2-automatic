@@ -105,6 +105,9 @@ export class QueueManager<
         type: 'custom',
       },
       delay: options?.delay ?? undefined,
+      deduplication: options?.deduplicationTtl
+        ? { id, ttl: options.deduplicationTtl }
+        : undefined,
     });
   }
 

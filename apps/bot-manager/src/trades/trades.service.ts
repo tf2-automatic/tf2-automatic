@@ -376,6 +376,8 @@ export class TradesService implements OnApplicationBootstrap {
         bot: event.metadata.steamid64,
         // Must be shorter than INVENTORY_EVENTS_EXPIRE_TIME, so that lost items are not added back
         retry: { maxTime: INVENTORY_EXPIRE_TIME * 1000, maxDelay: 60000 },
+        // Both bots in a trade report it, but one job is enough
+        deduplicationTtl: INVENTORY_EXPIRE_TIME * 1000,
       },
     );
   }

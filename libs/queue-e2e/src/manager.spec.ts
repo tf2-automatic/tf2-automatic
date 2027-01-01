@@ -232,6 +232,32 @@ describe('QueueManager.addJob', () => {
     expect(job?.data.options).toEqual({ value: 2 });
   });
 
+  it('does not add a completed job again before the deduplication ttl ends', async () => {
+    const processed: number[] = [];
+    worker = new Worker(
+      queue.name,
+      async (job) => {
+        processed.push(job.data.options.value);
+      },
+      { connection, settings: bullWorkerSettings },
+    );
+
+    const ttl = 1000;
+    const add = async (value: number) => {
+      await manager.addJob('job', 'load', { value }, { deduplicationTtl: ttl });
+      // Enough time to process the job
+      await new Promise((resolve) => setTimeout(resolve, ttl / 4));
+    };
+
+    await add(1);
+    await add(2);
+    expect(processed).toEqual([1]);
+
+    await new Promise((resolve) => setTimeout(resolve, ttl));
+    await add(3);
+    expect(processed).toEqual([1, 3]);
+  });
+
   it('removes a job by the id passed to addJob', async () => {
     await addJob(1, 60000);
 
