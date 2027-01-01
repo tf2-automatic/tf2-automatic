@@ -31,6 +31,6 @@ You configure the bot-manager using environment variables. It uses the shared va
 
 The minimum is 10000 for the backoff and 60000 for the maximum. If the backoff is higher than the maximum, the group waits for the maximum.
 
-A job fails if it is older than its [`maxTime`](../../docs/design.md#queues) when the wait ends. The default is 15 minutes for inventories and 2 minutes for escrow, so if you increase the wait, also increase the `maxTime` of your jobs.
+A job fails if it is older than its [`maxTime`](../../docs/design.md#queues) when the wait ends. The default is 5 minutes for inventories and 2 minutes for escrow, so if you increase the wait, also increase the `maxTime` of your jobs.
 
 A bot that is rate limited also waits for the time that it reports itself. If you set a shorter wait, only the other bots in the group are used earlier.
