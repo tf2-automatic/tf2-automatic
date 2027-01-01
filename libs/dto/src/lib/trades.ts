@@ -16,6 +16,7 @@ import {
   QueueTradeTypes,
 } from '@tf2-automatic/bot-manager-data';
 import { IsSteamID } from '@tf2-automatic/is-steamid-validator';
+import { PRIORITY_LIMIT } from 'bullmq';
 import { Transform, Type } from 'class-transformer';
 import {
   IsArray,
@@ -35,7 +36,7 @@ import {
   ValidatorConstraint,
   ValidatorConstraintInterface,
 } from 'class-validator';
-import { MAX_JOB_PRIORITY, QueueRetryDto } from './misc';
+import { QueueRetryDto } from './misc';
 import { IsBigIntGreaterThan } from './common';
 
 export class AssetDto implements Asset {
@@ -267,7 +268,7 @@ export class TradeQueueJobDto implements QueueTrade {
   @IsOptional()
   @IsInt()
   @Min(1)
-  @Max(MAX_JOB_PRIORITY)
+  @Max(PRIORITY_LIMIT)
   priority?: number;
 
   @ApiProperty({

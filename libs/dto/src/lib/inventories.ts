@@ -1,8 +1,9 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsSteamID } from '@tf2-automatic/is-steamid-validator';
+import { PRIORITY_LIMIT } from 'bullmq';
 import { Type } from 'class-transformer';
 import { IsInt, IsOptional, Max, Min, ValidateNested } from 'class-validator';
-import { MAX_JOB_PRIORITY, QueueRetryDto } from './misc';
+import { QueueRetryDto } from './misc';
 import { EnqueueInventory } from '@tf2-automatic/bot-manager-data';
 
 export class EnqueueInventoryDto implements EnqueueInventory {
@@ -23,7 +24,7 @@ export class EnqueueInventoryDto implements EnqueueInventory {
   @IsOptional()
   @IsInt()
   @Min(1)
-  @Max(MAX_JOB_PRIORITY)
+  @Max(PRIORITY_LIMIT)
   priority?: number;
 
   @ApiProperty({
