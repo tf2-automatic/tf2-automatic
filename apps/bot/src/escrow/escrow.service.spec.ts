@@ -103,6 +103,19 @@ describe('EscrowService', () => {
     await expect(service.getEscrowDuration(steamid, 'token')).resolves.toBe(7);
   });
 
+  it.each([
+    [{}, {}],
+    [{ escrowDays: 0 }, {}],
+    [{}, { escrowDays: 0 }],
+  ])('rejects a trade offer page with %j and %j', async (me, them) => {
+    respond({});
+    getUserDetails.mockResolvedValue({ me, them });
+
+    await expect(service.getEscrowDuration(steamid, 'token')).rejects.toThrow(
+      'Trade offer page is missing a trade hold duration',
+    );
+  });
+
   it('uses the trade offer page when the WebAPI is slow', async () => {
     jest.useFakeTimers();
 
