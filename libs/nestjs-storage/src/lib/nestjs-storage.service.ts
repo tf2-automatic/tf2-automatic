@@ -127,18 +127,18 @@ export class NestStorageService implements OnApplicationShutdown, OnModuleInit {
       this.readQueue.push(() =>
         this.engine.read(path),
       ) as Promise<ReadFileResult>
-    ).catch((err) => {
-      this.logger.error(`Failed to read file "${path}": ${err.message}`);
-      throw err;
-    });
+    )
+      .catch((err) => {
+        this.logger.error(`Failed to read file "${path}": ${err.message}`);
+        throw err;
+      })
+      .finally(() => {
+        // Remove promise from cache when it's done
+        this._readPromises.delete(path);
+      });
 
     // Cache promise
     this._readPromises.set(path, promise);
-
-    promise.finally(() => {
-      // Remove promise from cache when it's done
-      this._readPromises.delete(path);
-    });
 
     return promise;
   }
