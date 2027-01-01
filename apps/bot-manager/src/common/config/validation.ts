@@ -9,6 +9,10 @@ const rules = {
   ...getLockRules(),
   LEADER_TIMEOUT: Joi.number().integer().optional().min(1000),
   LEADER_RENEW_TIMEOUT: Joi.number().integer().optional().min(2000),
+  INVENTORY_RATE_LIMIT_BACKOFF: Joi.number().integer().optional().min(1000),
+  INVENTORY_RATE_LIMIT_MAX_BACKOFF: Joi.number().integer().optional().min(1000),
+  ESCROW_RATE_LIMIT_BACKOFF: Joi.number().integer().optional().min(1000),
+  ESCROW_RATE_LIMIT_MAX_BACKOFF: Joi.number().integer().optional().min(1000),
 };
 
 const validation = Joi.object(rules);

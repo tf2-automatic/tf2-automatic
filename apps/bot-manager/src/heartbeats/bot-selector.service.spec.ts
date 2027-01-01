@@ -1,5 +1,6 @@
 import { AxiosError, AxiosHeaders } from 'axios';
 import { DelayedError } from 'bullmq';
+import { ConfigService } from '@nestjs/config';
 import { AsyncLocalStorage } from 'async_hooks';
 import { ClsService } from 'nestjs-cls';
 import { EscrowProcessor } from '../escrow/escrow.processor';
@@ -106,6 +107,12 @@ describe('BotSelectorService', () => {
           bot(id.getSteamID64()),
       } as never,
       cls,
+      new ConfigService({
+        rateLimits: {
+          inventories: { backoff: 30000, maxBackoff: 60000 },
+          escrow: { backoff: 20000, maxBackoff: 50000 },
+        },
+      }),
     );
   });
 
@@ -203,7 +210,9 @@ describe('BotSelectorService', () => {
       await run();
       await limitAndSaveWait(A);
 
-      expect(waits).toEqual([30000, 60000, 30000]);
+      expect(waits).toEqual(
+        queue === 'escrow' ? [20000, 40000, 20000] : [30000, 60000, 30000],
+      );
     });
 
     it('skips a bot that asked for a longer wait than its group', async () => {

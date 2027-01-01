@@ -1,5 +1,6 @@
 import { RedisService } from '@liaoliaots/nestjs-redis';
 import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { Bot } from '@tf2-automatic/bot-manager-data';
 import {
   botAttemptErrorHandler,
@@ -13,6 +14,7 @@ import {
 } from '@tf2-automatic/queue';
 import { ClsService } from 'nestjs-cls';
 import SteamID from 'steamid';
+import { Config } from '../common/config/configuration';
 import { HeartbeatsService } from './heartbeats.service';
 
 type BotJob = CustomJob<JobData<unknown, BotsAttemptedState>>;
@@ -27,6 +29,7 @@ export class BotSelectorService {
     private readonly redisService: RedisService,
     private readonly heartbeatsService: HeartbeatsService,
     private readonly cls: ClsService,
+    private readonly configService: ConfigService<Config>,
   ) {}
 
   async selectBot(job: BotJob): Promise<Bot> {
@@ -92,10 +95,15 @@ export class BotSelectorService {
     // Not set if the job failed before a bot was selected
     const bot: Bot | undefined = this.cls.get('selectedBot');
     if (bot !== undefined) {
+      const rateLimits =
+        this.configService.getOrThrow<Config['rateLimits']>('rateLimits');
+      const { backoff, maxBackoff } = rateLimits[job.queueName];
       await this.rateLimits.saveFromError(
         this.getGroupKey(job, bot),
         this.getBotKey(job, bot),
         err,
+        backoff,
+        maxBackoff,
       );
     }
   }

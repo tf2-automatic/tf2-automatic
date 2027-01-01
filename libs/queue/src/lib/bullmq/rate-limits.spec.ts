@@ -29,9 +29,9 @@ describe('RateLimits', () => {
   });
 
   it.each([
-    [1, 30],
-    [2, 60],
-    [3, 60],
+    [1, 20],
+    [2, 40],
+    [3, 50],
   ])(
     'after %i in a row, the group waits %i seconds and the bot what it asked for',
     async (count, wait) => {
@@ -41,6 +41,8 @@ describe('RateLimits', () => {
         'group',
         'bot',
         httpError(429, { 'retry-after': '50' }),
+        20000,
+        50000,
       );
 
       expect(redis.incr).toHaveBeenCalledWith('rate-limit-attempts:group');
@@ -59,7 +61,7 @@ describe('RateLimits', () => {
     ['a request without a response', new AxiosError('Timeout')],
     ['another error', new Error('Boom')],
   ])('ignores %s', async (_, err) => {
-    await rateLimits.saveFromError('group', 'bot', err);
+    await rateLimits.saveFromError('group', 'bot', err, 20000, 50000);
 
     expect(redis.set).not.toHaveBeenCalled();
     expect(redis.incr).not.toHaveBeenCalled();

@@ -2,9 +2,6 @@ import { isAxiosError } from 'axios';
 import type { Redis } from 'ioredis';
 import { calculateBackoff } from '@tf2-automatic/utils';
 
-// First backoff of a group after a 429
-const RATE_LIMIT_BACKOFF_MS = 30000;
-
 // Remembers rate limits in Redis. The key says what is limited, for example an endpoint of a service
 export class RateLimits {
   constructor(private readonly redis: Redis) {}
@@ -14,6 +11,8 @@ export class RateLimits {
     groupKey: string,
     botKey: string,
     err: unknown,
+    backoff: number,
+    maxBackoff: number,
   ): Promise<void> {
     if (!isAxiosError(err) || err.response?.status !== 429) {
       return;
@@ -26,7 +25,7 @@ export class RateLimits {
 
     const attempts = await this.redis.incr(this.getAttemptsKey(groupKey));
     const wait = Math.ceil(
-      calculateBackoff(attempts, 'exponential', RATE_LIMIT_BACKOFF_MS) / 1000,
+      calculateBackoff(attempts, 'exponential', backoff, maxBackoff) / 1000,
     );
 
     await this.redis.set(this.getKey(groupKey), 1, 'EX', wait);
