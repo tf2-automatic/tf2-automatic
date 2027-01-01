@@ -1,5 +1,6 @@
 import { AxiosError, AxiosHeaders } from 'axios';
 import { DelayedError } from 'bullmq';
+import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { AsyncLocalStorage } from 'async_hooks';
 import { ClsService } from 'nestjs-cls';
@@ -33,6 +34,7 @@ describe('BotSelectorService', () => {
   let friends: string[];
   let friendsError: Error | null;
   let groups: Record<string, string>;
+  let counts: Map<string, number>;
   let limits: Map<string, number>;
   let selector: BotSelectorService;
   let cls: ClsService;
@@ -70,7 +72,7 @@ describe('BotSelectorService', () => {
     groups = { [A]: 'a', [B]: 'b' };
     limits = new Map();
     const lastUsed: Record<string, Record<string, string>> = {};
-    const counts = new Map<string, number>();
+    counts = new Map();
     const bot = (steamid64: string) => ({
       steamid64,
       rateLimitGroup: groups[steamid64] ?? null,
@@ -228,8 +230,12 @@ describe('BotSelectorService', () => {
       jest.spyOn(counts, 'delete').mockImplementation(() => {
         throw new Error('Redis is down');
       });
+      const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
 
       await run();
+      expect(warn).toHaveBeenCalledWith(
+        'Failed to reset the rate limit: Redis is down',
+      );
       expect(usedBots()).toHaveLength(1);
     });
 

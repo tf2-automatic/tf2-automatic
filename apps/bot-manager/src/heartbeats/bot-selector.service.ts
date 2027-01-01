@@ -1,5 +1,5 @@
 import { RedisService } from '@liaoliaots/nestjs-redis';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Bot } from '@tf2-automatic/bot-manager-data';
 import {
@@ -22,6 +22,7 @@ type BotJob = CustomJob<JobData<unknown, BotsAttemptedState>>;
 // Selects bots for jobs. Turns and rate limits are saved for each kind of job
 @Injectable()
 export class BotSelectorService {
+  private readonly logger = new Logger(BotSelectorService.name);
   private readonly redis = this.redisService.getOrThrow();
   private readonly rateLimits = new RateLimits(this.redis);
 
@@ -88,8 +89,9 @@ export class BotSelectorService {
   async handleSuccess(job: BotJob, bot: Bot): Promise<void> {
     await this.rateLimits
       .resetAttempts(this.getGroupKey(job, bot))
-      .catch(() => {
-        // Ignore error, or the job fails although Steam answered
+      .catch((err) => {
+        // Only log it, or the job fails although Steam answered
+        this.logger.warn(`Failed to reset the rate limit: ${err.message}`);
       });
   }
 
