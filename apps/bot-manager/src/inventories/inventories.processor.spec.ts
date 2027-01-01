@@ -148,6 +148,7 @@ describe('InventoriesProcessor', () => {
         {
           getRunningBots: async () => running.map(bot),
           getFriendBots: async () => [],
+          getBot: async (id: SteamID) => bot(id.getSteamID64()),
         } as never,
         cls,
         new ConfigService({
@@ -336,17 +337,42 @@ describe('InventoriesProcessor', () => {
     expect(requests()[2]).toEqual([A, undefined]);
   });
 
-  it('gives a job more time for each page, unless the job has a maximum', async () => {
+  it('keeps the pages when the chosen bot keeps failing', async () => {
+    Object.assign(job.data, { bot: A });
+    load.mockReturnValueOnce(page(['2'], '2')).mockImplementation(() => {
+      throw failed(500);
+    });
+
+    await expectNextPage();
+    for (let i = 0; i < 4; i++) {
+      await expect(run()).rejects.toThrow('Failed');
+    }
+
+    expect(requests()[4]).toEqual([A, '2']);
+  });
+
+  it('only counts failures of the same page, and not rate limits', async () => {
+    const fail = (status: number) => () => {
+      throw failed(status);
+    };
     load
       .mockReturnValueOnce(page(['3'], '3'))
-      .mockReturnValueOnce(page(['2'], '2'));
+      .mockImplementationOnce(fail(500))
+      .mockImplementationOnce(fail(429))
+      .mockImplementationOnce(fail(500))
+      .mockReturnValueOnce(page(['2'], '2'))
+      .mockImplementationOnce(fail(500))
+      .mockReturnValueOnce(page(['1'], null));
 
     await expectNextPage();
-    now += 5.5 * 60 * 1000;
+    for (let i = 0; i < 3; i++) {
+      await expect(run()).rejects.toThrow('Failed');
+    }
     await expectNextPage();
+    await expect(run()).rejects.toThrow('Failed');
+    await run();
 
-    job.data.retry = { maxTime: 5 * 60 * 1000 };
-    await expect(run()).rejects.toThrow('Job is too old');
+    expect((await inventory()).assetids).toEqual(['3', '2', '1']);
   });
 
   it('loads the whole inventory from a bot that can not load pages', async () => {

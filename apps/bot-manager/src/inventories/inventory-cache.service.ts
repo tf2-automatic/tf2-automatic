@@ -114,10 +114,10 @@ export class InventoryCacheService {
     return progress?.job === job ? progress : null;
   }
 
-  async savePage(
+  async saveProgress(
     identifier: InventoryIdentifier,
     progress: InventoryProgress,
-    items: Item[],
+    page?: Item[],
   ): Promise<void> {
     const key = this.getPagesKey(identifier);
 
@@ -125,9 +125,9 @@ export class InventoryCacheService {
       .multi()
       .hset(key, {
         progress: JSON.stringify(progress),
-        [`page:${progress.pages}`]: pack(items),
+        ...(page && { [`page:${progress.pages}`]: pack(page) }),
       })
-      // Also deletes the page if the earlier pages expired while it loaded
+      // Also deletes the key if the earlier pages expired
       .expireat(key, progress.timestamp + INVENTORY_PAGES_EXPIRE_TIME)
       .exec();
   }

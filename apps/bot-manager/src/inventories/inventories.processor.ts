@@ -24,8 +24,7 @@ import { isAxiosError } from 'axios';
 import { ClsService } from 'nestjs-cls';
 import { InventoryJobData, InventoryProgress } from './inventories.types';
 
-const TIME_PER_PAGE = 60 * 1000;
-const MAX_BOT_ATTEMPTS = 3;
+const MAX_PAGE_FAILURES = 3;
 
 @DelaysOfflineBotJobs()
 @Processor('inventories', {
@@ -36,8 +35,8 @@ const MAX_BOT_ATTEMPTS = 3;
   },
 })
 export class InventoriesProcessor extends CustomWorkerHost<InventoryJobData> {
-  // Longer than other jobs, because a rate limit on inventories can last for minutes
-  protected override readonly defaultMaxTime = 5 * 60 * 1000;
+  // Longer than other jobs, because of rate limits and because other jobs run between the pages
+  protected override readonly defaultMaxTime = 15 * 60 * 1000;
 
   constructor(
     private readonly inventoriesService: InventoriesService,
@@ -55,10 +54,16 @@ export class InventoriesProcessor extends CustomWorkerHost<InventoryJobData> {
   ): Promise<void> {
     await this.botSelector.handleError(job, err);
 
-    const bot: Bot | undefined = this.cls.get('bot');
-    const attempts = job.data.state.botsAttempted?.[bot?.steamid64 ?? ''] ?? 0;
     const rateLimited = isAxiosError(err) && err.response?.status === 429;
-    if (attempts >= MAX_BOT_ATTEMPTS && !rateLimited) {
+    const progress = await this.getProgress(job);
+    if (progress === null || rateLimited || job.data.bot) {
+      return;
+    }
+
+    progress.failures++;
+    if (progress.failures < MAX_PAGE_FAILURES) {
+      await this.inventoryCacheService.saveProgress(job.data.options, progress);
+    } else {
       // The bot keeps failing, so let another bot start from the first page
       await this.inventoryCacheService.deletePages(job.data.options);
     }
@@ -96,19 +101,6 @@ export class InventoriesProcessor extends CustomWorkerHost<InventoryJobData> {
         },
       );
     }
-  }
-
-  // A large inventory needs more time, because other jobs run between its pages
-  protected override async getMaxTime(
-    job: CustomJob<InventoryJobData>,
-  ): Promise<number> {
-    const maxTime = await super.getMaxTime(job);
-    if (job.data.retry?.maxTime !== undefined) {
-      return maxTime;
-    }
-
-    const progress = await this.getProgress(job);
-    return maxTime + (progress?.pages ?? 0) * TIME_PER_PAGE;
   }
 
   async processJob(job: CustomJob<InventoryJobData>) {
@@ -178,7 +170,7 @@ export class InventoriesProcessor extends CustomWorkerHost<InventoryJobData> {
 
     if (page.cursor !== null) {
       const pages = earlierPages + 1;
-      await this.inventoryCacheService.savePage(
+      await this.inventoryCacheService.saveProgress(
         identifier,
         {
           job: job.timestamp,
@@ -186,6 +178,7 @@ export class InventoriesProcessor extends CustomWorkerHost<InventoryJobData> {
           bot: bot.steamid64,
           cursor: page.cursor,
           pages,
+          failures: 0,
         },
         page.items,
       );

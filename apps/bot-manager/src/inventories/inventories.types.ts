@@ -48,6 +48,8 @@ export interface InventoryProgress {
   bot: string;
   cursor: string;
   pages: number;
+  // Failed attempts to load the next page
+  failures: number;
 }
 
 export interface InventoryIdentifier {
