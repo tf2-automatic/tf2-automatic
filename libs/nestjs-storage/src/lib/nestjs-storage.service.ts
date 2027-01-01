@@ -187,12 +187,15 @@ export class NestStorageService implements OnApplicationShutdown, OnModuleInit {
         return next.promise;
       }
 
-      const promise = current.finally(() => {
+      const writeNext = () => {
         const next = this.nextWrites.get(relativePath) as NextWrite;
         const promise = this.enqueueWrite(relativePath, next.data);
         this.nextWrites.delete(relativePath);
         return promise;
-      });
+      };
+
+      // The caller of the current write gets its error, not this one
+      const promise = current.then(writeNext, writeNext);
 
       this.nextWrites.set(relativePath, {
         data,

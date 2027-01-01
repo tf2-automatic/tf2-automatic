@@ -47,3 +47,26 @@ describe('NestStorageService concurrency', () => {
     expect(peak).toBe(4);
   });
 });
+
+describe('NestStorageService queued writes', () => {
+  it('does not fail a queued write when the write before it fails', async () => {
+    const service = new NestStorageService({
+      type: 'local',
+      directory: '',
+      readConcurrency: 1,
+      writeConcurrency: 1,
+    });
+
+    const write = jest
+      .spyOn(service.getEngine(), 'write')
+      .mockRejectedValueOnce(new Error('disk full'))
+      .mockResolvedValue(true);
+
+    const first = service.write('file', 'old');
+    const second = service.write('file', 'new');
+
+    await expect(first).rejects.toThrow('disk full');
+    await expect(second).resolves.toBe(true);
+    expect(write).toHaveBeenLastCalledWith('file', 'new');
+  });
+});
