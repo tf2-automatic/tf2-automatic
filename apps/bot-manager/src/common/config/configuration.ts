@@ -28,7 +28,6 @@ export interface Config {
   locking: LockConfig;
   // The keys are the names of the queues
   rateLimits: Record<string, RateLimitConfig>;
-  rateLimitJitter: number;
 }
 
 export default (): Config => {
@@ -39,7 +38,6 @@ export default (): Config => {
     events: getEventsConfig(),
     relay: getRelayConfig(),
     locking: getLockConfig(),
-    rateLimitJitter: getEnvWithDefault('RATE_LIMIT_JITTER', 'float', 0.2),
     rateLimits: {
       inventories: {
         backoff: getEnvWithDefault(

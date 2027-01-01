@@ -28,7 +28,6 @@ You configure the bot-manager using environment variables. It uses the shared va
 | INVENTORY_RATE_LIMIT_MAX_BACKOFF | Maximum milliseconds that a group waits after a rate limit on inventories | No | 5 minutes |
 | ESCROW_RATE_LIMIT_BACKOFF | Like `INVENTORY_RATE_LIMIT_BACKOFF`, but for escrow | No | 30 seconds |
 | ESCROW_RATE_LIMIT_MAX_BACKOFF | Like `INVENTORY_RATE_LIMIT_MAX_BACKOFF`, but for escrow | No | 60 seconds |
-| RATE_LIMIT_JITTER | How much longer than the group a job can wait, as a fraction of the wait from 0 to 1. The time is random for each job, so that the jobs do not all run at the same time | No | 0.2 |
 
 If the backoff is higher than the maximum, the group waits for the maximum.
 

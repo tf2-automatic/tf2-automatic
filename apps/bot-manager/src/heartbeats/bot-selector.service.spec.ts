@@ -63,8 +63,6 @@ describe('BotSelectorService', () => {
   beforeEach(() => {
     jest.restoreAllMocks();
     jest.clearAllMocks();
-    // No jitter
-    jest.spyOn(Math, 'random').mockReturnValue(0);
     request.mockReset().mockResolvedValue([]);
     running = [A, B];
     friends = [];
@@ -108,7 +106,6 @@ describe('BotSelectorService', () => {
       } as never,
       cls,
       new ConfigService({
-        rateLimitJitter: 0.4,
         rateLimits: {
           inventories: { backoff: 30000, maxBackoff: 60000 },
           escrow: { backoff: 20000, maxBackoff: 50000 },
@@ -355,16 +352,6 @@ describe('BotSelectorService', () => {
     await expect(
       processor.process(makeJob('inventories', 'load'), 'token'),
     ).rejects.toBeInstanceOf(DelayedError);
-  });
-
-  it('makes jobs wait longer than the group by a random time', async () => {
-    running = [A];
-    limits.set('rate-limit:escrow:load:group:a', 30000);
-
-    jest.mocked(Math.random).mockReturnValue(0.5);
-    await expect(
-      selector.selectBot(makeJob('escrow', 'load')),
-    ).rejects.toMatchObject({ delay: 36000 });
   });
 
   it('limits a bot only for the same kind of job', async () => {

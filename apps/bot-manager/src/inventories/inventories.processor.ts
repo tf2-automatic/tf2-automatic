@@ -31,7 +31,7 @@ import { InventoryJobData } from './inventories.types';
   },
 })
 export class InventoriesProcessor extends CustomWorkerHost<InventoryJobData> {
-  // Must be longer than the 5 minutes plus jitter that a job can wait after a 429 from Steam
+  // Must be longer than the 5 minutes that a group can wait after a 429 from Steam
   protected override readonly defaultMaxTime = 10 * 60 * 1000;
 
   constructor(

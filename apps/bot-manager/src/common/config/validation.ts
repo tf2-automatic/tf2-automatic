@@ -9,7 +9,6 @@ const rules = {
   ...getLockRules(),
   LEADER_TIMEOUT: Joi.number().integer().optional().min(1000),
   LEADER_RENEW_TIMEOUT: Joi.number().integer().optional().min(2000),
-  RATE_LIMIT_JITTER: Joi.number().optional().min(0).max(1),
   INVENTORY_RATE_LIMIT_BACKOFF: Joi.number().integer().optional().min(1000),
   INVENTORY_RATE_LIMIT_MAX_BACKOFF: Joi.number().integer().optional().min(1000),
   ESCROW_RATE_LIMIT_BACKOFF: Joi.number().integer().optional().min(1000),

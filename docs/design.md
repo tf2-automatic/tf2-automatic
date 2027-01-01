@@ -26,7 +26,7 @@ When you add a job, you can set these retry options. All times are in millisecon
 
 Steam can limit requests by IP address, so bots that share an IP address can also share a rate limit. The bot-manager puts bots in rate limit groups. If a bot is rate limited, the bot-manager does not use any bot in its group for the same kind of job until the rate limit ends. For example, if a bot is rate limited when it loads an inventory, the group can still get escrow durations.
 
-By default, the group waits 1 minute after the first rate limit on inventories, and up to 5 minutes if it is rate limited again before a bot in the group succeeds. For escrow, it waits 30 seconds, and up to 60 seconds. By default, jobs wait up to 20% longer than the group, so that they do not all run at the same time. You can change this in the [configuration](../apps/bot-manager/README.md#configuration) of the bot-manager. If a bot asks for a longer wait with the `Retry-After` header, only that bot waits longer.
+By default, the group waits 1 minute after the first rate limit on inventories, and up to 5 minutes if it is rate limited again before a bot in the group succeeds. For escrow, it waits 30 seconds, and up to 60 seconds. You can change this in the [configuration](../apps/bot-manager/README.md#configuration) of the bot-manager. If a bot asks for a longer wait with the `Retry-After` header, only that bot waits longer.
 
 If the job allows it, the bot-manager uses a bot from another group. Otherwise, the job waits until the rate limit ends. Waiting does not count as an attempt, but the job still fails if it becomes older than `maxTime`.
 

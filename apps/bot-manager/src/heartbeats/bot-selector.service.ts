@@ -69,11 +69,9 @@ export class BotSelectorService {
 
     const available = bots.filter((_, i) => remaining[i] === 0);
     if (bots.length > 0 && available.length === 0) {
-      const jitter = this.configService.getOrThrow<number>('rateLimitJitter');
-      // Wait longer than the group, so that the jobs do not all run at the same time
       throw new DelayJobError(
         'All bots are rate limited',
-        Math.ceil(Math.min(...remaining) * (1 + jitter * Math.random())),
+        Math.min(...remaining),
       );
     }
 
