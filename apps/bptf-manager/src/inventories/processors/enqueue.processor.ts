@@ -2,6 +2,7 @@ import { Processor } from '@nestjs/bullmq';
 import { ClsService } from 'nestjs-cls';
 import { AccountWorkerHost } from '../../common/account-worker-host';
 import { bullWorkerSettings } from '@tf2-automatic/queue';
+import { Logger } from '@nestjs/common';
 import { InventoriesService } from '../inventories.service';
 import { Job } from 'bullmq';
 import SteamID from 'steamid';
@@ -15,6 +16,8 @@ import {
   settings: bullWorkerSettings,
 })
 export class EnqueueInventoriesProcessor extends AccountWorkerHost {
+  private readonly logger = new Logger(EnqueueInventoriesProcessor.name);
+
   constructor(
     private readonly inventoriesService: InventoriesService,
     private readonly tokensService: TokensService,

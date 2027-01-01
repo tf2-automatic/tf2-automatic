@@ -2,7 +2,7 @@ import { OnWorkerEvent, Processor } from '@nestjs/bullmq';
 import { ClsService } from 'nestjs-cls';
 import { AccountWorkerHost } from '../../common/account-worker-host';
 import { bullWorkerSettings } from '@tf2-automatic/queue';
-import { NotFoundException } from '@nestjs/common';
+import { Logger, NotFoundException } from '@nestjs/common';
 import { Job, UnrecoverableError } from 'bullmq';
 import SteamID from 'steamid';
 import { TokensService } from '../../tokens/tokens.service';
@@ -20,6 +20,8 @@ export function failWithoutToken(err: unknown): never {
   settings: bullWorkerSettings,
 })
 export class RegisterAgentsProcessor extends AccountWorkerHost {
+  private readonly logger = new Logger(RegisterAgentsProcessor.name);
+
   constructor(
     private readonly agentsService: AgentsService,
     private readonly tokensService: TokensService,

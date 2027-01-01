@@ -10,6 +10,7 @@ import { HeartbeatsModule } from './heartbeats/heartbeats.module';
 import { InventoriesModule } from './inventories/inventories.module';
 import { NestEventsModule } from '@tf2-automatic/nestjs-events';
 import { BullModule } from '@nestjs/bullmq';
+import { WorkerLoggerModule } from '@tf2-automatic/queue';
 import { TradesModule } from './trades/trades.module';
 import { EscrowModule } from './escrow/escrow.module';
 import {
@@ -51,6 +52,8 @@ import { PendingModule } from './pending/pending.module';
       },
     }),
     BullModule.forRootAsync({
+      // WorkerLoggerModule creates the workers
+      extraOptions: { manualRegistration: true },
       inject: [ConfigService],
       useFactory: (configService: ConfigService<Config>) => {
         const redisConfig =
@@ -64,6 +67,7 @@ import { PendingModule } from './pending/pending.module';
         };
       },
     }),
+    WorkerLoggerModule,
     PrometheusModule.register(),
     NestEventsModule.forRoot({
       publishingExchange: BOT_MANAGER_EXCHANGE_NAME,

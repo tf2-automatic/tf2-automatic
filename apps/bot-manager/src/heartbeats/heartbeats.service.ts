@@ -19,9 +19,12 @@ import {
   Bot as RunningBot,
   BOT_BASE_URL,
   BOT_PATH,
+  Friend,
+  FRIEND_FULL_PATH,
 } from '@tf2-automatic/bot-data';
 import { Redis } from 'ioredis';
 import { firstValueFrom } from 'rxjs';
+import SteamUser from 'steam-user';
 import SteamID from 'steamid';
 import { BotHeartbeatDto } from '@tf2-automatic/dto';
 import { InjectQueue } from '@nestjs/bullmq';
@@ -52,6 +55,9 @@ export class BotNotRunningException extends CustomHttpException {
 
 const BOT_PREFIX = 'bots';
 const BOT_KEY = `${BOT_PREFIX}:STEAMID64`;
+
+// For requests that the bot answers from memory
+const BOT_REQUEST_TIMEOUT = 5000;
 
 @Injectable()
 export class HeartbeatsService implements BotStatus {
@@ -98,6 +104,45 @@ export class HeartbeatsService implements BotStatus {
   async getRunningBots(): Promise<Bot[]> {
     const bots = await this.getBots();
     return bots.filter((bot) => bot.running === true);
+  }
+
+  async getFriendBots(steamid: SteamID): Promise<Bot[]> {
+    const bots = await this.getRunningBots();
+    const results = await Promise.all(
+      bots.map((bot) => this.isFriend(bot, steamid)),
+    );
+
+    const friends = bots.filter((_, i) => results[i] === true);
+    if (friends.length === 0 && results.includes(null)) {
+      // A bot with an unknown status may be a friend, so the job must be retried
+      throw new Error('Failed to get friend status from all bots');
+    }
+
+    return friends;
+  }
+
+  // Returns null if the status is unknown, for example when the friends list is not loaded
+  private async isFriend(bot: Bot, steamid: SteamID): Promise<boolean | null> {
+    try {
+      const response = await firstValueFrom(
+        this.httpService.get<Friend>(
+          `${getBotUrl(bot)}${FRIEND_FULL_PATH}`.replace(
+            ':steamid',
+            steamid.getSteamID64(),
+          ),
+          { timeout: BOT_REQUEST_TIMEOUT },
+        ),
+      );
+
+      return (
+        response.data.relationship === SteamUser.EFriendRelationship.Friend
+      );
+    } catch (err) {
+      this.logger.warn(
+        `Failed to get friend status from bot ${bot.steamid64}: ${(err as Error).message}`,
+      );
+      return null;
+    }
   }
 
   async getCachedBot(steamid: SteamID): Promise<Bot | null> {
@@ -148,6 +193,8 @@ export class HeartbeatsService implements BotStatus {
       host: heartbeat.host,
       port: heartbeat.port,
       version: heartbeat.version ?? null,
+      // Docker Compose can pass an empty value
+      rateLimitGroup: heartbeat.rateLimitGroup || null,
       interval: heartbeat.interval,
       running: true,
       lastSeen: Math.floor(Date.now() / 1000),
@@ -316,7 +363,7 @@ export class HeartbeatsService implements BotStatus {
   private async getRunningBot(bot: Bot): Promise<RunningBot | null> {
     const response = await firstValueFrom(
       this.httpService.get(`${getBotUrl(bot)}${BOT_BASE_URL}${BOT_PATH}`, {
-        timeout: 5000,
+        timeout: BOT_REQUEST_TIMEOUT,
       }),
     ).catch((err) => {
       if (err.code === 'ECONNREFUSED') {

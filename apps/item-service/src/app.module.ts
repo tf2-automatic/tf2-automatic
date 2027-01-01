@@ -5,6 +5,7 @@ import { validation } from './common/config/validation';
 import { PrometheusModule } from '@willsoto/nestjs-prometheus';
 import { RedisModule } from '@liaoliaots/nestjs-redis';
 import { BullModule } from '@nestjs/bullmq';
+import { WorkerLoggerModule } from '@tf2-automatic/queue';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import {
   getEventsConfig,
@@ -54,6 +55,8 @@ import { PricesModule } from './prices/prices.module';
       },
     }),
     BullModule.forRootAsync({
+      // WorkerLoggerModule creates the workers
+      extraOptions: { manualRegistration: true },
       inject: [ConfigService],
       useFactory: (configService: ConfigService<Config>) => {
         const redisConfig = configService.getOrThrow<Redis.Config>('redis');
@@ -81,6 +84,7 @@ import { PricesModule } from './prices/prices.module';
         return getStorageConfig();
       },
     }),
+    WorkerLoggerModule,
     PrometheusModule.register(),
     EventEmitterModule.forRoot(),
     HealthModule,

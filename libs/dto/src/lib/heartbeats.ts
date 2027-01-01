@@ -41,4 +41,14 @@ export class BotHeartbeatDto implements BotHeartbeat {
   @IsSemVer()
   @IsOptional()
   version?: string;
+
+  @ApiProperty({
+    example: 'server-1',
+    description:
+      'The rate limit group of the bot. Bots in the same group share a rate limit',
+    required: false,
+  })
+  @IsString()
+  @IsOptional()
+  rateLimitGroup?: string;
 }

@@ -17,14 +17,26 @@ Jobs are saved in a queue. If a job fails, the system tries again.
 When you add a job, you can set these retry options. All times are in milliseconds. The options are defined by `RetryOptions` in [jobs.ts](../libs/common-data/src/lib/jobs.ts).
 
 - strategy: How the wait time between attempts is calculated. With `exponential`, which is the default, the wait time doubles after each attempt. With `linear`, it grows by the same amount. With `fixed`, it stays the same.
-- maxTime: The maximum age of the job. If the job is older, it fails and is not tried again. The default is 2 minutes.
+- maxTime: The maximum age of the job. If the job is older, it fails and is not tried again. The default is 5 minutes for inventory jobs and 2 minutes for all other jobs.
 - delay: The wait time after the first attempt, before jitter is applied. The strategy uses it to calculate the later wait times.
 - maxDelay: The maximum wait time between attempts.
 - jitter: The fraction, from 0 to 1, that the wait time is randomly reduced by. It spreads out retries of jobs that failed at the same time.
 
 ## Rate limits
 
-If a bot is rate limited, the bot-manager uses another bot if the job allows it. Otherwise, the job waits until the rate limit ends. Waiting does not count as an attempt, but the job still fails if it becomes older than `maxTime`.
+Steam can limit requests by IP address, so bots that share an IP address can also share a rate limit. The bot-manager puts bots in rate limit groups. If a bot is rate limited, the bot-manager does not use any bot in its group for the same kind of job until the rate limit ends. For example, if a bot is rate limited when it loads an inventory, the group can still get escrow durations.
+
+The wait doubles each time the group is rate limited, until a bot in the group succeeds. The first wait and the maximum are set in the [configuration](../apps/bot-manager/README.md#configuration) of the bot-manager. If a bot asks for a longer wait with the `Retry-After` header, only that bot waits longer.
+
+If the job allows it, the bot-manager uses a bot from another group. Otherwise, the job waits until the rate limit ends. Waiting does not count as an attempt, but the job still fails if it becomes older than `maxTime`.
+
+If a job does not ask for a specific bot, the groups take turns, and then the bots in the group take turns. This spreads the requests over the IP addresses, even if one group has more bots than another. If the job is tried again, groups and bots with fewer attempts for that job go first.
+
+### Rate limit groups
+
+By default, all bots are in the same group, because they usually run on the same machine. If your bots use different IP addresses, for example because of a proxy, set `RATE_LIMIT_GROUP` on the bots. Use the same name for all bots that share an IP address, and a different name for each IP address. Otherwise, bots that are not rate limited also have to wait.
+
+The group does not change when the IP address of a bot changes, for example when a container restarts. If your bots no longer share an IP address, change the variable.
 
 ## Idempotency
 

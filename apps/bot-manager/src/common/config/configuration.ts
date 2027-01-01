@@ -14,6 +14,11 @@ export interface RelayConfig {
   leaderRenewTimeout: number;
 }
 
+export interface RateLimitConfig {
+  backoff: number;
+  maxBackoff: number;
+}
+
 export interface Config {
   port: number;
   keepAliveTimeout: number;
@@ -21,6 +26,8 @@ export interface Config {
   events: EventsConfig;
   relay: RelayConfig;
   locking: LockConfig;
+  // The keys are the names of the queues
+  rateLimits: Record<string, RateLimitConfig>;
 }
 
 export default (): Config => {
@@ -31,5 +38,31 @@ export default (): Config => {
     events: getEventsConfig(),
     relay: getRelayConfig(),
     locking: getLockConfig(),
+    rateLimits: {
+      inventories: {
+        backoff: getEnvWithDefault(
+          'INVENTORY_RATE_LIMIT_BACKOFF',
+          'integer',
+          60000,
+        ),
+        maxBackoff: getEnvWithDefault(
+          'INVENTORY_RATE_LIMIT_MAX_BACKOFF',
+          'integer',
+          300000,
+        ),
+      },
+      escrow: {
+        backoff: getEnvWithDefault(
+          'ESCROW_RATE_LIMIT_BACKOFF',
+          'integer',
+          30000,
+        ),
+        maxBackoff: getEnvWithDefault(
+          'ESCROW_RATE_LIMIT_MAX_BACKOFF',
+          'integer',
+          60000,
+        ),
+      },
+    },
   };
 };

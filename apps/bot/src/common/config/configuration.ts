@@ -29,7 +29,7 @@ export interface SteamAccountConfig {
   sharedSecret: string;
   identitySecret: string;
   proxyUrl?: string;
-  apiKey?: string;
+  apiKey: string;
   defaultGame?: number;
 }
 
@@ -49,6 +49,7 @@ export interface ManagerConfig {
   enabled: boolean;
   url?: string;
   heartbeatInterval?: number;
+  rateLimitGroup?: string;
 }
 
 export interface CacheConfig {
@@ -74,7 +75,7 @@ export default (): Config => {
       sharedSecret: getEnvOrThrow('STEAM_SHARED_SECRET', 'string'),
       identitySecret: getEnvOrThrow('STEAM_IDENTITY_SECRET', 'string'),
       proxyUrl: getEnv('STEAM_PROXY_URL', 'string'),
-      apiKey: getEnv('STEAM_API_KEY', 'string'),
+      apiKey: getEnvOrThrow('STEAM_API_KEY', 'string'),
       defaultGame: getEnv('STEAM_DEFAULT_GAME', 'integer'),
     },
     trade: {
@@ -109,6 +110,7 @@ export default (): Config => {
         'integer',
         20000,
       ),
+      rateLimitGroup: getEnv('RATE_LIMIT_GROUP', 'string'),
     },
     cache: {
       recentThreshold: getEnvWithDefault(

@@ -2,6 +2,7 @@ import { Processor } from '@nestjs/bullmq';
 import { ClsService } from 'nestjs-cls';
 import { AccountWorkerHost } from '../common/account-worker-host';
 import { bullWorkerSettings } from '@tf2-automatic/queue';
+import { Logger } from '@nestjs/common';
 import { Job } from 'bullmq';
 import { TokensService } from '../tokens/tokens.service';
 import SteamID from 'steamid';
@@ -14,6 +15,8 @@ import { RateLimitsService } from '../rate-limits/rate-limits.service';
   settings: bullWorkerSettings,
 })
 export class NotificationsProcessor extends AccountWorkerHost {
+  private readonly logger = new Logger(NotificationsProcessor.name);
+
   constructor(
     private readonly notificationsService: NotificationsService,
     private readonly tokensService: TokensService,

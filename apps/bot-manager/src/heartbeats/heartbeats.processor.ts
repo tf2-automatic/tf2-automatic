@@ -1,5 +1,5 @@
-import { Processor } from '@nestjs/bullmq';
-import { LoggingWorkerHost } from '@tf2-automatic/queue';
+import { Processor, WorkerHost } from '@nestjs/bullmq';
+import { Logger } from '@nestjs/common';
 import { Job } from 'bullmq';
 import {
   BotNotFoundException,
@@ -10,7 +10,9 @@ import { HeartbeatsQueue } from './interfaces/queue.interface';
 import SteamID from 'steamid';
 
 @Processor('heartbeats')
-export class HeartbeatsProcessor extends LoggingWorkerHost {
+export class HeartbeatsProcessor extends WorkerHost {
+  private readonly logger = new Logger(HeartbeatsProcessor.name);
+
   constructor(private readonly heartbeatsService: HeartbeatsService) {
     super();
   }

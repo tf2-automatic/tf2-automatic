@@ -1,5 +1,6 @@
-import { Processor } from '@nestjs/bullmq';
-import { bullWorkerSettings, LoggingWorkerHost } from '@tf2-automatic/queue';
+import { Processor, WorkerHost } from '@nestjs/bullmq';
+import { Logger } from '@nestjs/common';
+import { bullWorkerSettings } from '@tf2-automatic/queue';
 import { SchemaService } from './schema.service';
 import { HttpService } from '@nestjs/axios';
 import { firstValueFrom } from 'rxjs';
@@ -20,7 +21,9 @@ import assert from 'assert';
     duration: configuration().schema.limiterDuration,
   },
 })
-export class SchemaProcessor extends LoggingWorkerHost {
+export class SchemaProcessor extends WorkerHost {
+  private readonly logger = new Logger(SchemaProcessor.name);
+
   constructor(
     private readonly schemaService: SchemaService,
     private readonly botsService: BotsService,

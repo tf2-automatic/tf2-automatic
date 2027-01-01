@@ -11,6 +11,7 @@ describe('configuration', () => {
       STEAM_PASSWORD: 'password',
       STEAM_SHARED_SECRET: 'sharedSecret',
       STEAM_IDENTITY_SECRET: 'identitySecret',
+      STEAM_API_KEY: 'apiKey',
       EVENTS_TYPE: 'rabbitmq',
       RABBITMQ_HOST: 'host',
       RABBITMQ_PORT: '5672',

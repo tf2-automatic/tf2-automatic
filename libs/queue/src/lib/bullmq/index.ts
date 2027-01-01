@@ -1,6 +1,5 @@
 export * from './backoff-strategy';
 export * from './errors';
-export * from './logging-worker-host';
 export * from './cls-worker-host';
 export * from './processor';
 export * from './types';
@@ -11,3 +10,4 @@ export * from './rate-limits';
 export * from './get-jobs';
 export * from './offline-bots';
 export * from './offline-bot-jobs.service';
+export * from './worker-logger.module';

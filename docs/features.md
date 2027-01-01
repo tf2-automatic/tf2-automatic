@@ -8,6 +8,8 @@ Use the bot-manager to load inventories as Steam returns them. If you want TF2 i
 
 The bot-manager chooses a bot to load the inventory from Steam, tries again if the request fails, and caches the result. By default, an inventory stays in the cache for 10 minutes.
 
+If the inventory is private, the bot-manager tries again using a running bot that is a friend of the user, because the inventory may be visible to friends only. If you choose the bot yourself, the bot-manager only uses that bot.
+
 There are two ways to get an inventory from the bot-manager.
 
 ### Get an inventory with one request

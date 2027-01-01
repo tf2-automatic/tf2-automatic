@@ -15,7 +15,7 @@ These rules apply to everyone, and also to AI agents that write for you:
 
 All applications and libraries are in this one repository, and [Nx](https://nx.dev/) is used to build, test and run them. If you do not know Nx, read its [documentation](https://nx.dev/getting-started) and [core concepts](https://nx.dev/core-features).
 
-The commands in this guide use `node ./scripts/nx.js`. This is a small wrapper for Nx that runs as many tasks at the same time as your computer has CPU cores. You can also use Nx directly, for example `pnpm nx serve <app>`.
+To run Nx, use `pnpm nx`. It runs as many tasks at the same time as your computer has CPU cores. To use a different number, add `--parallel`, for example `pnpm nx run-many -t build --all --parallel=4`.
 
 ## Set up the project
 
@@ -23,11 +23,11 @@ This is a normal TypeScript project, so you can use any editor, for example Neov
 
 The project uses [pnpm](https://pnpm.io/) instead of npm. You can find the required versions of Node.js and pnpm in [package.json](./package.json). Fork and clone the repository, and then install the dependencies using `pnpm install`.
 
-To test the setup, build everything using `node ./scripts/nx.js run-many -t build --all`. To see a graph of all applications and libraries, use `node ./scripts/nx.js graph`.
+To test the setup, build everything using `pnpm nx run-many -t build --all`. To see a graph of all applications and libraries, use `pnpm nx graph`.
 
 ## Running applications locally
 
-First, run `docker compose up -d` in the root of the repository to start the services that the applications need, for example RabbitMQ and Redis. Then use `node ./scripts/nx.js serve <app>` to run an application. Replace `<app>` with the name of the application, for example `bot`. To run more than one, use `node ./scripts/nx.js run-many -t serve -p <app>,<app>`.
+First, run `docker compose up -d` in the root of the repository to start the services that the applications need, for example RabbitMQ and Redis. Then use `pnpm nx serve <app>` to run an application. Replace `<app>` with the name of the application, for example `bot`. To run more than one, use `pnpm nx run-many -t serve -p <app>,<app>`.
 
 To configure an application, create these files in the directory of the application. Nx loads the environment variables from them:
 
@@ -40,7 +40,7 @@ If a variable is in both files, Nx uses the value from `.env.local`. Git ignores
 
 ### Unit tests and linting
 
-Use `node ./scripts/nx.js test <project>` to run the unit tests of a project, and `node ./scripts/nx.js lint <project>` to lint it. Replace `<project>` with the name of an application or library, for example `bot` or `tf2-format`. To run one test file, add a pattern that matches its name, for example `node ./scripts/nx.js test <project> --testPathPatterns=helpers.spec`.
+Use `pnpm nx test <project>` to run the unit tests of a project, and `pnpm nx lint <project>` to lint it. Replace `<project>` with the name of an application or library, for example `bot` or `tf2-format`. To run one test file, add a pattern that matches its name, for example `pnpm nx test <project> --testPathPatterns=helpers.spec`.
 
 Unit tests do not connect to real services. If the code uses Redis, use the mocks in [libs/testing](./libs/testing/src/mocks).
 
@@ -48,7 +48,7 @@ The pre-commit hook lints the projects that your changes affect. CI builds and t
 
 ### End-to-end tests
 
-Some applications and libraries have end-to-end tests. These tests use Docker Compose to start real services, for example Redis, and remove them when the tests are done. CI runs them, and you can also run them locally using `node ./scripts/nx.js e2e <project>-e2e`. Before you run them, stop the services from `docker compose up -d`, because they can use the same ports.
+Some applications and libraries have end-to-end tests. These tests use Docker Compose to start real services, for example Redis, and remove them when the tests are done. CI runs them, and you can also run them locally using `pnpm nx e2e <project>-e2e`. Before you run them, stop the services from `docker compose up -d`, because they can use the same ports.
 
 ### Changes to tf2-format
 

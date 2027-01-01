@@ -2,6 +2,7 @@ import { Processor } from '@nestjs/bullmq';
 import { ClsService } from 'nestjs-cls';
 import { AccountWorkerHost } from '../../common/account-worker-host';
 import { bullWorkerSettings } from '@tf2-automatic/queue';
+import { Logger } from '@nestjs/common';
 import { Job } from 'bullmq';
 import { CurrentListingsService } from '../current-listings.service';
 import { TokensService } from '../../tokens/tokens.service';
@@ -16,6 +17,8 @@ import { RateLimitsService } from '../../rate-limits/rate-limits.service';
   concurrency: 2,
 })
 export class GetListingsProcessor extends AccountWorkerHost {
+  private readonly logger = new Logger(GetListingsProcessor.name);
+
   constructor(
     private readonly currentListingsService: CurrentListingsService,
     private readonly tokensService: TokensService,

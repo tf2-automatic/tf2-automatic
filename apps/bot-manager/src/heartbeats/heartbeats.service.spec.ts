@@ -1,7 +1,9 @@
 import { HeartbeatsService } from './heartbeats.service';
 import { HeartbeatsProcessor } from './heartbeats.processor';
+import { AxiosError } from 'axios';
 import { pack, unpack } from 'msgpackr';
 import { from, of, throwError } from 'rxjs';
+import SteamUser from 'steam-user';
 import SteamID from 'steamid';
 import { mock } from '@tf2-automatic/testing';
 
@@ -76,6 +78,21 @@ describe('HeartbeatsService', () => {
     expect(unpack(store.get(KEY) as Buffer).running).toBe(true);
   });
 
+  it.each([
+    ['server-1', 'server-1'],
+    ['', null],
+    [undefined, null],
+  ])('saves the rate limit group %j as %j', async (rateLimitGroup, saved) => {
+    http.get.mockReturnValue(of({ data: { steamid64: ID } }));
+
+    await service.saveBot(new SteamID(ID), {
+      ...(heartbeat as object),
+      rateLimitGroup,
+    } as never);
+
+    expect(unpack(store.get(KEY) as Buffer).rateLimitGroup).toBe(saved);
+  });
+
   it('does not remove the existing job when saveBot fails', async () => {
     seed(100);
     const remove = jest.fn().mockResolvedValue(undefined);
@@ -93,5 +110,61 @@ describe('HeartbeatsService', () => {
     await service.markStopped(new SteamID(ID), false, 99);
 
     expect(unpack(store.get(KEY) as Buffer).running).toBe(true);
+  });
+
+  describe('getFriendBots', () => {
+    const { Friend, RequestInitiator } = SteamUser.EFriendRelationship;
+
+    const getFriendBots = async (hosts: string[]) => {
+      jest
+        .spyOn(service, 'getRunningBots')
+        .mockResolvedValue(
+          hosts.map((host) => ({ steamid64: host, host, port: 1 })) as never,
+        );
+      jest.spyOn(service['logger'], 'warn').mockImplementation();
+      const responses: Record<string, unknown> = {
+        [`http://friend:1/friends/${ID}`]: { relationship: Friend },
+        [`http://invited:1/friends/${ID}`]: { relationship: RequestInitiator },
+        [`http://stranger:1/friends/${ID}`]: {},
+      };
+      http.get.mockImplementation((url) =>
+        url in responses
+          ? of({ data: responses[url] })
+          : throwError(() =>
+              url.includes('loading')
+                ? new AxiosError('Failed', undefined, undefined, undefined, {
+                    status: 503,
+                    data: { message: 'Friends list not loaded' },
+                  } as never)
+                : new Error('timeout'),
+            ),
+      );
+
+      const bots = await service.getFriendBots(new SteamID(ID));
+      return bots.map((bot) => bot.host);
+    };
+
+    it('returns the bots that are friends with the user', async () => {
+      await expect(
+        getFriendBots(['friend', 'invited', 'stranger', 'down']),
+      ).resolves.toEqual(['friend']);
+      // A bot that never answers would block all inventory jobs
+      expect(http.get).toHaveBeenCalledWith(expect.any(String), {
+        timeout: expect.any(Number),
+      });
+    });
+
+    it('returns no bots when none is a friend', async () => {
+      await expect(getFriendBots(['invited', 'stranger'])).resolves.toEqual([]);
+    });
+
+    it.each(['down', 'loading'])(
+      'fails when the friend status of a bot is unknown (%s)',
+      async (host) => {
+        await expect(getFriendBots(['stranger', host])).rejects.toThrow(
+          'Failed to get friend status from all bots',
+        );
+      },
+    );
   });
 });

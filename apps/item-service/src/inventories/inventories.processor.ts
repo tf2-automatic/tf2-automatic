@@ -23,12 +23,17 @@ type InventoryJobData = JobData<InventoryJobOptions>;
 
 @Processor('inventories', {
   settings: bullWorkerSettings,
+  // A job waits up to 10 seconds for the bot-manager, and must not block the other jobs
+  concurrency: 10,
   limiter: {
     max: 1,
     duration: 1000,
   },
 })
 export class InventoriesProcessor extends CustomWorkerHost<InventoryJobData> {
+  // Longer than other jobs, because a rate limit on inventories can last for minutes
+  protected override readonly defaultMaxTime = 5 * 60 * 1000;
+
   constructor(
     private readonly inventoriesService: InventoriesService,
     private readonly eventsService: NestEventsService,
@@ -73,8 +78,9 @@ export class InventoriesProcessor extends CustomWorkerHost<InventoryJobData> {
 
     const inventory = await this.inventoriesService.fetchInventoryBySteamID(
       steamid,
-      // TODO: Implement idempotency store in redis for the bot-manager
+      // A retry can use what the bot-manager loaded for an earlier attempt, but nothing from before the job
       job.data.options.useCache || job.attemptsMade > 0,
+      job.data.options.useCache ? 0 : Math.floor(job.timestamp / 1000),
     );
 
     await this.inventoriesService.saveInventory(steamid, {

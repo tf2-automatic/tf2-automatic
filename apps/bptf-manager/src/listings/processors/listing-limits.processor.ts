@@ -2,10 +2,11 @@ import { Processor } from '@nestjs/bullmq';
 import { ClsService } from 'nestjs-cls';
 import { AccountWorkerHost } from '../../common/account-worker-host';
 import { bullWorkerSettings } from '@tf2-automatic/queue';
+import { Logger } from '@nestjs/common';
 import { ListingLimitsService } from '../listing-limits.service';
 import { TokensService } from '../../tokens/tokens.service';
 import { Job } from 'bullmq';
-import axios, { isAxiosError } from 'axios';
+import axios from 'axios';
 import { Token } from '@tf2-automatic/bptf-manager-data';
 import { ListingLimitsResponse } from '../interfaces/bptf.interface';
 import SteamID from 'steamid';
@@ -14,6 +15,8 @@ import SteamID from 'steamid';
   settings: bullWorkerSettings,
 })
 export class ListingLimitsProcessor extends AccountWorkerHost {
+  private readonly logger = new Logger(ListingLimitsProcessor.name);
+
   constructor(
     private readonly listingLimitsService: ListingLimitsService,
     private readonly tokensService: TokensService,

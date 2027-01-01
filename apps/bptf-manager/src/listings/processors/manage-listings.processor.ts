@@ -2,6 +2,7 @@ import { OnWorkerEvent, Processor } from '@nestjs/bullmq';
 import { ClsService } from 'nestjs-cls';
 import { AccountWorkerHost } from '../../common/account-worker-host';
 import { bullWorkerSettings } from '@tf2-automatic/queue';
+import { Logger } from '@nestjs/common';
 import { Job, Worker } from 'bullmq';
 import SteamID from 'steamid';
 import { TokensService } from '../../tokens/tokens.service';
@@ -25,6 +26,8 @@ export class ManageListingsProcessor extends AccountWorkerHost<
   CustomJob,
   Worker<JobData, JobResult, JobName>
 > {
+  private readonly logger = new Logger(ManageListingsProcessor.name);
+
   private readonly createBatchSize = 100;
   private readonly deleteBatchSize = 100;
   private readonly deleteArchivedBatchSize = 100;

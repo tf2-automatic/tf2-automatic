@@ -24,7 +24,7 @@ const validation = Joi.object({
   STEAM_PASSWORD: Joi.string().required(),
   STEAM_SHARED_SECRET: Joi.string().required(),
   STEAM_IDENTITY_SECRET: Joi.string().required(),
-  STEAM_API_KEY: Joi.string().optional(),
+  STEAM_API_KEY: Joi.string().required(),
   STEAM_PROXY_URL: Joi.string()
     .uri({
       scheme: ['http'],
@@ -51,6 +51,7 @@ const validation = Joi.object({
     .max(60000)
     .min(1000)
     .when('BOT_MANAGER_ENABLED', whenManagerOptional),
+  RATE_LIMIT_GROUP: Joi.string().allow('').optional(),
   CACHE_RECENT_THRESHOLD: Joi.number().positive().integer().optional(),
 });
 

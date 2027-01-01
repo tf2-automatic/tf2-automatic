@@ -1,12 +1,12 @@
+import { WorkerHost } from '@nestjs/bullmq';
 import { Job, Worker } from 'bullmq';
 import { ClsService } from 'nestjs-cls';
-import { LoggingWorkerHost } from './logging-worker-host';
 
 // Runs every job in its own CLS context, with values picked by the subclass
 export abstract class ClsWorkerHost<
   JobType extends Job = Job,
   WorkerType extends Worker = Worker,
-> extends LoggingWorkerHost<WorkerType> {
+> extends WorkerHost<WorkerType> {
   readonly #cls: ClsService;
 
   constructor(cls: ClsService) {
