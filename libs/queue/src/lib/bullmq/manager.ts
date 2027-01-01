@@ -108,6 +108,7 @@ export class QueueManager<
       deduplication: options?.deduplicationTtl
         ? { id, ttl: options.deduplicationTtl }
         : undefined,
+      priority: options?.priority,
     });
   }
 
