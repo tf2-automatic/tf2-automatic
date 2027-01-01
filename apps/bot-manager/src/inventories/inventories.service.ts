@@ -179,21 +179,31 @@ export class InventoriesService
       }
     }
 
-    // Add the job to the queue. I believe that if it is already in the queue
-    // then it will not be replaced
-    const job = await this.addJob(steamid, appid, contextid, {
-      ttl,
-    });
+    const requestedAt = Date.now();
 
-    // Wait for it to finish
-    await this.queueManager.waitUntilFinished(job, 10000);
+    const load = async () => {
+      // If the inventory is already in the queue, then this returns the existing job
+      const job = await this.addJob(steamid, appid, contextid, { ttl });
 
-    return this.inventoryCacheService.getInventory(
-      steamid,
-      appid,
-      contextid,
-      tradableOnly,
-    );
+      const remaining = requestedAt + 10000 - Date.now();
+      await this.queueManager.waitUntilFinished(job, Math.max(remaining, 1));
+
+      return this.inventoryCacheService.getInventory(
+        steamid,
+        appid,
+        contextid,
+        tradableOnly,
+      );
+    };
+
+    const inventory = await load();
+
+    // The existing job may have loaded its first page before this request
+    if (!useCache && inventory.timestamp < Math.floor(requestedAt / 1000)) {
+      return load();
+    }
+
+    return inventory;
   }
 
   private async handleDeleteInventoryItems(

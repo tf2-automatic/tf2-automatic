@@ -20,6 +20,8 @@ This is the easiest way. Send a request to fetch the inventory, and the bot-mana
 
 If the inventory is in the cache, you get it right away. If not, the bot-manager loads it first and you wait for the response. The request fails if this takes more than 10 seconds, but the bot-manager continues to load the inventory. Large inventories can take longer than this, so use events for them.
 
+If the inventory is already loading, your request waits for that load. If you skip the cache with `useCache=false` and that load started before your request, the bot-manager loads the inventory one more time, so that you do not get older data.
+
 ### Get an inventory using events
 
 Use this if you load many inventories, or if you do not want to wait for a response.
