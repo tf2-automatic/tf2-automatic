@@ -7,6 +7,7 @@ import {
   DeleteTradeResponse,
   HttpError,
   SteamError,
+  TradeErrorCause,
   TradeOfferWithItems,
 } from '@tf2-automatic/bot-data';
 import {
@@ -44,7 +45,11 @@ import {
 import { ClsService } from 'nestjs-cls';
 
 // Steam refuses these trades without an eresult, and trying again soon does not help
-const PERMANENT_CAUSES = ['TradeBan', 'NewDevice', 'TargetCannotTrade'];
+const NON_RETRYABLE_CAUSES: (TradeErrorCause | undefined)[] = [
+  'TradeBan',
+  'NewDevice',
+  'TargetCannotTrade',
+];
 
 @DelaysOfflineBotJobs()
 @Processor('trades', {
@@ -293,7 +298,7 @@ export class TradesProcessor extends CustomWorkerHost<TradeQueue> {
     if (response.data) {
       if (
         'cause' in response.data &&
-        PERMANENT_CAUSES.includes(response.data.cause as string)
+        NON_RETRYABLE_CAUSES.includes(response.data.cause)
       ) {
         throw new CustomUnrecoverableError(
           response.data.message,
