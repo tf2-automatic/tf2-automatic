@@ -6,7 +6,7 @@ This page explains how to load inventories, how to manage trades, and how to saf
 
 Use the bot-manager to load inventories as Steam returns them. If you want TF2 items that are already parsed, use the item-service instead. It loads the inventories using the bot-manager.
 
-The bot-manager chooses a bot to load the inventory from Steam, tries again if the request fails, and caches the result. Steam returns an inventory in pages of up to 1000 items. The bot-manager loads one page at a time, so other inventories can load between the pages of a large one. By default, an inventory stays in the cache for 10 minutes.
+The bot-manager chooses a bot to load the inventory from Steam, tries again if the request fails, and caches the result. Steam returns a large inventory in pages. The bot-manager loads one page at a time, so other inventories can load between the pages of a large one. An inventory stays in the cache for a limited time, which you can set with `ttl`.
 
 If the inventory is private, the bot-manager tries again using a running bot that is a friend of the user, because the inventory may be visible to friends only. If you choose the bot yourself, the bot-manager only uses that bot.
 
@@ -18,7 +18,7 @@ This is the easiest way. Send a request to fetch the inventory, and the bot-mana
 
 ![Fetch inventory diagram](./diagrams/fetch-inventory.svg)
 
-If the inventory is in the cache, you get it right away. If not, the bot-manager loads it first and you wait for the response. The request fails if this takes more than 10 seconds, but the bot-manager continues to load the inventory. Large inventories can take longer than this, so use events for them.
+If the inventory is in the cache, you get it right away. If not, the bot-manager loads it first and you wait for the response. The request fails if this takes too long, but the bot-manager continues to load the inventory. Large inventories take longer, so use events for them.
 
 If the inventory is already loading, your request waits for that load. If you skip the cache with `useCache=false` and that load started before your request, the bot-manager loads the inventory one more time, so that you do not get older data.
 
@@ -50,7 +50,7 @@ When a bot gets a new TF2 item without a trade, the item is not added, because T
 
 ## Trades
 
-The bot-manager handles trades using a queue of jobs. If a job fails, the bot-manager tries again. You can add a job even if the bot is offline. The job waits for the bot, but it fails if it is older than `maxTime`, which is 2 minutes by default. See the [retry options](design.md#queues).
+The bot-manager handles trades using a queue of jobs. If a job fails, the bot-manager tries again. You can add a job even if the bot is offline. The job waits for the bot, but it fails if it is older than `maxTime`. See the [retry options](design.md#queues).
 
 These are the types of jobs:
 
