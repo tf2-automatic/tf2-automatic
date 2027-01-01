@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsSteamID } from '@tf2-automatic/is-steamid-validator';
+import { PRIORITY_LIMIT } from 'bullmq';
 import { Transform, Type } from 'class-transformer';
 import {
   IsArray,
@@ -31,14 +32,14 @@ export class EnqueueInventoryDto implements EnqueueInventory {
 
   @ApiProperty({
     description:
-      'The priority of the job. The closter to 1 the higher the priority.',
+      'The priority of the job. The closer to 1 the higher the priority. Jobs without a priority run before all jobs with a priority.',
     example: 1,
     required: false,
   })
   @IsOptional()
   @IsInt()
   @Min(1)
-  @Max(Number.MAX_SAFE_INTEGER)
+  @Max(PRIORITY_LIMIT)
   priority?: number;
 
   @ApiProperty({

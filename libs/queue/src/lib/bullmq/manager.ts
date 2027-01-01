@@ -105,6 +105,7 @@ export class QueueManager<
         type: 'custom',
       },
       delay: options?.delay ?? undefined,
+      priority: options?.priority,
     });
   }
 
