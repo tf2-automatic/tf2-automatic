@@ -31,8 +31,8 @@ type InventoryJobData = JobData<InventoryJobOptions>;
   },
 })
 export class InventoriesProcessor extends CustomWorkerHost<InventoryJobData> {
-  // Longer than the inventory jobs in the bot-manager, because this job waits for them
-  protected override readonly defaultMaxTime = 15 * 60 * 1000;
+  // Longer than other jobs, because a rate limit on inventories can last for minutes
+  protected override readonly defaultMaxTime = 5 * 60 * 1000;
 
   constructor(
     private readonly inventoriesService: InventoriesService,

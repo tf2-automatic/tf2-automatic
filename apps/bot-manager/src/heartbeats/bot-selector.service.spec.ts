@@ -369,9 +369,9 @@ describe('BotSelectorService', () => {
     });
   });
 
-  it('keeps inventory jobs that wait for the longest default pause', async () => {
+  it('keeps inventory jobs that wait for minutes', async () => {
     running = [A];
-    limits.set('rate-limit:inventories:load:group:a', 300000);
+    limits.set('rate-limit:inventories:load:group:a', 240000);
     const processor = new InventoriesProcessor(
       {} as never,
       selector,

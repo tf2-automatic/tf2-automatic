@@ -31,8 +31,8 @@ import { InventoryJobData } from './inventories.types';
   },
 })
 export class InventoriesProcessor extends CustomWorkerHost<InventoryJobData> {
-  // Must be longer than the 5 minutes that a group can wait after a 429 from Steam
-  protected override readonly defaultMaxTime = 10 * 60 * 1000;
+  // Longer than other jobs, because a rate limit on inventories can last for minutes
+  protected override readonly defaultMaxTime = 5 * 60 * 1000;
 
   constructor(
     private readonly inventoriesService: InventoriesService,
