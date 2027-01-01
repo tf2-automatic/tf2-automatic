@@ -369,7 +369,7 @@ export class TradesService implements OnApplicationBootstrap {
     const { offer } = event.data;
 
     await this.exchangeDetailsQueueManager.addJob(
-      `exchange-details_${event.metadata.steamid64}_${offer.id}_${offer.state}`,
+      'exchange-details_' + offer.id + '_' + offer.state,
       'exchange-details',
       { offer },
       {
