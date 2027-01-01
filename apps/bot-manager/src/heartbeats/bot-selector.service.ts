@@ -86,7 +86,11 @@ export class BotSelectorService {
   }
 
   async handleSuccess(job: BotJob, bot: Bot): Promise<void> {
-    await this.rateLimits.resetAttempts(this.getGroupKey(job, bot));
+    await this.rateLimits
+      .resetAttempts(this.getGroupKey(job, bot))
+      .catch(() => {
+        // Ignore error, or the job fails although Steam answered
+      });
   }
 
   async handleError(job: BotJob, err: unknown): Promise<void> {

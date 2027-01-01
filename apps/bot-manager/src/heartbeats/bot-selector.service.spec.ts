@@ -224,6 +224,15 @@ describe('BotSelectorService', () => {
       expect(usedBots()).toEqual([A, B, B]);
     });
 
+    it('finishes the job when the count can not be reset', async () => {
+      jest.spyOn(counts, 'delete').mockImplementation(() => {
+        throw new Error('Redis is down');
+      });
+
+      await run();
+      expect(usedBots()).toHaveLength(1);
+    });
+
     it('fails without running bots', async () => {
       running = [];
       await expect(run()).rejects.toThrow('No bots available');
