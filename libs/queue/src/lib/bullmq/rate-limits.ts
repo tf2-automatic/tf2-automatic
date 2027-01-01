@@ -34,9 +34,8 @@ export class RateLimits {
     await this.redis.set(this.getKey(botKey), 1, 'EX', retryAfter);
   }
 
-  // The next 429 is the first in a row again
-  async reset(key: string): Promise<void> {
-    await this.redis.del(this.getCountKey(key));
+  async resetCount(groupKey: string): Promise<void> {
+    await this.redis.del(this.getCountKey(groupKey));
   }
 
   // Milliseconds until the limit ends, or 0 if there is no limit

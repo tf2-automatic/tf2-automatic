@@ -17,7 +17,7 @@ import { HeartbeatsService } from './heartbeats.service';
 
 type BotJob = CustomJob<JobData<unknown, BotsAttemptedState>>;
 
-// Selects bots for jobs, and remembers when they were used and which are rate limited for which kind of job
+// Selects bots for jobs. Turns and rate limits are saved for each kind of job
 @Injectable()
 export class BotSelectorService {
   private readonly redis = this.redisService.getOrThrow();
@@ -82,10 +82,8 @@ export class BotSelectorService {
     return bot;
   }
 
-  // Call this when the selected bot loaded what the job asked for
-  async handleSuccess(job: BotJob): Promise<void> {
-    const bot: Bot = this.cls.get('selectedBot');
-    await this.rateLimits.reset(this.getGroupKey(job, bot));
+  async handleSuccess(job: BotJob, bot: Bot): Promise<void> {
+    await this.rateLimits.resetCount(this.getGroupKey(job, bot));
   }
 
   async handleError(job: BotJob, err: unknown): Promise<void> {
