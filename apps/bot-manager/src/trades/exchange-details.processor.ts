@@ -35,7 +35,12 @@ export class ExchangeDetailsProcessor extends CustomWorkerHost<ExchangeDetailsJo
     const { offer } = job.data.options;
     const steamid = new SteamID(job.data.bot);
 
-    const bot = await this.heartbeatsService.getBot(steamid);
+    const bot = await this.heartbeatsService.getBot(steamid).catch((err) =>
+      // The partner can also be one of our bots
+      this.heartbeatsService.getBot(new SteamID(offer.partner)).catch(() => {
+        throw err;
+      }),
+    );
 
     const details = await this.tradesService.getExchangeDetails(
       bot,
@@ -43,11 +48,32 @@ export class ExchangeDetailsProcessor extends CustomWorkerHost<ExchangeDetailsJo
       true,
     );
 
+    if (bot.steamid64 !== job.data.bot) {
+      // The offer is from the other side of the trade
+      const { sentItems, receivedItems } = details;
+      details.sentItems = receivedItems;
+      details.receivedItems = sentItems;
+    }
+
     await this.eventsService.publish(
       EXCHANGE_DETAILS_EVENT,
       { offer, details } satisfies ExchangeDetailsEvent['data'],
       steamid,
     );
+  }
+
+  protected override async isBotOffline(
+    steamid: SteamID,
+    job: Job<ExchangeDetailsJobData>,
+  ): Promise<boolean> {
+    if (!(await super.isBotOffline(steamid, job))) {
+      return false;
+    }
+
+    const partner = await this.heartbeatsService.getCachedBot(
+      new SteamID(job.data.options.offer.partner),
+    );
+    return partner?.running !== true;
   }
 
   async onJobFailed(

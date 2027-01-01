@@ -133,7 +133,12 @@ export abstract class CustomWorkerHost<
   }
 
   // Only processors marked with @DelaysOfflineBotJobs() are also woken up again
-  private isBotOffline(steamid: SteamID): Promise<boolean> {
+  // Override it if another bot can also do the job
+  protected isBotOffline(
+    steamid: SteamID,
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    job: CustomJob<DataType, ReturnType, NameType>,
+  ): Promise<boolean> {
     if (!this.delaysOfflineBotJobs() || this.botStatus === undefined) {
       return Promise.resolve(false);
     }
@@ -165,7 +170,7 @@ export abstract class CustomWorkerHost<
     if (
       bot !== undefined &&
       token !== undefined &&
-      (await this.isBotOffline(new SteamID(bot)))
+      (await this.isBotOffline(new SteamID(bot), job))
     ) {
       const remaining = job.timestamp + maxTime - Date.now();
       const first = await delayJobForOfflineBot(

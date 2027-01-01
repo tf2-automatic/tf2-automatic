@@ -52,4 +52,6 @@ export interface EnqueueOptions {
   retry?: RetryOptions;
   bot?: string;
   delay?: number;
+  // Milliseconds in which a job with the same ID is not added again, also if it is done
+  deduplicationTtl?: number;
 }
