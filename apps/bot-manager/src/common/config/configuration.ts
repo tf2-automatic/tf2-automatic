@@ -50,7 +50,7 @@ export default (): Config => {
         maxBackoff: getEnvWithDefault(
           'INVENTORY_RATE_LIMIT_MAX_BACKOFF',
           'integer',
-          180000,
+          300000,
         ),
       },
       escrow: {

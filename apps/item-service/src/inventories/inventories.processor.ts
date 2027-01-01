@@ -29,8 +29,8 @@ type InventoryJobData = JobData<InventoryJobOptions>;
   },
 })
 export class InventoriesProcessor extends CustomWorkerHost<InventoryJobData> {
-  // Must be longer than the 4 minute job in bot-manager, plus a 1 minute backoff and a 10 second wait
-  protected override readonly defaultMaxTime = 5.5 * 60 * 1000;
+  // Must be longer than the 10 minute job in bot-manager, plus a 1 minute backoff and a 10 second wait
+  protected override readonly defaultMaxTime = 11.5 * 60 * 1000;
 
   constructor(
     private readonly inventoriesService: InventoriesService,

@@ -341,6 +341,22 @@ describe('BotSelectorService', () => {
     });
   });
 
+  it('keeps inventory jobs that wait for the longest default pause', async () => {
+    running = [A];
+    limits.set('rate-limit:inventories:load:group:a', 300000);
+    const processor = new InventoriesProcessor(
+      {} as never,
+      selector,
+      { publish } as never,
+      cls,
+    );
+    jest.spyOn(processor.logger, 'warn').mockImplementation();
+
+    await expect(
+      processor.process(makeJob('inventories', 'load'), 'token'),
+    ).rejects.toBeInstanceOf(DelayedError);
+  });
+
   it('makes jobs wait longer than the group by a random time', async () => {
     running = [A];
     limits.set('rate-limit:escrow:load:group:a', 30000);
