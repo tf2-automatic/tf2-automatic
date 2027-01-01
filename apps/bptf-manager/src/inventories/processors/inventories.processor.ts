@@ -60,17 +60,6 @@ export class InventoriesProcessor extends AccountWorkerHost {
     );
   }
 
-  @OnWorkerEvent('error')
-  onError(err: Error): void {
-    this.logger.error('Error in worker');
-    console.error(err);
-  }
-
-  @OnWorkerEvent('failed')
-  onFailed(job: Job<InventoriesJobData>, err: Error): void {
-    this.logger.warn(`Failed to request inventory refresh: ${err.message}`);
-  }
-
   @OnWorkerEvent('completed')
   onCompleted(job: Job<InventoriesJobData, InventoriesJobResult>): void {
     if (job.returnvalue.done && !job.returnvalue.cancelled) {

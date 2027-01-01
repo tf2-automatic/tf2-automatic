@@ -49,17 +49,6 @@ export class RegisterAgentsProcessor extends AccountWorkerHost {
     await this.agentsService.registerAgent(token, agent.userAgent ?? undefined);
   }
 
-  @OnWorkerEvent('error')
-  onError(err: Error): void {
-    this.logger.error('Error in worker');
-    console.error(err);
-  }
-
-  @OnWorkerEvent('failed')
-  onFailed(job: Job, err: Error): void {
-    this.logger.warn(`Failed to register agent: ${err.message}`);
-  }
-
   @OnWorkerEvent('completed')
   onCompleted(job: Job): void {
     const steamid = new SteamID(job.data.steamid64);

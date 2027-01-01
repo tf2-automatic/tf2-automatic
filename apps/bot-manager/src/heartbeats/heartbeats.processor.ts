@@ -1,4 +1,4 @@
-import { OnWorkerEvent, Processor, WorkerHost } from '@nestjs/bullmq';
+import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Logger } from '@nestjs/common';
 import { Job } from 'bullmq';
 import {
@@ -57,16 +57,5 @@ export class HeartbeatsProcessor extends WorkerHost {
 
       throw err;
     }
-  }
-
-  @OnWorkerEvent('error')
-  onError(err: Error): void {
-    this.logger.error('Error in worker');
-    console.error(err);
-  }
-
-  @OnWorkerEvent('failed')
-  onFailed(job: Job<HeartbeatsQueue>, err: Error): void {
-    this.logger.warn(`Failed job ${job.id}: ${err.message}`);
   }
 }

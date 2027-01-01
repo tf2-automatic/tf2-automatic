@@ -246,6 +246,7 @@ export abstract class CustomWorkerHost<
           const failure = new UnrecoverableError(
             'Job is too old to be retried',
           );
+          failure.cause = err;
 
           await this.jobFailed(job, failure);
 
@@ -271,24 +272,6 @@ export abstract class CustomWorkerHost<
       this.logger.error('Error in onJobFailed handler');
       console.error(hookErr);
     });
-  }
-
-  @OnWorkerEvent('error')
-  private onError(err: Error): void {
-    this.logger.error('Error in worker');
-    console.error(err);
-  }
-
-  @OnWorkerEvent('failed')
-  private onFailed(job: Job, err: Error): void {
-    this.logger.warn(`Failed job ${job.id}: ${err.message}`);
-    if (isAxiosError(err)) {
-      if (err.response !== undefined) {
-        console.log(err.response.data);
-      }
-    } else if (err instanceof HttpException) {
-      console.log(err);
-    }
   }
 
   @OnWorkerEvent('completed')

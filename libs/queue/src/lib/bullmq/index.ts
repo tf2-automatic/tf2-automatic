@@ -10,3 +10,4 @@ export * from './rate-limits';
 export * from './get-jobs';
 export * from './offline-bots';
 export * from './offline-bot-jobs.service';
+export * from './worker-logger.module';

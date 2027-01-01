@@ -299,4 +299,14 @@ describe('CustomWorkerHost', () => {
 
     await expect(processor.process(job, 'token')).resolves.toBe('ok');
   });
+
+  it('keeps the original error of a job that is too old to be retried', async () => {
+    const err = new TypeError('x is undefined');
+    const job = makeJob({ timestamp: Date.now() - 110000, attemptsMade: 10 });
+
+    await expect(new TestProcessor(err).process(job)).rejects.toMatchObject({
+      message: 'Job is too old to be retried',
+      cause: err,
+    });
+  });
 });

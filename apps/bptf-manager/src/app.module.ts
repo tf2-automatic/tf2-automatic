@@ -8,6 +8,7 @@ import { ListingsModule } from './listings/listings.module';
 import { InventoriesModule } from './inventories/inventories.module';
 import { TokensModule } from './tokens/tokens.module';
 import { BullModule } from '@nestjs/bullmq';
+import { WorkerLoggerModule } from '@tf2-automatic/queue';
 import { AgentsModule } from './agents/agents.module';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { NotificationsModule } from './notifications/notifications.module';
@@ -38,6 +39,8 @@ import { ClsModule } from 'nestjs-cls';
       },
     }),
     BullModule.forRootAsync({
+      // WorkerLoggerModule creates the workers
+      extraOptions: { manualRegistration: true },
       inject: [ConfigService],
       useFactory: (configService: ConfigService<Config>) => {
         const redisConfig = configService.getOrThrow<Redis.Config>('redis');
@@ -50,6 +53,7 @@ import { ClsModule } from 'nestjs-cls';
         };
       },
     }),
+    WorkerLoggerModule,
     PrometheusModule.register(),
     EventEmitterModule.forRoot(),
     ClsModule.forRoot({

@@ -1,4 +1,4 @@
-import { OnWorkerEvent, Processor } from '@nestjs/bullmq';
+import { Processor } from '@nestjs/bullmq';
 import { ClsService } from 'nestjs-cls';
 import { AccountWorkerHost } from '../../common/account-worker-host';
 import { bullWorkerSettings } from '@tf2-automatic/queue';
@@ -48,16 +48,5 @@ export class EnqueueInventoriesProcessor extends AccountWorkerHost {
     }
 
     return result;
-  }
-
-  @OnWorkerEvent('error')
-  onError(err: Error): void {
-    this.logger.error('Error in worker');
-    console.error(err);
-  }
-
-  @OnWorkerEvent('failed')
-  onFailed(job: Job<EnqueueJobData>, err: Error): void {
-    this.logger.warn(`Failed to schedule inventory refresh: ${err.message}`);
   }
 }
