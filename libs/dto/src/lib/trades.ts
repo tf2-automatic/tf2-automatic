@@ -35,7 +35,7 @@ import {
   ValidatorConstraint,
   ValidatorConstraintInterface,
 } from 'class-validator';
-import { QueueRetryDto } from './misc';
+import { MAX_JOB_PRIORITY, QueueRetryDto } from './misc';
 import { IsBigIntGreaterThan } from './common';
 
 export class AssetDto implements Asset {
@@ -260,14 +260,14 @@ export class TradeQueueJobDto implements QueueTrade {
 
   @ApiProperty({
     description:
-      'The priority of the job. The closter to 1 the higher the priority.',
+      'The priority of the job. The closer to 1 the higher the priority. Jobs without a priority run before all jobs with a priority.',
     example: 1,
     required: false,
   })
   @IsOptional()
   @IsInt()
   @Min(1)
-  @Max(Number.MAX_SAFE_INTEGER)
+  @Max(MAX_JOB_PRIORITY)
   priority?: number;
 
   @ApiProperty({

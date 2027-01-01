@@ -2,6 +2,9 @@ import { ApiProperty } from '@nestjs/swagger';
 import { RetryOptions } from '@tf2-automatic/common-data';
 import { IsEnum, IsInt, IsNumber, IsOptional, Max, Min } from 'class-validator';
 
+// Same as PRIORITY_LIMIT in BullMQ, which rejects a higher value
+export const MAX_JOB_PRIORITY = 2 ** 21 - 1;
+
 export class QueueRetryDto implements RetryOptions {
   @ApiProperty({
     description: 'The retry strategy to use',
