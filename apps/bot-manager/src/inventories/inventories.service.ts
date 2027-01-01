@@ -32,7 +32,6 @@ import { NestEventsService } from '@tf2-automatic/nestjs-events';
 import { EnqueueInventoryDto } from '@tf2-automatic/dto';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
-import { pack, unpack } from 'msgpackr';
 import { ClsService } from 'nestjs-cls';
 import { CustomJob, QueueManagerWithEvents } from '@tf2-automatic/queue';
 import { InventoryIdentifier, InventoryJobData } from './inventories.types';
@@ -202,11 +201,11 @@ export class InventoriesService
     assetids: string[],
   ) {
     assetids.forEach((assetid) => {
-      const key = pack({
+      const key = JSON.stringify({
         steamid64: steamid.getSteamID64(),
         appid: appid,
         contextid: contextid,
-      } satisfies InventoryIdentifier).toString('base64');
+      } satisfies InventoryIdentifier);
 
       result[key] = result[key] ?? [];
       result[key].push(assetid);
@@ -219,11 +218,11 @@ export class InventoriesService
     items: Item[],
   ) {
     items.reduce((acc, cur) => {
-      const key = pack({
+      const key = JSON.stringify({
         steamid64: steamid.getSteamID64(),
         appid: cur.appid,
         contextid: cur.contextid,
-      } satisfies InventoryIdentifier).toString('base64');
+      } satisfies InventoryIdentifier);
 
       acc[key] = acc[key] ?? [];
       acc[key].push(cur);
@@ -332,7 +331,7 @@ export class InventoriesService
     inventories.forEach((inventory) => {
       promises.push(
         this.inventoryCacheService.updateInventory(
-          unpack(Buffer.from(inventory, 'base64')) as InventoryIdentifier,
+          JSON.parse(inventory) as InventoryIdentifier,
           lost[inventory] ?? [],
           gained[inventory] ?? [],
           reason,
