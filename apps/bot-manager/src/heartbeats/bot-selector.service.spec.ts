@@ -193,7 +193,7 @@ describe('BotSelectorService', () => {
       const waits: number[] = [];
       const limitAndSaveWait = async (bot: string) => {
         await limit(bot, 25);
-        waits.push(...limits.values());
+        waits.push(limits.get(`rate-limit:${queue}:load:group:`) as number);
         limits.clear();
       };
 
@@ -203,6 +203,17 @@ describe('BotSelectorService', () => {
       await limitAndSaveWait(A);
 
       expect(waits).toEqual([30000, 60000, 30000]);
+    });
+
+    it('skips a bot that asked for a longer wait than its group', async () => {
+      groups = {};
+      await limit(A, 50);
+      limits.delete(`rate-limit:${queue}:load:group:`);
+
+      await run();
+      await run();
+
+      expect(usedBots()).toEqual([A, B, B]);
     });
 
     it('fails without running bots', async () => {
@@ -279,7 +290,10 @@ describe('BotSelectorService', () => {
 
       await expect(run()).rejects.toThrow('Slow down');
       expect(usedBots()).toEqual([A, B]);
-      expect([...limits.keys()]).toEqual([`rate-limit:inventories:load:b`]);
+      expect([...limits.keys()]).toEqual([
+        'rate-limit:inventories:load:group:b',
+        `rate-limit:inventories:load:bot:${B}`,
+      ]);
     });
 
     it('does not try a friend bot after other errors', async () => {
@@ -308,7 +322,7 @@ describe('BotSelectorService', () => {
     it('waits when the friend bot is rate limited', async () => {
       friends = [B];
       running = [A];
-      limits.set(`rate-limit:inventories:load:b`, 30000);
+      limits.set('rate-limit:inventories:load:group:b', 30000);
 
       await expect(run()).rejects.toBeInstanceOf(DelayedError);
       expect(usedBots()).toEqual([A]);

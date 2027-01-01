@@ -56,8 +56,11 @@ export class BotSelectorService {
 
   private async selectAvailableBot(job: BotJob, bots: Bot[]): Promise<Bot> {
     const remaining = await Promise.all(
-      bots.map((bot) =>
-        this.rateLimits.getRemaining(this.getRateLimitKey(job, bot)),
+      bots.map(async (bot) =>
+        Math.max(
+          await this.rateLimits.getRemaining(this.getGroupKey(job, bot)),
+          await this.rateLimits.getRemaining(this.getBotKey(job, bot)),
+        ),
       ),
     );
 
@@ -74,26 +77,40 @@ export class BotSelectorService {
 
     // Saved before the bot is used, so that a bot that fails also has to wait for its turn
     await this.redis.hset(this.getLastUsedKey(job), bot.steamid64, Date.now());
-    this.cls.set('rateLimitKey', this.getRateLimitKey(job, bot));
+    this.cls.set('selectedBot', bot);
 
     return bot;
   }
 
   // Call this when the selected bot loaded what the job asked for
-  async handleSuccess(): Promise<void> {
-    await this.rateLimits.reset(this.cls.get('rateLimitKey'));
+  async handleSuccess(job: BotJob): Promise<void> {
+    const bot: Bot = this.cls.get('selectedBot');
+    await this.rateLimits.reset(this.getGroupKey(job, bot));
   }
 
   async handleError(job: BotJob, err: unknown): Promise<void> {
     await botAttemptErrorHandler(this.cls, err, job);
-    await this.rateLimits.saveFromError(this.cls.get('rateLimitKey'), err);
+
+    // Not set if the job failed before a bot was selected
+    const bot: Bot | undefined = this.cls.get('selectedBot');
+    if (bot !== undefined) {
+      await this.rateLimits.saveFromError(
+        this.getGroupKey(job, bot),
+        this.getBotKey(job, bot),
+        err,
+      );
+    }
   }
 
   private getLastUsedKey(job: BotJob): string {
     return `bot-last-used:${job.queueName}:${job.data.type}`;
   }
 
-  private getRateLimitKey(job: BotJob, bot: Bot): string {
-    return `${job.queueName}:${job.data.type}:${getGroup(bot)}`;
+  private getGroupKey(job: BotJob, bot: Bot): string {
+    return `${job.queueName}:${job.data.type}:group:${getGroup(bot)}`;
+  }
+
+  private getBotKey(job: BotJob, bot: Bot): string {
+    return `${job.queueName}:${job.data.type}:bot:${bot.steamid64}`;
   }
 }

@@ -11,8 +11,12 @@ const COUNT_EXPIRE = 600;
 export class RateLimits {
   constructor(private readonly redis: Redis) {}
 
-  // Saves the limit if the error is a 429 response with a Retry-After header in seconds
-  async saveFromError(key: string, err: unknown): Promise<void> {
+  // After a 429, the group waits a fixed time and the bot waits as long as its Retry-After header says
+  async saveFromError(
+    groupKey: string,
+    botKey: string,
+    err: unknown,
+  ): Promise<void> {
     if (!isAxiosError(err) || err.response?.status !== 429) {
       return;
     }
@@ -22,12 +26,12 @@ export class RateLimits {
       return;
     }
 
-    const count = await this.redis.incr(this.getCountKey(key));
-    await this.redis.expire(this.getCountKey(key), COUNT_EXPIRE);
+    const count = await this.redis.incr(this.getCountKey(groupKey));
+    await this.redis.expire(this.getCountKey(groupKey), COUNT_EXPIRE);
 
     const wait = count === 1 ? FIRST_WAIT : NEXT_WAIT;
-    // The response can ask for a longer wait
-    await this.redis.set(this.getKey(key), 1, 'EX', Math.max(wait, retryAfter));
+    await this.redis.set(this.getKey(groupKey), 1, 'EX', wait);
+    await this.redis.set(this.getKey(botKey), 1, 'EX', retryAfter);
   }
 
   // The next 429 is the first in a row again

@@ -26,23 +26,26 @@ describe('RateLimits', () => {
   beforeEach(() => jest.resetAllMocks());
 
   it.each([
-    // 429s in a row, Retry-After, wait
-    [1, 25, 30],
-    [2, 25, 60],
-    [1, 50, 50],
+    [1, 30],
+    [2, 60],
+    [3, 60],
   ])(
-    'after %i in a row with a header of %i, waits %i seconds',
-    async (count, retryAfter, wait) => {
+    'after %i in a row, the group waits %i seconds and the bot what it asked for',
+    async (count, wait) => {
       redis.incr.mockResolvedValue(count);
 
       await rateLimits.saveFromError(
-        'a',
-        httpError(429, { 'retry-after': `${retryAfter}` }),
+        'group',
+        'bot',
+        httpError(429, { 'retry-after': '50' }),
       );
 
-      expect(redis.incr).toHaveBeenCalledWith('rate-limit-count:a');
-      expect(redis.expire).toHaveBeenCalledWith('rate-limit-count:a', 600);
-      expect(redis.set).toHaveBeenCalledWith('rate-limit:a', 1, 'EX', wait);
+      expect(redis.incr).toHaveBeenCalledWith('rate-limit-count:group');
+      expect(redis.expire).toHaveBeenCalledWith('rate-limit-count:group', 600);
+      expect(redis.set.mock.calls).toEqual([
+        ['rate-limit:group', 1, 'EX', wait],
+        ['rate-limit:bot', 1, 'EX', 50],
+      ]);
     },
   );
 
@@ -54,7 +57,7 @@ describe('RateLimits', () => {
     ['a request without a response', new AxiosError('Timeout')],
     ['another error', new Error('Boom')],
   ])('ignores %s', async (_, err) => {
-    await rateLimits.saveFromError('a', err);
+    await rateLimits.saveFromError('group', 'bot', err);
 
     expect(redis.set).not.toHaveBeenCalled();
     expect(redis.incr).not.toHaveBeenCalled();
