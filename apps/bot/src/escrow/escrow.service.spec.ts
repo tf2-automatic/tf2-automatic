@@ -111,9 +111,12 @@ describe('EscrowService', () => {
     respond({});
     getUserDetails.mockResolvedValue({ me, them });
 
-    await expect(service.getEscrowDuration(steamid, 'token')).rejects.toThrow(
-      'Trade offer page is missing a trade hold duration',
-    );
+    await expect(
+      service.getEscrowDuration(steamid, 'token'),
+    ).rejects.toMatchObject({
+      status: 502,
+      message: 'Trade offer page is missing a trade hold duration',
+    });
   });
 
   it('uses the trade offer page when the WebAPI is slow', async () => {
