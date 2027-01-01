@@ -1,4 +1,5 @@
 import {
+  BadGatewayException,
   BadRequestException,
   HttpException,
   HttpStatus,
@@ -136,7 +137,15 @@ export class EscrowService {
     try {
       const { me, them } = await this.tradesService.getUserDetails(offer);
       this.pageLimit.succeeded();
-      return Math.max(me.escrowDays, them.escrowDays);
+
+      const days = Math.max(me.escrowDays, them.escrowDays);
+      if (!Number.isFinite(days)) {
+        throw new BadGatewayException(
+          'Trade offer page is missing a trade hold duration',
+        );
+      }
+
+      return days;
     } catch (err) {
       // Steam answered, but the answer is about the user
       if (
