@@ -85,6 +85,7 @@ describe('BotSelectorService', () => {
             counts.set(key, (counts.get(key) ?? 0) + 1);
             return counts.get(key);
           },
+          expire: async () => 1,
           del: async (key: string) => counts.delete(key),
           hset: async (key: string, field: string, value: number) => {
             lastUsed[key] = { ...lastUsed[key], [field]: `${value}` };
@@ -187,7 +188,7 @@ describe('BotSelectorService', () => {
       expect(usedBots()).toEqual([A, B, A, C, A, D]);
     });
 
-    it('waits longer after each 429 in the group, until a bot succeeds', async () => {
+    it('waits longer after a second 429 in the group, until a bot succeeds', async () => {
       groups = {};
       const waits: number[] = [];
       const limitAndSaveWait = async (bot: string) => {

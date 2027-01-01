@@ -18,6 +18,7 @@ describe('RateLimits', () => {
     set: jest.fn(),
     pttl: jest.fn(),
     incr: jest.fn(),
+    expire: jest.fn(),
     del: jest.fn(),
   };
   const rateLimits = new RateLimits(redis as never);
@@ -28,7 +29,6 @@ describe('RateLimits', () => {
     // 429s in a row, Retry-After, wait
     [1, 25, 30],
     [2, 25, 60],
-    [10, 25, 60],
     [1, 50, 50],
   ])(
     'after %i in a row with a header of %i, waits %i seconds',
@@ -41,6 +41,7 @@ describe('RateLimits', () => {
       );
 
       expect(redis.incr).toHaveBeenCalledWith('rate-limit-count:a');
+      expect(redis.expire).toHaveBeenCalledWith('rate-limit-count:a', 600);
       expect(redis.set).toHaveBeenCalledWith('rate-limit:a', 1, 'EX', wait);
     },
   );

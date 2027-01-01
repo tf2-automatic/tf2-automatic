@@ -1,10 +1,11 @@
 import { isAxiosError } from 'axios';
 import type { Redis } from 'ioredis';
-import { calculateBackoff } from '@tf2-automatic/utils';
 
-// Wait after the first 429. It doubles for each 429 in a row, up to the maximum
-const FIRST_WAIT_MS = 30000;
-const MAX_WAIT_MS = 60000;
+// Seconds to wait after the first 429, and after the next ones in a row
+const FIRST_WAIT = 30;
+const NEXT_WAIT = 60;
+// Seconds until an old 429 no longer counts
+const COUNT_EXPIRE = 600;
 
 // Remembers rate limits in Redis. The key says what is limited, for example an endpoint of a service
 export class RateLimits {
@@ -22,11 +23,10 @@ export class RateLimits {
     }
 
     const count = await this.redis.incr(this.getCountKey(key));
-    const wait =
-      calculateBackoff(count, 'exponential', FIRST_WAIT_MS, MAX_WAIT_MS, 0) /
-      1000;
+    await this.redis.expire(this.getCountKey(key), COUNT_EXPIRE);
 
-    // The header can be longer, because whoever sent it can have a limit that we do not know about
+    const wait = count === 1 ? FIRST_WAIT : NEXT_WAIT;
+    // The response can ask for a longer wait
     await this.redis.set(this.getKey(key), 1, 'EX', Math.max(wait, retryAfter));
   }
 
