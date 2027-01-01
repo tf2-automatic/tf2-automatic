@@ -256,6 +256,22 @@ describe('BotSelectorService', () => {
       });
     });
 
+    it('starts with the first wait again after a private inventory', async () => {
+      const key = 'rate-limit:inventories:load:group:a';
+      const limitA = async () => {
+        request.mockRejectedValueOnce(rateLimited({ 'retry-after': '30' }));
+        await expect(run(A)).rejects.toThrow();
+        const wait = limits.get(key);
+        limits.clear();
+        return wait;
+      };
+
+      expect(await limitA()).toBe(30000);
+      expect(await limitA()).toBe(60000);
+      await expect(run(A)).rejects.toThrow('Inventory is private');
+      expect(await limitA()).toBe(30000);
+    });
+
     it('tries a friend bot when another bot can not see the inventory', async () => {
       friends = [B];
 

@@ -23,14 +23,16 @@ type InventoryJobData = JobData<InventoryJobOptions>;
 
 @Processor('inventories', {
   settings: bullWorkerSettings,
+  // A job waits up to 10 seconds for the bot-manager, and must not block the other jobs
+  concurrency: 10,
   limiter: {
     max: 1,
     duration: 1000,
   },
 })
 export class InventoriesProcessor extends CustomWorkerHost<InventoryJobData> {
-  // Must be longer than the 10 minute job in bot-manager, plus a 1 minute backoff and a 10 second wait
-  protected override readonly defaultMaxTime = 11.5 * 60 * 1000;
+  // Longer than the inventory jobs in the bot-manager, because this job waits for them
+  protected override readonly defaultMaxTime = 15 * 60 * 1000;
 
   constructor(
     private readonly inventoriesService: InventoriesService,

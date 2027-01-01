@@ -13,9 +13,9 @@ const rules = {
   INVENTORY_RATE_LIMIT_MAX_BACKOFF: Joi.number()
     .integer()
     .optional()
-    .min(10000),
+    .min(60000),
   ESCROW_RATE_LIMIT_BACKOFF: Joi.number().integer().optional().min(10000),
-  ESCROW_RATE_LIMIT_MAX_BACKOFF: Joi.number().integer().optional().min(10000),
+  ESCROW_RATE_LIMIT_MAX_BACKOFF: Joi.number().integer().optional().min(60000),
 };
 
 const validation = Joi.object(rules);
