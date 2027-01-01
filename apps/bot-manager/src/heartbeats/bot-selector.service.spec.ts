@@ -121,7 +121,8 @@ describe('BotSelectorService', () => {
       'inventories',
       () =>
         new InventoriesProcessor(
-          { getInventoryFromBot: request, saveInventory: jest.fn() } as never,
+          { getInventoryFromBot: request } as never,
+          { saveInventory: jest.fn() } as never,
           selector,
           { publish } as never,
           cls,
@@ -250,7 +251,8 @@ describe('BotSelectorService', () => {
 
     const run = (bot?: string) => {
       const processor = new InventoriesProcessor(
-        { getInventoryFromBot: request, saveInventory } as never,
+        { getInventoryFromBot: request } as never,
+        { saveInventory } as never,
         selector,
         { publish } as never,
         cls,
@@ -373,6 +375,7 @@ describe('BotSelectorService', () => {
     running = [A];
     limits.set('rate-limit:inventories:load:group:a', 240000);
     const processor = new InventoriesProcessor(
+      {} as never,
       {} as never,
       selector,
       { publish } as never,

@@ -1,8 +1,6 @@
-import {
-  INVENTORY_EVENTS_EXPIRE_TIME,
-  InventoriesService,
-} from './inventories.service';
-import { pack, unpack } from 'msgpackr';
+import { InventoriesService } from './inventories.service';
+import { InventoryCacheService } from './inventory-cache.service';
+import { pack } from 'msgpackr';
 import SteamID from 'steamid';
 import { mock } from '@tf2-automatic/testing';
 
@@ -39,6 +37,7 @@ type Priv = any;
 
 describe('InventoriesService', () => {
   let service: InventoriesService;
+  let cache: InventoryCacheService;
   let redis: ReturnType<typeof mock.createMemoryRedis>;
   let publishEvent: jest.Mock;
 
@@ -50,12 +49,15 @@ describe('InventoriesService', () => {
   beforeEach(() => {
     redis = mock.createMemoryRedis();
     publishEvent = jest.fn();
-    service = new InventoriesService(
+    cache = new InventoryCacheService(
       { getOrThrow: () => redis.redis } as never,
-      {} as never,
-      {} as never,
-      {} as never,
       { publishEvent } as never,
+    );
+    service = new InventoriesService(
+      {} as never,
+      {} as never,
+      {} as never,
+      cache,
       {} as never,
     );
   });
@@ -103,123 +105,5 @@ describe('InventoriesService', () => {
 
     expect(redis.hashes.get(keyOf(ours))?.has('item:2')).toBe(false);
     expect(redis.hashes.get(keyOf(theirs))?.has('item:3')).toBe(true);
-  });
-
-  describe('trades during a load', () => {
-    // We receive item 1 from the partner, and it gets asset id 2
-    const receive = () =>
-      (service as Priv).handleAddInventoryItems(
-        exchangeEvent({ receivedItems: [{ ...item('1'), new_assetid: '2' }] }),
-      );
-    const lose = (assetid: string) =>
-      (service as Priv).handleItemLost({
-        metadata: { steamid64: ours },
-        data: { id: assetid },
-      });
-    const load = (items: object[], timestamp = now, steamid64 = ours) =>
-      service.saveInventory(new SteamID(steamid64), 440, '2', {
-        timestamp,
-        bot: ours,
-        error: null,
-        result: items as never,
-      });
-    const cached = (steamid64 = ours) =>
-      [...(redis.hashes.get(keyOf(steamid64))?.keys() ?? [])]
-        .filter((field) => field.startsWith('item:'))
-        .map((field) => field.slice('item:'.length));
-
-    it('removes items that were lost before the load finished', async () => {
-      await lose('1');
-      await load([item('1'), item('3')]);
-
-      expect(cached()).toEqual(['3']);
-      expect(publishEvent.mock.calls[0][2]).toMatchObject({ itemCount: 1 });
-    });
-
-    it('keeps items from Steam that were lost before the load started', async () => {
-      await lose('1');
-      await load([item('1')], now + 60);
-
-      expect(cached()).toEqual(['1']);
-    });
-
-    it('adds items that were gained after the load started', async () => {
-      await receive();
-      await load([item('3')]);
-      await load([item('1')], now, theirs);
-
-      expect(cached().sort()).toEqual(['2', '3']);
-      expect(cached(theirs)).toEqual([]);
-    });
-
-    it('does not add items that were gained before the load started', async () => {
-      await receive();
-      await load([item('3')], now + 60);
-
-      expect(cached()).toEqual(['3']);
-    });
-
-    it('does not add an item that was gained and lost during the load', async () => {
-      await receive();
-      await lose('2');
-      await load([]);
-
-      expect(cached()).toEqual([]);
-    });
-
-    it('does not add an item that was lost before its details arrived', async () => {
-      await load([]);
-      await lose('2');
-      await receive();
-
-      expect(cached()).toEqual([]);
-
-      await load([]);
-      expect(cached()).toEqual([]);
-    });
-
-    it('keeps the item from Steam if it was also gained', async () => {
-      await receive();
-      await load([{ ...item('2'), pos: 1 }]);
-
-      const saved = redis.hashes.get(keyOf(ours))?.get('item:2') as Buffer;
-      expect(unpack(saved)).toHaveProperty('pos', 1);
-    });
-
-    it('keeps the rest of a stack that was traded', async () => {
-      await lose('1');
-      await load([{ ...item('1'), amount: 5 }]);
-
-      expect(cached()).toEqual(['1']);
-    });
-
-    it('does not change a cached error', async () => {
-      await service.saveInventory(new SteamID(ours), 440, '2', {
-        timestamp: now,
-        bot: ours,
-        error: { statusCode: 401, message: 'Inventory is private' } as never,
-        result: null,
-      });
-
-      await receive();
-
-      expect(redis.hashes.get(keyOf(ours))?.has('error')).toBe(true);
-      expect(cached()).toEqual([]);
-      expect(publishEvent).not.toHaveBeenCalled();
-    });
-
-    it('forgets old events', async () => {
-      jest.useFakeTimers({ now: now * 1000 });
-      try {
-        await lose('1');
-        jest.advanceTimersByTime(INVENTORY_EVENTS_EXPIRE_TIME * 1000);
-        await lose('2');
-      } finally {
-        jest.useRealTimers();
-      }
-
-      await load([item('1'), item('2')]);
-      expect(cached()).toEqual(['1']);
-    });
   });
 });
