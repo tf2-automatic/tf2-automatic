@@ -225,11 +225,13 @@ export class InventoriesService
     items: Item[],
     loadedAt: number,
   ): Promise<Item[]> {
+    // Steam already included older changes
+    const since = loadedAt - TRADE_TIME_MARGIN;
     const [lost, gained] = await Promise.all([
-      this.getLostAssetIds(identifier),
+      this.getLostAssetIds(identifier, since),
       this.redis.zrangebyscoreBuffer(
         this.getGainedKey(identifier),
-        loadedAt - TRADE_TIME_MARGIN,
+        since,
         '+inf',
       ),
     ]);
@@ -254,8 +256,15 @@ export class InventoriesService
   // Asset ids are unique, so an item that was lost does not come back
   private async getLostAssetIds(
     identifier: InventoryIdentifier,
+    since: number | '-inf' = '-inf',
   ): Promise<Set<string>> {
-    return new Set(await this.redis.zrange(this.getLostKey(identifier), 0, -1));
+    return new Set(
+      await this.redis.zrangebyscore(
+        this.getLostKey(identifier),
+        since,
+        '+inf',
+      ),
+    );
   }
 
   private saveEvents(

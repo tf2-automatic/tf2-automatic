@@ -55,7 +55,12 @@ describe('createMemoryRedis', () => {
 
     redis.zadd('a', 3, 'three', 1, 'one', 2, 'two');
 
-    expect(await redis.zrange('a')).toEqual(['one', 'two', 'three']);
+    expect(await redis.zrangebyscore('a', '-inf')).toEqual([
+      'one',
+      'two',
+      'three',
+    ]);
+    expect(await redis.zrangebyscore('a', 2)).toEqual(['two', 'three']);
     expect(await redis.zrangebyscoreBuffer('a', 2)).toEqual([
       Buffer.from('two'),
       Buffer.from('three'),
@@ -63,7 +68,7 @@ describe('createMemoryRedis', () => {
 
     redis.zremrangebyscore('a', '-inf', 2);
 
-    expect(await redis.zrange('a')).toEqual(['three']);
+    expect(await redis.zrangebyscore('a', '-inf')).toEqual(['three']);
 
     redis.zremrangebyscore('a', '-inf', 3);
 

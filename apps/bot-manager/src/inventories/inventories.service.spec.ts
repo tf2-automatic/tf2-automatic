@@ -150,6 +150,13 @@ describe('InventoriesService', () => {
       expect(publishEvent.mock.calls[0][2]).toMatchObject({ itemCount: 1 });
     });
 
+    it('keeps items that Steam still returns long after they were lost', async () => {
+      await lose('1');
+      await load([item('1')], now + 2 * TRADE_TIME_MARGIN);
+
+      expect(cached()).toEqual(['1']);
+    });
+
     it('adds items that were gained after the load started', async () => {
       await receive();
       await load([item('3')]);

@@ -97,11 +97,11 @@ export function createMemoryRedis(keyPrefix = '') {
     // -1 for existing keys because expiry is not tracked
     ttl: async (key: string) => (has(key) ? -1 : -2),
     // Returns all members
-    zrange: async (key: string) =>
-      (sortedSets.get(keyPrefix + key) ?? []).map(({ member }) =>
-        member.toString(),
-      ),
     // Only supports +inf as the maximum
+    zrangebyscore: async (key: string, min: number | '-inf') =>
+      (sortedSets.get(keyPrefix + key) ?? [])
+        .filter(({ score }) => min === '-inf' || score >= min)
+        .map(({ member }) => member.toString()),
     zrangebyscoreBuffer: async (key: string, min: number) =>
       (sortedSets.get(keyPrefix + key) ?? [])
         .filter(({ score }) => score >= min)
