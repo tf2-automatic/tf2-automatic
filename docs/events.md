@@ -218,7 +218,7 @@ Event made when a job to load an inventory fails and will not be tried again.
 
 ### inventories.changed (bot-manager)
 
-Event made when items are added to or removed from a cached inventory.
+Event made when items are added to or removed from a cached inventory. If an error was cached instead of an inventory, it is removed from the cache when items are added, so that the next request loads the inventory.
 
 `INVENTORY_CHANGED_EVENT`
 

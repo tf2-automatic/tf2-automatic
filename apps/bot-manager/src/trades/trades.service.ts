@@ -374,7 +374,7 @@ export class TradesService implements OnApplicationBootstrap {
       { offer },
       {
         bot: event.metadata.steamid64,
-        // Late details could re-add items that are gone from a reloaded inventory
+        // Must be shorter than INVENTORY_EVENTS_EXPIRE_TIME, so that lost items are not added back
         retry: { maxTime: INVENTORY_EXPIRE_TIME * 1000, maxDelay: 60000 },
       },
     );

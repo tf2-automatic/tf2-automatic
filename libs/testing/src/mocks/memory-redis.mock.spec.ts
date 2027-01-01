@@ -49,4 +49,24 @@ describe('createMemoryRedis', () => {
     expect(await redis.ttl('a')).toBe(-1);
     expect(await redis.ttl('missing')).toBe(-2);
   });
+
+  it('reads and trims sorted sets by score', async () => {
+    const { redis } = createMemoryRedis();
+
+    redis.zadd('a', 3, 'three', 1, 'one', 2, 'two');
+
+    expect(await redis.zrange('a')).toEqual(['one', 'two', 'three']);
+    expect(await redis.zrangebyscoreBuffer('a', 2)).toEqual([
+      Buffer.from('two'),
+      Buffer.from('three'),
+    ]);
+
+    redis.zremrangebyscore('a', '-inf', 2);
+
+    expect(await redis.zrange('a')).toEqual(['three']);
+
+    redis.zremrangebyscore('a', '-inf', 3);
+
+    expect(await redis.exists('a')).toBe(0);
+  });
 });

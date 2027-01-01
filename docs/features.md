@@ -40,6 +40,10 @@ The bot-manager updates the inventories that are in its cache, so you do not nee
 - When a trade is accepted, the items are removed from the inventory of the account that sent them and added to the inventory of the account that received them. If the trade is rolled back, the items are moved back.
 - When a bot loses a TF2 item in another way, for example because the item was used, it is removed from the inventory of the bot.
 
+If items are traded or lost while an inventory loads, the bot-manager corrects the result when the load is done. Items that already left the inventory are not added back.
+
+The bot-manager only sees the trades of your bots. If an account trades with someone else, its cached inventory does not change until it is loaded again.
+
 When a bot gets a new TF2 item without a trade, the item is not added, because TF2 describes items in a different format than Steam inventories. Because of this, load the inventory again from time to time.
 
 ## Trades
