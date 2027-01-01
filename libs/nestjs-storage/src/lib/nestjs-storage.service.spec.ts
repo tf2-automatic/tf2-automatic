@@ -70,3 +70,25 @@ describe('NestStorageService queued writes', () => {
     expect(write).toHaveBeenLastCalledWith('file', 'new');
   });
 });
+
+describe('NestStorageService failed reads', () => {
+  it('only gives the error of a failed read to the caller', async () => {
+    const service = new NestStorageService({
+      type: 'local',
+      directory: '',
+      readConcurrency: 1,
+      writeConcurrency: 1,
+    });
+
+    jest
+      .spyOn(service.getEngine(), 'read')
+      .mockRejectedValueOnce(new Error('read failed'))
+      .mockResolvedValue('data');
+
+    await expect(service.read('file')).rejects.toThrow('read failed');
+    // Jest fails the test if a rejection has no handler by now
+    await new Promise((resolve) => setImmediate(resolve));
+
+    await expect(service.read('file')).resolves.toBe('data');
+  });
+});
