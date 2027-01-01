@@ -18,12 +18,15 @@ describe('RateLimits', () => {
     set: jest.fn(),
     pttl: jest.fn(),
     incr: jest.fn(),
-    expire: jest.fn(),
     del: jest.fn(),
   };
   const rateLimits = new RateLimits(redis as never);
 
-  beforeEach(() => jest.resetAllMocks());
+  beforeEach(() => {
+    jest.resetAllMocks();
+    // No jitter
+    jest.spyOn(Math, 'random').mockReturnValue(0);
+  });
 
   it.each([
     [1, 30],
@@ -40,8 +43,7 @@ describe('RateLimits', () => {
         httpError(429, { 'retry-after': '50' }),
       );
 
-      expect(redis.incr).toHaveBeenCalledWith('rate-limit-count:group');
-      expect(redis.expire).toHaveBeenCalledWith('rate-limit-count:group', 600);
+      expect(redis.incr).toHaveBeenCalledWith('rate-limit-attempts:group');
       expect(redis.set.mock.calls).toEqual([
         ['rate-limit:group', 1, 'EX', wait],
         ['rate-limit:bot', 1, 'EX', 50],

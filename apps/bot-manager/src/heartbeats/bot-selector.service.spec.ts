@@ -62,6 +62,8 @@ describe('BotSelectorService', () => {
   beforeEach(() => {
     jest.restoreAllMocks();
     jest.clearAllMocks();
+    // No jitter
+    jest.spyOn(Math, 'random').mockReturnValue(0);
     request.mockReset().mockResolvedValue([]);
     running = [A, B];
     friends = [];
@@ -85,7 +87,6 @@ describe('BotSelectorService', () => {
             counts.set(key, (counts.get(key) ?? 0) + 1);
             return counts.get(key);
           },
-          expire: async () => 1,
           del: async (key: string) => counts.delete(key),
           hset: async (key: string, field: string, value: number) => {
             lastUsed[key] = { ...lastUsed[key], [field]: `${value}` };

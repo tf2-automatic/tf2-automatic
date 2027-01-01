@@ -83,7 +83,7 @@ export class BotSelectorService {
   }
 
   async handleSuccess(job: BotJob, bot: Bot): Promise<void> {
-    await this.rateLimits.resetCount(this.getGroupKey(job, bot));
+    await this.rateLimits.resetAttempts(this.getGroupKey(job, bot));
   }
 
   async handleError(job: BotJob, err: unknown): Promise<void> {

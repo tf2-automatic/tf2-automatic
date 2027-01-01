@@ -1,17 +1,15 @@
 import { isAxiosError } from 'axios';
 import type { Redis } from 'ioredis';
+import { calculateBackoff } from '@tf2-automatic/utils';
 
-// Seconds to wait after the first 429, and after the next ones in a row
-const FIRST_WAIT = 30;
-const NEXT_WAIT = 60;
-// Seconds until an old 429 no longer counts
-const COUNT_EXPIRE = 600;
+// First backoff of a group after a 429
+const RATE_LIMIT_BACKOFF_MS = 30000;
 
 // Remembers rate limits in Redis. The key says what is limited, for example an endpoint of a service
 export class RateLimits {
   constructor(private readonly redis: Redis) {}
 
-  // After a 429, the group waits a fixed time and the bot waits as long as its Retry-After header says
+  // After a 429, the group backs off and the bot waits as long as its Retry-After header says
   async saveFromError(
     groupKey: string,
     botKey: string,
@@ -26,16 +24,17 @@ export class RateLimits {
       return;
     }
 
-    const count = await this.redis.incr(this.getCountKey(groupKey));
-    await this.redis.expire(this.getCountKey(groupKey), COUNT_EXPIRE);
+    const attempts = await this.redis.incr(this.getAttemptsKey(groupKey));
+    const wait = Math.ceil(
+      calculateBackoff(attempts, 'exponential', RATE_LIMIT_BACKOFF_MS) / 1000,
+    );
 
-    const wait = count === 1 ? FIRST_WAIT : NEXT_WAIT;
     await this.redis.set(this.getKey(groupKey), 1, 'EX', wait);
     await this.redis.set(this.getKey(botKey), 1, 'EX', retryAfter);
   }
 
-  async resetCount(groupKey: string): Promise<void> {
-    await this.redis.del(this.getCountKey(groupKey));
+  async resetAttempts(groupKey: string): Promise<void> {
+    await this.redis.del(this.getAttemptsKey(groupKey));
   }
 
   // Milliseconds until the limit ends, or 0 if there is no limit
@@ -47,7 +46,7 @@ export class RateLimits {
     return `rate-limit:${key}`;
   }
 
-  private getCountKey(key: string): string {
-    return `rate-limit-count:${key}`;
+  private getAttemptsKey(key: string): string {
+    return `rate-limit-attempts:${key}`;
   }
 }
