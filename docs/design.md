@@ -6,6 +6,8 @@ This page describes the main design patterns of the system. Some of them affect 
 
 The applications publish an event when something changes. Events are delivered at least once, so your application must be idempotent. For example, if you receive the same accepted offer twice, only handle it once.
 
+If RabbitMQ restarts, it keeps the events that wait in a durable queue. Events in other queues are lost, so use a durable queue.
+
 ## Asynchronous jobs
 
 Loading an inventory or sending a trade can take some time. When you add a job, you get a response before the job is done. The result is published as an event. See [inventories and trades](features.md) for examples.

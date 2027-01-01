@@ -14,7 +14,7 @@ If you use the sample from the [setup](setup.md), these are the addresses:
 
 ## Events
 
-See the [list of events](./events.md). To receive events, create a queue in RabbitMQ, bind it to the exchange of the application, and read the messages from the queue.
+See the [list of events](./events.md). To receive events, create a durable queue in RabbitMQ, bind it to the exchange of the application, and read the messages from the queue.
 
 The [RabbitMQ example](../examples/rabbitmq/) shows how to do this.
 
