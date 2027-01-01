@@ -93,11 +93,6 @@ export class InventoriesProcessor extends CustomWorkerHost<InventoryJobData> {
       return await this.handleJob(job, bot);
     } catch (err) {
       const isPrivate = isAxiosError(err) && err.response?.status === 401;
-      if (isPrivate) {
-        // Steam answered, so the group is not rate limited
-        await this.botSelector.handleSuccess(job, bot);
-      }
-
       if (!isPrivate || job.data.bot) {
         throw err;
       }
@@ -126,14 +121,14 @@ export class InventoriesProcessor extends CustomWorkerHost<InventoryJobData> {
   ): Promise<void> {
     const steamid = new SteamID(job.data.options.steamid64);
 
-    const inventory = await this.inventoriesService.getInventoryFromBot(
-      bot,
-      steamid,
-      job.data.options.appid,
-      job.data.options.contextid,
+    const inventory = await this.botSelector.request(job, bot, () =>
+      this.inventoriesService.getInventoryFromBot(
+        bot,
+        steamid,
+        job.data.options.appid,
+        job.data.options.contextid,
+      ),
     );
-
-    await this.botSelector.handleSuccess(job, bot);
 
     await this.inventoriesService.saveInventory(
       steamid,

@@ -62,14 +62,14 @@ export class EscrowProcessor extends CustomWorkerHost<EscrowJobData> {
 
     this.logger.debug(`Bot ${bot.steamid64} selected`);
 
-    const result = await this.escrowService.getEscrowFromBot(
-      bot,
-      new SteamID(job.data.options.steamid64),
-      job.data.options.token,
-      job.data.options.offerId,
+    const result = await this.botSelector.request(job, bot, () =>
+      this.escrowService.getEscrowFromBot(
+        bot,
+        new SteamID(job.data.options.steamid64),
+        job.data.options.token,
+        job.data.options.offerId,
+      ),
     );
-
-    await this.botSelector.handleSuccess(job, bot);
 
     await this.escrowService.saveEscrow(
       new SteamID(job.data.options.steamid64),

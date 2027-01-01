@@ -12,6 +12,7 @@ import {
   RateLimits,
   selectBot,
 } from '@tf2-automatic/queue';
+import { isAxiosError } from 'axios';
 import { ClsService } from 'nestjs-cls';
 import SteamID from 'steamid';
 import { Config } from '../common/config/configuration';
@@ -86,13 +87,19 @@ export class BotSelectorService {
     return bot;
   }
 
-  async handleSuccess(job: BotJob, bot: Bot): Promise<void> {
-    await this.rateLimits
-      .resetAttempts(this.getGroupKey(job, bot))
-      .catch((err) => {
-        // Only log it, or the job fails although Steam answered
-        this.logger.warn(`Failed to reset the rate limit: ${err.message}`);
-      });
+  // Sends a request to the bot, and resets the rate limit of its group if Steam answered
+  async request<T>(job: BotJob, bot: Bot, send: () => Promise<T>): Promise<T> {
+    try {
+      const result = await send();
+      await this.resetAttempts(job, bot);
+      return result;
+    } catch (err) {
+      // Steam also answered if an inventory is private
+      if (isAxiosError(err) && err.response?.status === 401) {
+        await this.resetAttempts(job, bot);
+      }
+      throw err;
+    }
   }
 
   async handleError(job: BotJob, err: unknown): Promise<void> {
@@ -112,6 +119,15 @@ export class BotSelectorService {
         maxBackoff,
       );
     }
+  }
+
+  private async resetAttempts(job: BotJob, bot: Bot): Promise<void> {
+    await this.rateLimits
+      .resetAttempts(this.getGroupKey(job, bot))
+      .catch((err) => {
+        // Only log it, or the job fails although Steam answered
+        this.logger.warn(`Failed to reset the rate limit: ${err.message}`);
+      });
   }
 
   private getLastUsedKey(job: BotJob): string {
