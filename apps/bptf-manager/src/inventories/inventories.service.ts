@@ -4,10 +4,8 @@ import { Injectable, Logger } from '@nestjs/common';
 import { Job, Queue } from 'bullmq';
 import SteamID from 'steamid';
 import { getJobs } from '@tf2-automatic/queue';
-import {
-  InventoryStatus,
-  RefreshInventoryDto,
-} from '@tf2-automatic/bptf-manager-data';
+import { InventoryStatus } from '@tf2-automatic/bptf-manager-data';
+import { RefreshInventoryDto } from '@tf2-automatic/dto';
 import { firstValueFrom } from 'rxjs';
 import {
   EnqueueJobResult,

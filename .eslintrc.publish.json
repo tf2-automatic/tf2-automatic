@@ -3,13 +3,7 @@
     "@nx/dependency-checks": [
       "error",
       {
-        "ignoredDependencies": [
-          "@tf2-automatic/is-refined-validator",
-          "@tf2-automatic/is-steamid-validator",
-          "@tf2-automatic/queue",
-          "redlock",
-          "@nestjs/swagger"
-        ],
+        "ignoredDependencies": ["@tf2-automatic/queue", "redlock"],
         "includeTransitiveDependencies": false,
         "checkMissingDependencies": true
       }

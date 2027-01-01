@@ -1,14 +1,13 @@
 import { Controller, Get, Param, Post } from '@nestjs/common';
 import { NotificationsService } from './notifications.service';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import { ApiParamSteamID } from '@tf2-automatic/swagger';
+import { ApiParamSteamID, NotificationModel } from '@tf2-automatic/swagger';
 import { ParseSteamIDPipe } from '@tf2-automatic/nestjs-steamid-pipe';
 import SteamID from 'steamid';
 import {
   NOTIFICATIONS_BASE_URL,
   NOTIFICATIONS_PATH,
   NOTIFICATIONS_REFRESH_PATH,
-  NotificationModel,
 } from '@tf2-automatic/bptf-manager-data';
 
 @ApiTags('Notifications')

@@ -1,8 +1,5 @@
 import { RedisService } from '@liaoliaots/nestjs-redis';
-import {
-  DesiredListingDto,
-  RemoveListingDto,
-} from '@tf2-automatic/bptf-manager-data';
+import { DesiredListingDto, RemoveListingDto } from '@tf2-automatic/dto';
 import { ChainableCommander, Redis } from 'ioredis';
 import SteamID from 'steamid';
 import { EventEmitter2 } from '@nestjs/event-emitter';

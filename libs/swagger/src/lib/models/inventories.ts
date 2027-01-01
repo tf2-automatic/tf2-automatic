@@ -9,6 +9,7 @@ import {
   Tag,
 } from '@tf2-automatic/bot-data';
 import { InventoryResponse } from '@tf2-automatic/bot-manager-data';
+import { InventoryStatus } from '@tf2-automatic/bptf-manager-data';
 
 export class AssetModel implements Asset {
   @ApiProperty({
@@ -225,4 +226,41 @@ export class CachedInventoryModel implements InventoryResponse {
     description: 'The items in the inventory',
   })
   items: Inventory;
+}
+
+export class InventoryStatusModel implements InventoryStatus {
+  @ApiProperty({
+    example: Math.floor(Date.now() / 1000),
+    description: 'The current time according to backpack.tf',
+    type: Number,
+  })
+  current_time!: number;
+
+  @ApiProperty({
+    example: Math.floor(Date.now() / 1000),
+    description: 'The last time the status changed',
+    type: Number,
+  })
+  last_update!: number;
+
+  @ApiProperty({
+    example: Math.floor(Date.now() / 1000),
+    description: 'The last time the inventory was refreshed',
+    type: Number,
+  })
+  timestamp!: number;
+
+  @ApiProperty({
+    example: Math.floor(Date.now() / 1000),
+    description: 'The next time the inventory needs to be updated',
+    type: Number,
+  })
+  next_update!: number;
+
+  @ApiProperty({
+    example: 180,
+    description: 'The minimum time in seconds between inventory refreshes',
+    type: Number,
+  })
+  refresh_interval!: number;
 }

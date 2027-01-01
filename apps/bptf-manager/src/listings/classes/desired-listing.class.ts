@@ -1,5 +1,5 @@
+import { AddListingDto } from '@tf2-automatic/dto';
 import {
-  AddListingDto,
   ListingError,
   DesiredListing as DesiredListingInterface,
 } from '@tf2-automatic/bptf-manager-data';

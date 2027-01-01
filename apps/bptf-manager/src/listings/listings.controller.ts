@@ -9,11 +9,13 @@ import {
   Put,
 } from '@nestjs/common';
 import { ListingLimitsService } from './listing-limits.service';
+import { DesiredListingDto, RemoveListingDto } from '@tf2-automatic/dto';
 import {
-  DesiredListingDto,
   DesiredListingModel,
-  RemoveListingDto,
   ListingLimitsModel,
+  ApiParamSteamID,
+} from '@tf2-automatic/swagger';
+import {
   LISTINGS_BASE_URL,
   DESIRED_LISTINGS_PATH,
   CURRENT_LISTINGS_PATH,
@@ -24,7 +26,6 @@ import {
 import { ParseSteamIDPipe } from '@tf2-automatic/nestjs-steamid-pipe';
 import SteamID from 'steamid';
 import { ApiBody, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import { ApiParamSteamID } from '@tf2-automatic/swagger';
 import { DesiredListingsService } from './desired-listings.service';
 import { CurrentListingsService } from './current-listings.service';
 

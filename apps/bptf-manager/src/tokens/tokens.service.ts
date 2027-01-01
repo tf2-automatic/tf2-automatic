@@ -4,7 +4,8 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { RedisService } from '@liaoliaots/nestjs-redis';
-import { SaveTokenDto, Token } from '@tf2-automatic/bptf-manager-data';
+import { SaveTokenDto } from '@tf2-automatic/dto';
+import { Token } from '@tf2-automatic/bptf-manager-data';
 import { Redis } from 'ioredis';
 import SteamID from 'steamid';
 

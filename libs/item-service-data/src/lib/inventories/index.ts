@@ -1,15 +1,5 @@
-import { Item, Utils } from '@tf2-automatic/tf2-format';
-import { Transform, Type } from 'class-transformer';
-import {
-  IsArray,
-  IsOptional,
-  IsString,
-  Validate,
-  ValidatorConstraint,
-  ValidatorConstraintInterface,
-} from 'class-validator';
+import { Item } from '@tf2-automatic/tf2-format';
 import { BaseEvent, HttpError } from '@tf2-automatic/bot-data';
-import { ApiProperty } from '@nestjs/swagger';
 
 export const INVENTORIES_BASE_PATH = '/inventories';
 export const INVENTORIES_PATH = '/';
@@ -68,41 +58,6 @@ export type InventoryFailedEvent = BaseEvent<
   InventoryEventData
 >;
 
-@ValidatorConstraint({ name: 'IsKeyOfItem', async: false })
-class IsKeyOfItemConstraint implements ValidatorConstraintInterface {
-  validate(keys: string[] | undefined): boolean {
-    if (!keys) {
-      return false;
-    }
-
-    const validKeys = new Set(Object.keys(Utils.getDefault()));
-    return keys.every((key) => validKeys.has(key as keyof Item));
-  }
-
-  defaultMessage(): string {
-    return 'each value in $property must be a valid item attribute.';
-  }
-}
-
-export class GetInventoryDto {
-  @ApiProperty({
-    description:
-      'Extracts item attributes from the SKU and instead stores them in the `attributes` object.',
-    required: false,
-    enum: Object.keys(Utils.getDefault()),
-    isArray: true,
-    example: ['killstreaker', 'sheen', 'paint'],
-  })
-  @IsOptional()
-  @IsArray()
-  @IsString({ each: true })
-  @Validate(IsKeyOfItemConstraint)
-  @Type(() => String)
-  @Transform(({ value }) => {
-    if (typeof value === 'string') {
-      return value.split(',');
-    }
-    return value;
-  })
-  extract: (keyof Item)[] = [];
+export interface GetInventory {
+  extract?: (keyof Item)[];
 }

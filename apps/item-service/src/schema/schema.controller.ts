@@ -13,12 +13,8 @@ import {
 import { SchemaService } from './schema.service';
 import {
   AttachedParticle,
-  AttachedParticleModel,
   PaintKit,
-  PaintKitModel,
   Quality,
-  QualityModel,
-  SchemaRefreshDto,
   SCHEMA_BASE_PATH,
   SCHEMA_ITEM_DEFINDEX_PATH,
   SCHEMA_ITEMS_GAME_PATH,
@@ -27,10 +23,8 @@ import {
   SCHEMA_PATH,
   SCHEMA_REFRESH_PATH,
   SchemaItem,
-  SchemaModel,
   SchemaRefreshAction,
   Spell,
-  SpellModel,
   UpdateSchemaResponse,
   SCHEMA_BY_TIME_PATH,
   SCHEMA_ITEMS_SEARCH_PATH,
@@ -41,11 +35,25 @@ import {
   ItemsGameItem,
   SCHEMA_STRANGE_PART_PATH,
   StrangePart,
-  StrangePartModel,
   Paint,
   SCHEMA_PAINT_PATH,
-  PaintModel,
 } from '@tf2-automatic/item-service-data';
+import {
+  AttachedParticleModel,
+  PaintKitModel,
+  QualityModel,
+  SchemaModel,
+  SpellModel,
+  StrangePartModel,
+  PaintModel,
+  ApiQuerySchemaTime,
+} from '@tf2-automatic/swagger';
+import {
+  SchemaRefreshDto,
+  CursorPaginationDto,
+  SchemaOptionsDto,
+  SchemaSearchDto,
+} from '@tf2-automatic/dto';
 import {
   ApiOperation,
   ApiParam,
@@ -53,13 +61,7 @@ import {
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
-import { ApiQuerySchemaTime } from '@tf2-automatic/swagger';
 import { Response } from 'express';
-import {
-  CursorPaginationDto,
-  SchemaOptionsDto,
-  SchemaSearchDto,
-} from '@tf2-automatic/dto';
 import { SchemaLookupOptions } from './schema.types';
 
 @ApiTags('Schema')
