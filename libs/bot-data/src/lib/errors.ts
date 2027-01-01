@@ -14,4 +14,6 @@ export interface SteamError extends BaseHttpError {
   error: 'SteamException';
   eresult?: EResult;
   details?: string;
+  // Why Steam refused a trade, for example TradeBan or TargetCannotTrade
+  cause?: string;
 }

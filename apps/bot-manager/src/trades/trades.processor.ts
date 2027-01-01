@@ -43,6 +43,9 @@ import {
 } from '@tf2-automatic/queue';
 import { ClsService } from 'nestjs-cls';
 
+// Steam refuses these trades without an eresult, and trying again soon does not help
+const PERMANENT_CAUSES = ['TradeBan', 'NewDevice', 'TargetCannotTrade'];
+
 @DelaysOfflineBotJobs()
 @Processor('trades', {
   settings: bullWorkerSettings,
@@ -289,6 +292,14 @@ export class TradesProcessor extends CustomWorkerHost<TradeQueue> {
 
     if (response.data) {
       if (
+        'cause' in response.data &&
+        PERMANENT_CAUSES.includes(response.data.cause as string)
+      ) {
+        throw new CustomUnrecoverableError(
+          response.data.message,
+          response.data,
+        );
+      } else if (
         response.data.error === 'SteamException' &&
         'eresult' in response.data
       ) {

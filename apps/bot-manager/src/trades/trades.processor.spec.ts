@@ -1,5 +1,5 @@
 import { AxiosError, AxiosResponse } from 'axios';
-import { CustomUnrecoverableError } from '@tf2-automatic/queue';
+import { CustomError, CustomUnrecoverableError } from '@tf2-automatic/queue';
 import { TradesProcessor } from './trades.processor';
 
 describe('TradesProcessor', () => {
@@ -39,6 +39,34 @@ describe('TradesProcessor', () => {
     expect(() => (processor as any).handleError(err)).toThrow(
       CustomUnrecoverableError,
     );
+  });
+
+  describe('when Steam refuses a trade without an eresult', () => {
+    const refusal = (cause: string) => {
+      const err = new AxiosError('Request failed');
+      err.response = {
+        status: 500,
+        data: {
+          statusCode: 500,
+          error: 'SteamException',
+          message: `Steam responded to request with an error (cause: ${cause})`,
+          cause,
+        },
+      } as AxiosResponse;
+      return () => (processor as any).handleError(err);
+    };
+
+    it.each(['TradeBan', 'NewDevice', 'TargetCannotTrade'])(
+      'does not retry %s',
+      (cause) => {
+        expect(refusal(cause)).toThrow(CustomUnrecoverableError);
+        expect(refusal(cause)).toThrow(cause);
+      },
+    );
+
+    it('retries an unknown cause', () => {
+      expect(refusal('SomethingElse')).toThrow(CustomError);
+    });
   });
 
   describe('findMatchingTrades message', () => {
