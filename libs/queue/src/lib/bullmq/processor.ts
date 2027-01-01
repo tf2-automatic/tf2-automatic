@@ -42,6 +42,9 @@ export abstract class CustomWorkerHost<
 {
   logger = new Logger(this.constructor.name);
 
+  // Used when the job has no retry.maxTime
+  protected readonly defaultMaxTime: number = 120000;
+
   @Optional()
   @Inject(BotStatus)
   private readonly botStatus?: BotStatus;
@@ -148,7 +151,7 @@ export abstract class CustomWorkerHost<
     token?: string,
   ): Promise<unknown> {
     // TODO: Allow ignoring max time?
-    const maxTime = job.data?.retry?.maxTime ?? 120000;
+    const maxTime = job.data?.retry?.maxTime ?? this.defaultMaxTime;
 
     // Check if job is too old
     if (job.timestamp < Date.now() - maxTime) {

@@ -24,8 +24,9 @@ export class RateLimits {
     }
 
     const attempts = await this.redis.incr(this.getAttemptsKey(groupKey));
+    // No jitter, because the jobs add their own when they wait for the group
     const wait = Math.ceil(
-      calculateBackoff(attempts, 'exponential', backoff, maxBackoff) / 1000,
+      calculateBackoff(attempts, 'exponential', backoff, maxBackoff, 0) / 1000,
     );
 
     await this.redis.set(this.getKey(groupKey), 1, 'EX', wait);

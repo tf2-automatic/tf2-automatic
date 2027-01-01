@@ -24,8 +24,7 @@ describe('RateLimits', () => {
 
   beforeEach(() => {
     jest.resetAllMocks();
-    // No jitter
-    jest.spyOn(Math, 'random').mockReturnValue(0);
+    jest.spyOn(Math, 'random').mockReturnValue(1);
   });
 
   it.each([

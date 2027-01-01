@@ -24,13 +24,14 @@ You configure the bot-manager using environment variables. It uses the shared va
 
 | Environment variable | Description | Required | Default |
 |---|---|---|---|
-| INVENTORY_RATE_LIMIT_BACKOFF | About how many milliseconds a [rate limit group](../../docs/design.md#rate-limit-groups) waits after the first rate limit on inventories. The wait doubles each time until a bot in the group succeeds | No | 30 seconds |
-| INVENTORY_RATE_LIMIT_MAX_BACKOFF | Maximum milliseconds that a group waits after a rate limit on inventories | No | 60 seconds |
+| INVENTORY_RATE_LIMIT_BACKOFF | Milliseconds that a [rate limit group](../../docs/design.md#rate-limit-groups) waits after the first rate limit on inventories. The wait doubles each time until a bot in the group succeeds | No | 60 seconds |
+| INVENTORY_RATE_LIMIT_MAX_BACKOFF | Maximum milliseconds that a group waits after a rate limit on inventories | No | 3 minutes |
 | ESCROW_RATE_LIMIT_BACKOFF | Like `INVENTORY_RATE_LIMIT_BACKOFF`, but for escrow | No | 30 seconds |
 | ESCROW_RATE_LIMIT_MAX_BACKOFF | Like `INVENTORY_RATE_LIMIT_MAX_BACKOFF`, but for escrow | No | 60 seconds |
+| RATE_LIMIT_JITTER | How much longer than the group a job can wait, as a fraction of the wait from 0 to 1. The time is random for each job, so that the jobs do not all run at the same time | No | 0.2 |
 
-If the backoff is higher than the maximum, the group waits for the maximum. To wait longer than 60 seconds, increase both.
+If the backoff is higher than the maximum, the group waits for the maximum.
 
-A job fails if it is older than its [`maxTime`](../../docs/design.md#queues) when the wait ends. The default is 2 minutes, so if you increase the wait, also increase the `maxTime` of your jobs.
+A job fails if it is older than its [`maxTime`](../../docs/design.md#queues) when the wait ends. The default is 4 minutes for inventories and 2 minutes for escrow, so if you increase the wait, also increase the `maxTime` of your jobs.
 
 A bot that is rate limited also waits for the time that it reports itself. If you set a shorter wait, only the other bots in the group are used earlier.
