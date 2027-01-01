@@ -137,6 +137,14 @@ export class BotService implements OnModuleDestroy {
       continueRequest();
     };
 
+    // steam-user throws if it is disconnected, even when it retries by itself
+    const webLogOn = this.client.webLogOn.bind(this.client);
+    this.client.webLogOn = () => {
+      if (this.client.steamID) {
+        webLogOn();
+      }
+    };
+
     this.community.on('postHttpRequest', (requestID, _, __, ___, response) => {
       const match = this.histogramEnds.get(requestID);
       if (!match) {
