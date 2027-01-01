@@ -24,8 +24,6 @@ import { isAxiosError } from 'axios';
 import { ClsService } from 'nestjs-cls';
 import { InventoryJobData, InventoryProgress } from './inventories.types';
 
-const MAX_PAGE_FAILURES = 3;
-
 @DelaysOfflineBotJobs()
 @Processor('inventories', {
   settings: bullWorkerSettings,
@@ -52,21 +50,7 @@ export class InventoriesProcessor extends CustomWorkerHost<InventoryJobData> {
     job: CustomJob<InventoryJobData>,
     err: unknown,
   ): Promise<void> {
-    await this.botSelector.handleError(job, err);
-
-    const rateLimited = isAxiosError(err) && err.response?.status === 429;
-    const progress = await this.getProgress(job);
-    if (progress === null || rateLimited || job.data.bot) {
-      return;
-    }
-
-    progress.failures++;
-    if (progress.failures < MAX_PAGE_FAILURES) {
-      await this.inventoryCacheService.saveProgress(job.data.options, progress);
-    } else {
-      // The bot keeps failing, so let another bot start from the first page
-      await this.inventoryCacheService.deletePages(job.data.options);
-    }
+    return this.botSelector.handleError(job, err);
   }
 
   async onJobFailed(
@@ -105,17 +89,19 @@ export class InventoriesProcessor extends CustomWorkerHost<InventoryJobData> {
 
   async processJob(job: CustomJob<InventoryJobData>) {
     const progress = await this.getProgress(job);
-    const bot = await this.botSelector.selectBot(job, progress?.bot);
+    const steamid = new SteamID(job.data.options.steamid64);
+
+    // Other bots can not see the next pages either
+    const friendBot =
+      progress?.friendsOnly && !job.data.bot
+        ? await this.botSelector.selectFriendBot(job, steamid)
+        : null;
+    const bot = friendBot ?? (await this.botSelector.selectBot(job));
 
     this.logger.debug(`Bot ${bot.steamid64} selected`);
 
     try {
-      // Another bot may not see the same inventory, so it starts from the first page
-      return await this.loadPage(
-        job,
-        bot,
-        progress?.bot === bot.steamid64 ? progress : null,
-      );
+      return await this.loadPage(job, bot, progress, friendBot !== null);
     } catch (err) {
       const isPrivate = isAxiosError(err) && err.response?.status === 401;
       if (!isPrivate || job.data.bot) {
@@ -123,11 +109,7 @@ export class InventoriesProcessor extends CustomWorkerHost<InventoryJobData> {
       }
 
       // The inventory may be visible to friends only
-      const friend = await this.botSelector.selectFriendBot(
-        job,
-        new SteamID(job.data.options.steamid64),
-        bot,
-      );
+      const friend = await this.botSelector.selectFriendBot(job, steamid, bot);
       if (friend === null) {
         throw err;
       }
@@ -136,7 +118,7 @@ export class InventoriesProcessor extends CustomWorkerHost<InventoryJobData> {
         `Inventory is private, trying friend bot ${friend.steamid64}`,
       );
 
-      return this.loadPage(job, friend, null);
+      return this.loadPage(job, friend, progress, true);
     }
   }
 
@@ -145,6 +127,7 @@ export class InventoriesProcessor extends CustomWorkerHost<InventoryJobData> {
     job: CustomJob<InventoryJobData>,
     bot: Bot,
     progress: InventoryProgress | null,
+    friendsOnly: boolean,
   ): Promise<void> {
     const { steamid64, appid, contextid, ttl } = job.data.options;
     const identifier = { steamid64, appid, contextid };
@@ -170,15 +153,14 @@ export class InventoriesProcessor extends CustomWorkerHost<InventoryJobData> {
 
     if (page.cursor !== null) {
       const pages = earlierPages + 1;
-      await this.inventoryCacheService.saveProgress(
+      await this.inventoryCacheService.savePage(
         identifier,
         {
           job: job.timestamp,
           timestamp,
-          bot: bot.steamid64,
+          friendsOnly,
           cursor: page.cursor,
           pages,
-          failures: 0,
         },
         page.items,
       );

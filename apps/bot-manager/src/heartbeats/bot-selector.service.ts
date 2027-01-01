@@ -34,26 +34,24 @@ export class BotSelectorService {
     private readonly configService: ConfigService<Config>,
   ) {}
 
-  // Selects the preferred bot if it is running, also if the job has to wait for its rate limit
-  async selectBot(job: BotJob, preferred?: string): Promise<Bot> {
+  async selectBot(job: BotJob): Promise<Bot> {
     const bots = job.data.bot
       ? [await this.heartbeatsService.getBot(new SteamID(job.data.bot))]
       : await this.heartbeatsService.getRunningBots();
 
-    const same = bots.filter((bot) => bot.steamid64 === preferred);
-    return this.selectAvailableBot(job, same.length > 0 ? same : bots);
+    return this.selectAvailableBot(job, bots);
   }
 
   // Returns null if no bot is a friend of the user, or if the bot that was tried is one
   async selectFriendBot(
     job: BotJob,
     steamid: SteamID,
-    tried: Bot,
+    tried?: Bot,
   ): Promise<Bot | null> {
     const bots = await this.heartbeatsService.getFriendBots(steamid);
     if (
       bots.length === 0 ||
-      bots.some((bot) => bot.steamid64 === tried.steamid64)
+      bots.some((bot) => bot.steamid64 === tried?.steamid64)
     ) {
       return null;
     }

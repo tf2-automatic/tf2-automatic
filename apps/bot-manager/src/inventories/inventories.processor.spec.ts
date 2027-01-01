@@ -50,6 +50,7 @@ function failed(status: number, headers = {}) {
 describe('InventoriesProcessor', () => {
   let now: number;
   let running: string[];
+  let friends: string[];
   let limits: Map<string, number>;
   let memory: ReturnType<typeof mock.createMemoryRedis>;
   let cache: InventoryCacheService;
@@ -105,7 +106,10 @@ describe('InventoriesProcessor', () => {
     now = START;
     jest.spyOn(Date, 'now').mockImplementation(() => now);
     running = [A];
+    friends = [];
     limits = new Map();
+    const lastUsed: Record<string, string> = {};
+    let turn = 0;
     load.mockReset();
     memory = mock.createMemoryRedis();
     const bot = (steamid64: string) => ({
@@ -145,13 +149,15 @@ describe('InventoriesProcessor', () => {
             pttl: async (key: string) => limits.get(key) ?? -2,
             incr: async () => 1,
             del: async () => 1,
-            hset: async () => 1,
-            hgetall: async () => ({}),
+            hset: async (_: string, steamid64: string) => {
+              lastUsed[steamid64] = `${++turn}`;
+            },
+            hgetall: async () => lastUsed,
           }),
         } as never,
         {
           getRunningBots: async () => running.map(bot),
-          getFriendBots: async () => [],
+          getFriendBots: async () => friends.map(bot),
           getBot: async (id: SteamID) => bot(id.getSteamID64()),
         } as never,
         cls,
@@ -186,7 +192,7 @@ describe('InventoriesProcessor', () => {
 
     expect(requests()).toEqual([
       [A, undefined],
-      [A, '4'],
+      [B, '4'],
       [A, '2'],
     ]);
     expect(await inventory()).toEqual({
@@ -252,14 +258,42 @@ describe('InventoriesProcessor', () => {
     expect((await inventory()).assetids).toEqual(['1']);
   });
 
-  it('starts from the first page with another bot when the bot is offline', async () => {
+  it('continues with another bot when a bot is rate limited', async () => {
+    running = [A, B];
     load
-      .mockReturnValueOnce(page(['2'], '2'))
       .mockReturnValueOnce(page(['3'], '3'))
+      .mockImplementationOnce(() => {
+        throw failed(429, { 'retry-after': '30' });
+      })
+      .mockReturnValueOnce(page(['2'], '2'))
       .mockReturnValueOnce(page(['1'], null));
 
     await expectNextPage();
-    running = [B];
+    await expect(run()).rejects.toThrow('Failed');
+    await expectNextPage();
+    await run();
+
+    expect(requests()).toEqual([
+      [A, undefined],
+      [B, '3'],
+      [A, '3'],
+      [A, '2'],
+    ]);
+    expect((await inventory()).assetids).toEqual(['3', '2', '1']);
+  });
+
+  it('loads the next pages with a friend bot when only friends can see them', async () => {
+    running = [A, B];
+    friends = [B];
+    load
+      .mockImplementationOnce(() => {
+        throw failed(401);
+      })
+      .mockReturnValueOnce(page(['3'], '3'))
+      .mockReturnValueOnce(page(['2'], '2'))
+      .mockReturnValueOnce(page(['1'], null));
+
+    await expectNextPage();
     await expectNextPage();
     await run();
 
@@ -267,48 +301,29 @@ describe('InventoriesProcessor', () => {
       [A, undefined],
       [B, undefined],
       [B, '3'],
-    ]);
-    expect((await inventory()).assetids).toEqual(['3', '1']);
-  });
-
-  it('starts with another bot when the bot keeps failing', async () => {
-    running = [A, B];
-    load.mockReturnValueOnce(page(['2'], '2')).mockImplementation((bot) => {
-      if (bot === A) {
-        throw failed(500);
-      }
-      return page(['1'], null);
-    });
-
-    await expectNextPage();
-    for (let i = 0; i < 3; i++) {
-      await expect(run()).rejects.toThrow('Failed');
-    }
-    await run();
-
-    expect(requests().slice(3)).toEqual([
-      [A, '2'],
-      [B, undefined],
+      [B, '2'],
     ]);
   });
 
-  it('waits for the same bot when it is rate limited', async () => {
-    running = [A, B];
+  it('continues with a friend bot when another bot can not see the next page', async () => {
+    running = [B, A];
+    friends = [B];
     load
       .mockReturnValueOnce(page(['2'], '2'))
       .mockImplementationOnce(() => {
-        throw failed(429, { 'retry-after': '30' });
+        throw failed(401);
       })
       .mockReturnValueOnce(page(['1'], null));
 
     await expectNextPage();
-    await expect(run()).rejects.toThrow('Failed');
-    await expectNextPage();
-    expect(load).toHaveBeenCalledTimes(2);
-    limits.clear();
     await run();
 
-    expect(requests()[2]).toEqual([A, '2']);
+    expect(requests()).toEqual([
+      [B, undefined],
+      [A, '2'],
+      [B, '2'],
+    ]);
+    expect((await inventory()).assetids).toEqual(['2', '1']);
   });
 
   it('does not continue with the pages of another job', async () => {
@@ -342,42 +357,20 @@ describe('InventoriesProcessor', () => {
     expect(requests()[2]).toEqual([A, undefined]);
   });
 
-  it('keeps the pages when the chosen bot keeps failing', async () => {
-    Object.assign(job.data, { bot: A });
-    load.mockReturnValueOnce(page(['2'], '2')).mockImplementation(() => {
-      throw failed(500);
-    });
-
-    await expectNextPage();
-    for (let i = 0; i < 4; i++) {
-      await expect(run()).rejects.toThrow('Failed');
-    }
-
-    expect(requests()[4]).toEqual([A, '2']);
-  });
-
-  it('only counts failures of the same page, and not rate limits', async () => {
-    const fail = (status: number) => () => {
-      throw failed(status);
-    };
+  it('loads all pages with the chosen bot', async () => {
+    running = [A, B];
+    Object.assign(job.data, { bot: B });
     load
-      .mockReturnValueOnce(page(['3'], '3'))
-      .mockImplementationOnce(fail(500))
-      .mockImplementationOnce(fail(429))
-      .mockImplementationOnce(fail(500))
       .mockReturnValueOnce(page(['2'], '2'))
-      .mockImplementationOnce(fail(500))
       .mockReturnValueOnce(page(['1'], null));
 
     await expectNextPage();
-    for (let i = 0; i < 3; i++) {
-      await expect(run()).rejects.toThrow('Failed');
-    }
-    await expectNextPage();
-    await expect(run()).rejects.toThrow('Failed');
     await run();
 
-    expect((await inventory()).assetids).toEqual(['3', '2', '1']);
+    expect(requests()).toEqual([
+      [B, undefined],
+      [B, '2'],
+    ]);
   });
 
   it('loads the whole inventory from a bot that can not load pages', async () => {

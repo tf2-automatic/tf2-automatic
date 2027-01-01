@@ -45,11 +45,10 @@ export interface InventoryProgress {
   job: number;
   // When the first page started to load
   timestamp: number;
-  bot: string;
+  // Only friends of the user can see the inventory
+  friendsOnly: boolean;
   cursor: string;
   pages: number;
-  // Failed attempts to load the next page
-  failures: number;
 }
 
 export interface InventoryIdentifier {
