@@ -20,7 +20,7 @@ The item-service needs:
 - A Redis server. It can be standalone or use sentinel, and must use the `noeviction` memory policy.
 - A RabbitMQ server.
 - An S3 compatible bucket.
-- The [bot-manager](../bot-manager) with at least one running bot.
+- The [bot-manager](../bot-manager) with at least one running bot. To get the schema from Steam, at least one running bot must have a `STEAM_API_KEY`.
 
 ## Configuration
 

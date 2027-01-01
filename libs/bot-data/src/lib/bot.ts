@@ -15,7 +15,8 @@ export type BotReadyEvent = BaseEvent<BotReadyEventType>;
 
 export interface Bot {
   steamid64: string;
-  apiKey: string;
+  // Not set if the bot has no Steam API key
+  apiKey?: string;
   // The name the bot logs in with
   accountName: string;
   // The public profile name, unset until the bot has logged on
