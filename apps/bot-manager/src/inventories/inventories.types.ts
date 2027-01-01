@@ -38,3 +38,9 @@ export type InventoryData = {
 } & {
   [key: `item:${string}`]: Buffer;
 };
+
+export interface InventoryIdentifier {
+  steamid64: string;
+  appid: number;
+  contextid: string;
+}

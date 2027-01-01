@@ -59,7 +59,7 @@ import {
 import { JobWithBot } from '@tf2-automatic/common-data';
 import assert from 'assert';
 import { getBotUrl } from '../heartbeats/heartbeats.utils';
-import { INVENTORY_EXPIRE_TIME } from '../inventories/inventories.service';
+import { INVENTORY_EXPIRE_TIME } from '../inventories/inventory-cache.service';
 
 @Injectable()
 export class TradesService implements OnApplicationBootstrap {

@@ -1,5 +1,6 @@
 import { Processor } from '@nestjs/bullmq';
 import { InventoriesService } from './inventories.service';
+import { InventoryCacheService } from './inventory-cache.service';
 import { BotSelectorService } from '../heartbeats/bot-selector.service';
 import SteamID from 'steamid';
 import {
@@ -36,6 +37,7 @@ export class InventoriesProcessor extends CustomWorkerHost<InventoryJobData> {
 
   constructor(
     private readonly inventoriesService: InventoriesService,
+    private readonly inventoryCacheService: InventoryCacheService,
     private readonly botSelector: BotSelectorService,
     private readonly eventsService: NestEventsService,
     private readonly cls: ClsService,
@@ -69,7 +71,7 @@ export class InventoriesProcessor extends CustomWorkerHost<InventoryJobData> {
     );
 
     if (err instanceof CustomUnrecoverableError) {
-      await this.inventoriesService.saveInventory(
+      await this.inventoryCacheService.saveInventory(
         new SteamID(job.data.options.steamid64),
         job.data.options.appid,
         job.data.options.contextid,
@@ -130,7 +132,7 @@ export class InventoriesProcessor extends CustomWorkerHost<InventoryJobData> {
       ),
     );
 
-    await this.inventoriesService.saveInventory(
+    await this.inventoryCacheService.saveInventory(
       steamid,
       job.data.options.appid,
       job.data.options.contextid,
