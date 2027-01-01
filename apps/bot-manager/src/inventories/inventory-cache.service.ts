@@ -22,10 +22,10 @@ import {
 
 export const INVENTORY_EXPIRE_TIME = 600;
 
-// Must be longer than the longest load, and than the time until exchange details arrive
+// Lost and gained items must be remembered for longer than a load, and until late exchange details arrive
 export const INVENTORY_EVENTS_EXPIRE_TIME = 1800;
 
-// Keeps inventories up to date: a loaded inventory is corrected with the items gained and lost since
+// Caches inventories, and remembers lost and gained items to correct an inventory that was loading
 @Injectable()
 export class InventoryCacheService {
   private readonly redis: Redis = this.redisService.getOrThrow();
@@ -53,7 +53,7 @@ export class InventoryCacheService {
     }
 
     const identifier = { steamid64: steamid.getSteamID64(), appid, contextid };
-    const key = this.getKeyFromObject(identifier);
+    const key = this.getKey(identifier);
 
     // Save inventory in Redis and event in outbox
     await this.locker.using([key], LockDuration.SHORT, async (signal) => {
@@ -132,7 +132,6 @@ export class InventoryCacheService {
     return [...result.values()];
   }
 
-  // Asset ids are unique, so an item that was lost does not come back
   private async getLostAssetIds(
     identifier: InventoryIdentifier,
     since: number | '-inf' = '-inf',
@@ -167,7 +166,11 @@ export class InventoryCacheService {
     appid: number,
     contextid: string,
   ): Promise<void> {
-    const key = this.getKey(steamid.getSteamID64(), appid, contextid);
+    const key = this.getKey({
+      steamid64: steamid.getSteamID64(),
+      appid,
+      contextid,
+    });
 
     return this.locker.using([key], LockDuration.SHORT, async () => {
       await this.redis.del(key);
@@ -180,29 +183,11 @@ export class InventoryCacheService {
     contextid: string,
     tradableOnly = true,
   ): Promise<InventoryResponse> {
-    const inventory = await this.fetchInventoryFromCache(
-      steamid,
+    const key = this.getKey({
+      steamid64: steamid.getSteamID64(),
       appid,
       contextid,
-    );
-
-    const items = tradableOnly
-      ? inventory.items.filter((item) => item?.tradable === true)
-      : inventory.items;
-
-    return {
-      timestamp: inventory.timestamp,
-      ttl: inventory.ttl,
-      items,
-    };
-  }
-
-  private async fetchInventoryFromCache(
-    steamid: SteamID,
-    appid: number,
-    contextid: string,
-  ): Promise<InventoryResponse> {
-    const key = this.getKey(steamid.getSteamID64(), appid, contextid);
+    });
 
     const [ttl, object] = await Promise.all([
       this.redis.ttl(key),
@@ -237,7 +222,9 @@ export class InventoryCacheService {
     return {
       timestamp,
       ttl,
-      items,
+      items: tradableOnly
+        ? items.filter((item) => item?.tradable === true)
+        : items,
     };
   }
 
@@ -247,10 +234,11 @@ export class InventoryCacheService {
     gained: Item[],
     reason: InventoryChangedEventReason,
   ) {
-    const key = this.getKeyFromObject(identifier);
+    const key = this.getKey(identifier);
 
     return this.locker.using([key], LockDuration.SHORT, async (signal) => {
       const assetids = [...lost, ...gained.map((item) => item.assetid)];
+      // Asset ids are unique, so an item that was lost at any time does not come back
       const [[timestamp, error, ...items], lostBefore] = await Promise.all([
         this.redis.hmgetBuffer(
           key,
@@ -327,8 +315,8 @@ export class InventoryCacheService {
     });
   }
 
-  private getKey(steamid64: string, appid: number, contextid: string) {
-    return `inventory:${steamid64}:${appid}:${contextid}`;
+  private getKey(data: InventoryIdentifier) {
+    return `inventory:${data.steamid64}:${data.appid}:${data.contextid}`;
   }
 
   private getLostKey(data: InventoryIdentifier) {
@@ -337,10 +325,5 @@ export class InventoryCacheService {
 
   private getGainedKey(data: InventoryIdentifier) {
     return `inventory-gained:${data.steamid64}:${data.appid}:${data.contextid}`;
-  }
-
-  private getKeyFromObject(data: InventoryIdentifier) {
-    const { steamid64, appid, contextid } = data;
-    return this.getKey(steamid64, appid, contextid);
   }
 }

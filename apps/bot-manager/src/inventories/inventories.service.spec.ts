@@ -106,4 +106,16 @@ describe('InventoriesService', () => {
     expect(redis.hashes.get(keyOf(ours))?.has('item:2')).toBe(false);
     expect(redis.hashes.get(keyOf(theirs))?.has('item:3')).toBe(true);
   });
+
+  it('removes an item that was lost in TF2', async () => {
+    redis.hashes.set(keyOf(ours), cachedWith('1', '2'));
+
+    await (service as Priv).handleItemLost({
+      metadata: { steamid64: ours },
+      data: { id: '1' },
+    });
+
+    expect(redis.hashes.get(keyOf(ours))?.has('item:1')).toBe(false);
+    expect(redis.hashes.get(keyOf(ours))?.has('item:2')).toBe(true);
+  });
 });
