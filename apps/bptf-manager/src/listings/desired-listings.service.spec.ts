@@ -4,7 +4,7 @@ import {
   AddListingDto,
   DesiredListingDto,
   RemoveListingDto,
-} from '@tf2-automatic/bptf-manager-data';
+} from '@tf2-automatic/dto';
 import SteamID from 'steamid';
 import { RedisService } from '@liaoliaots/nestjs-redis';
 import { EventEmitter2, EventEmitterModule } from '@nestjs/event-emitter';

@@ -1,11 +1,11 @@
 import { RedisService } from '@liaoliaots/nestjs-redis';
 import {
   Listing,
-  ListingDto,
   ListingError,
   Token,
   ListingLimits,
 } from '@tf2-automatic/bptf-manager-data';
+import { ListingDto } from '@tf2-automatic/dto';
 import { Redis } from 'ioredis';
 import {
   BatchCreateListingResponse,

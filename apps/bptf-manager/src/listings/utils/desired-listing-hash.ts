@@ -1,7 +1,4 @@
-import {
-  AddListingDto,
-  RemoveListingDto,
-} from '@tf2-automatic/bptf-manager-data';
+import { AddListingDto, RemoveListingDto } from '@tf2-automatic/dto';
 import hash from 'object-hash';
 
 export default function hashListing(

@@ -9,8 +9,8 @@ import {
   ValidationPipe,
 } from '@nestjs/common';
 import { InventoriesService } from './inventories.service';
+import { GetInventoryDto, EnqueueInventoryDto } from '@tf2-automatic/dto';
 import {
-  GetInventoryDto,
   INVENTORIES_BASE_PATH,
   INVENTORY_FETCH_PATH,
   INVENTORY_PATH,
@@ -19,7 +19,6 @@ import {
 import { ParseSteamIDPipe } from '@tf2-automatic/nestjs-steamid-pipe';
 import SteamID from 'steamid';
 import { ApiParamSteamID } from '@tf2-automatic/swagger';
-import { EnqueueInventoryDto } from '@tf2-automatic/dto';
 import { ApiOperation } from '@nestjs/swagger';
 
 @Controller(INVENTORIES_BASE_PATH)

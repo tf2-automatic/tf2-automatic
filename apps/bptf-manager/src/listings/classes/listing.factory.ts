@@ -1,7 +1,5 @@
-import {
-  DesiredListingDto,
-  DesiredListing as DesiredListingInterface,
-} from '@tf2-automatic/bptf-manager-data';
+import { DesiredListingDto } from '@tf2-automatic/dto';
+import { DesiredListing as DesiredListingInterface } from '@tf2-automatic/bptf-manager-data';
 import { DesiredListing } from './desired-listing.class';
 import { AddDesiredListing } from './add-desired-listing.class';
 import SteamID from 'steamid';

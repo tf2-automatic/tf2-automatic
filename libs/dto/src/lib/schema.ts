@@ -1,15 +1,21 @@
-import { SchemaOptions, SchemaSearch } from '@tf2-automatic/item-service-data';
+import {
+  SchemaOptions,
+  SchemaRefresh,
+  SchemaRefreshAction,
+  SchemaSearch,
+} from '@tf2-automatic/item-service-data';
 import { Transform, Type } from 'class-transformer';
 import {
   IsBoolean,
   IsDefined,
+  IsEnum,
   IsInt,
   IsOptional,
   IsString,
   Min,
 } from 'class-validator';
 
-export class SchemaOptionsDto extends SchemaOptions {
+export class SchemaOptionsDto implements SchemaOptions {
   @IsInt()
   @Min(0)
   @IsOptional()
@@ -24,8 +30,14 @@ export class SchemaOptionsDto extends SchemaOptions {
   items_game = false;
 }
 
-export class SchemaSearchDto extends SchemaSearch {
+export class SchemaSearchDto implements SchemaSearch {
   @IsString()
   @IsDefined()
   name: string;
+}
+
+export class SchemaRefreshDto implements SchemaRefresh {
+  @IsEnum(SchemaRefreshAction)
+  @IsOptional()
+  action: SchemaRefreshAction = SchemaRefreshAction.DEFAULT;
 }

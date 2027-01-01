@@ -17,11 +17,10 @@ import {
   AGENT_REGISTER_PATH,
   AGENT_UNREGISTER_PATH,
   Agent,
-  CreateAgentDto,
-  AgentModel,
 } from '@tf2-automatic/bptf-manager-data';
+import { CreateAgentDto } from '@tf2-automatic/dto';
+import { AgentModel, ApiParamSteamID } from '@tf2-automatic/swagger';
 import { ApiBody, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import { ApiParamSteamID } from '@tf2-automatic/swagger';
 
 @ApiTags('Agents')
 @Controller(AGENTS_BASE_URL)

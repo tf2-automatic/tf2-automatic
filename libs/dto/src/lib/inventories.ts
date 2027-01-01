@@ -1,9 +1,24 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsSteamID } from '@tf2-automatic/is-steamid-validator';
-import { Type } from 'class-transformer';
-import { IsInt, IsOptional, Max, Min, ValidateNested } from 'class-validator';
+import { Transform, Type } from 'class-transformer';
+import {
+  IsArray,
+  IsInt,
+  IsOptional,
+  IsPositive,
+  IsString,
+  Max,
+  Min,
+  Validate,
+  ValidateNested,
+  ValidatorConstraint,
+  ValidatorConstraintInterface,
+} from 'class-validator';
 import { QueueRetryDto } from './misc';
 import { EnqueueInventory } from '@tf2-automatic/bot-manager-data';
+import { RefreshInventory } from '@tf2-automatic/bptf-manager-data';
+import { GetInventory } from '@tf2-automatic/item-service-data';
+import { Item, Utils } from '@tf2-automatic/tf2-format';
 
 export class EnqueueInventoryDto implements EnqueueInventory {
   @ApiProperty({
@@ -59,4 +74,56 @@ export class EnqueueInventoryDto implements EnqueueInventory {
   @Min(1000)
   @Max(Number.MAX_SAFE_INTEGER)
   delay?: number;
+}
+
+@ValidatorConstraint({ name: 'IsKeyOfItem', async: false })
+class IsKeyOfItemConstraint implements ValidatorConstraintInterface {
+  validate(keys: string[] | undefined): boolean {
+    if (!keys) {
+      return false;
+    }
+
+    const validKeys = new Set(Object.keys(Utils.getDefault()));
+    return keys.every((key) => validKeys.has(key as keyof Item));
+  }
+
+  defaultMessage(): string {
+    return 'each value in $property must be a valid item attribute.';
+  }
+}
+
+export class GetInventoryDto implements GetInventory {
+  @ApiProperty({
+    description:
+      'Extracts item attributes from the SKU and instead stores them in the `attributes` object.',
+    required: false,
+    enum: Object.keys(Utils.getDefault()),
+    isArray: true,
+    example: ['killstreaker', 'sheen', 'paint'],
+  })
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  @Validate(IsKeyOfItemConstraint)
+  @Type(() => String)
+  @Transform(({ value }) => {
+    if (typeof value === 'string') {
+      return value.split(',');
+    }
+    return value;
+  })
+  extract: (keyof Item)[] = [];
+}
+
+export class RefreshInventoryDto implements RefreshInventory {
+  @ApiProperty({
+    example: Math.floor(Date.now() / 1000),
+    description: 'Time for when the inventory needs to be refreshed after',
+    type: Number,
+    required: false,
+  })
+  @IsInt()
+  @IsPositive()
+  @IsOptional()
+  time?: number;
 }
