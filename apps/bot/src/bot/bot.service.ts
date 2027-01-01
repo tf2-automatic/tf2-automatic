@@ -128,6 +128,12 @@ export class BotService implements OnModuleDestroy {
           url: url.toString().replace(/\/\d+/g, '/:number'),
         }),
       );
+
+      // Without it, Steam answers 429 when it redirects a page load through its eligibility check
+      if (!options.json) {
+        options.headers = { Accept: 'text/html', ...options.headers };
+      }
+
       continueRequest();
     };
 

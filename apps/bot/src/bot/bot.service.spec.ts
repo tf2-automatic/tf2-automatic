@@ -1,5 +1,14 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import request from 'request';
 import { BotService } from './bot.service';
+
+// Keeps the real request.defaults, so the stub gets the merged headers
+jest.mock('request', () =>
+  Object.assign(
+    jest.fn((_options, callback) => callback(null, { statusCode: 200 }, '')),
+    jest.requireActual('request'),
+  ),
+);
 
 describe('BotService', () => {
   let service: BotService;
@@ -19,5 +28,63 @@ describe('BotService', () => {
 
   it('should be defined', () => {
     expect(service).toBeDefined();
+  });
+});
+
+describe('BotService accept header', () => {
+  const requestMock = request as unknown as jest.Mock;
+  const startTimer = jest.fn(() => jest.fn());
+
+  let service: BotService;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+
+    service = new BotService(
+      {} as never,
+      { getOrThrow: () => ({ username: 'bot', pollInterval: -1 }) } as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      { startTimer } as never,
+    );
+  });
+
+  const getAccept = () => {
+    expect(requestMock).toHaveBeenCalledTimes(1);
+    return requestMock.mock.calls[0][0].headers.Accept;
+  };
+
+  it('asks for HTML when it loads a trade offer page', async () => {
+    const offer = service.getManager().createOffer('76561198120070906');
+    await new Promise<void>((resolve) => offer.getUserDetails(() => resolve()));
+
+    expect(getAccept()).toBe('text/html');
+  });
+
+  it('asks for HTML when it resets item notifications', async () => {
+    await new Promise<void>((resolve) =>
+      service.getCommunity().resetItemNotifications(() => resolve()),
+    );
+
+    expect(getAccept()).toBe('text/html');
+  });
+
+  it('does not ask for HTML when it loads JSON', async () => {
+    await new Promise<void>((resolve) =>
+      service
+        .getCommunity()
+        .getUserInventoryContents(
+          '76561198120070906',
+          440,
+          '2',
+          false,
+          'english',
+          () => resolve(),
+        ),
+    );
+
+    expect(getAccept()).toBeUndefined();
   });
 });
