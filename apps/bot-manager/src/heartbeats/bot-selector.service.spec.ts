@@ -1,5 +1,7 @@
 import { AxiosError, AxiosHeaders } from 'axios';
 import { DelayedError } from 'bullmq';
+import { Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { AsyncLocalStorage } from 'async_hooks';
 import { ClsService } from 'nestjs-cls';
 import { EscrowProcessor } from '../escrow/escrow.processor';
@@ -8,7 +10,9 @@ import { BotSelectorService } from './bot-selector.service';
 
 const A = '76561198000000001';
 const B = '76561198000000002';
-const OWNER = '76561198000000003';
+const C = '76561198000000003';
+const D = '76561198000000004';
+const OWNER = '76561198000000005';
 
 function failed(status: number, message: string, headers = {}) {
   const err = new AxiosError('Request failed');
@@ -29,6 +33,8 @@ describe('BotSelectorService', () => {
   let running: string[];
   let friends: string[];
   let friendsError: Error | null;
+  let groups: Record<string, string>;
+  let counts: Map<string, number>;
   let limits: Map<string, number>;
   let selector: BotSelectorService;
   let cls: ClsService;
@@ -57,12 +63,20 @@ describe('BotSelectorService', () => {
   const usedBots = () => request.mock.calls.map(([bot]) => bot.steamid64);
 
   beforeEach(() => {
+    jest.restoreAllMocks();
     jest.clearAllMocks();
     request.mockReset().mockResolvedValue([]);
     running = [A, B];
     friends = [];
     friendsError = null;
+    groups = { [A]: 'a', [B]: 'b' };
     limits = new Map();
+    const lastUsed: Record<string, Record<string, string>> = {};
+    counts = new Map();
+    const bot = (steamid64: string) => ({
+      steamid64,
+      rateLimitGroup: groups[steamid64] ?? null,
+    });
     cls = new ClsService(new AsyncLocalStorage());
     selector = new BotSelectorService(
       {
@@ -70,23 +84,35 @@ describe('BotSelectorService', () => {
           set: async (key: string, _: number, __: 'EX', seconds: number) =>
             limits.set(key, seconds * 1000),
           pttl: async (key: string) => limits.get(key) ?? -2,
+          incr: async (key: string) => {
+            counts.set(key, (counts.get(key) ?? 0) + 1);
+            return counts.get(key);
+          },
+          del: async (key: string) => counts.delete(key),
+          hset: async (key: string, field: string, value: number) => {
+            lastUsed[key] = { ...lastUsed[key], [field]: `${value}` };
+          },
+          hgetall: async (key: string) => lastUsed[key] ?? {},
         }),
       } as never,
       {
-        getRunningBots: async () => running.map((steamid64) => ({ steamid64 })),
+        getRunningBots: async () => running.map(bot),
         getFriendBots: async (id: { getSteamID64(): string }) => {
           if (friendsError) {
             throw friendsError;
           }
-          return id.getSteamID64() === OWNER
-            ? friends.map((steamid64) => ({ steamid64 }))
-            : [];
+          return id.getSteamID64() === OWNER ? friends.map(bot) : [];
         },
-        getBot: async (id: { getSteamID64(): string }) => ({
-          steamid64: id.getSteamID64(),
-        }),
+        getBot: async (id: { getSteamID64(): string }) =>
+          bot(id.getSteamID64()),
       } as never,
       cls,
+      new ConfigService({
+        rateLimits: {
+          inventories: { backoff: 30000, maxBackoff: 60000 },
+          escrow: { backoff: 20000, maxBackoff: 50000 },
+        },
+      }),
     );
   });
 
@@ -128,7 +154,6 @@ describe('BotSelectorService', () => {
     it('uses another bot when one is rate limited', async () => {
       await limit(A, 30);
 
-      // The bot is random, so try many times
       for (let i = 0; i < 10; i++) {
         await run();
       }
@@ -138,15 +163,15 @@ describe('BotSelectorService', () => {
 
     it('waits for the first limit to end when all bots are rate limited', async () => {
       await limit(A, 50);
-      await limit(B, 20);
+      await limit(B, 40);
       publish.mockClear();
       const before = Date.now();
 
       await expect(run()).rejects.toBeInstanceOf(DelayedError);
 
       const delay = moveToDelayed.mock.calls[0][0] - before;
-      expect(delay).toBeGreaterThanOrEqual(20000);
-      expect(delay).toBeLessThan(25000);
+      expect(delay).toBeGreaterThanOrEqual(40000);
+      expect(delay).toBeLessThan(45000);
       expect(usedBots()).toEqual([A, B]);
       expect(publish).not.toHaveBeenCalled();
     });
@@ -156,6 +181,62 @@ describe('BotSelectorService', () => {
 
       await expect(run(A)).rejects.toBeInstanceOf(DelayedError);
       expect(usedBots()).toEqual([A]);
+    });
+
+    it('takes turns between groups, then between the bots in a group', async () => {
+      let now = 1;
+      jest.spyOn(Date, 'now').mockImplementation(() => now++);
+      running = [A, B, C, D];
+      groups = { [B]: 'y', [C]: 'y', [D]: 'y' };
+
+      for (let i = 0; i < 6; i++) {
+        await run();
+      }
+
+      expect(usedBots()).toEqual([A, B, A, C, A, D]);
+    });
+
+    it('waits longer after a second 429 in the group, until a bot succeeds', async () => {
+      groups = {};
+      const waits: number[] = [];
+      const limitAndSaveWait = async (bot: string) => {
+        await limit(bot, 25);
+        waits.push(limits.get(`rate-limit:${queue}:load:group:`) as number);
+        limits.clear();
+      };
+
+      await limitAndSaveWait(A);
+      await limitAndSaveWait(B);
+      await run();
+      await limitAndSaveWait(A);
+
+      expect(waits).toEqual(
+        queue === 'escrow' ? [20000, 40000, 20000] : [30000, 60000, 30000],
+      );
+    });
+
+    it('skips a bot that asked for a longer wait than its group', async () => {
+      groups = {};
+      await limit(A, 50);
+      limits.delete(`rate-limit:${queue}:load:group:`);
+
+      await run();
+      await run();
+
+      expect(usedBots()).toEqual([A, B, B]);
+    });
+
+    it('finishes the job when the count can not be reset', async () => {
+      jest.spyOn(counts, 'delete').mockImplementation(() => {
+        throw new Error('Redis is down');
+      });
+      const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+
+      await run();
+      expect(warn).toHaveBeenCalledWith(
+        'Failed to reset the rate limit: Redis is down',
+      );
+      expect(usedBots()).toHaveLength(1);
     });
 
     it('fails without running bots', async () => {
@@ -190,10 +271,25 @@ describe('BotSelectorService', () => {
       });
     });
 
+    it('starts with the first wait again after a private inventory', async () => {
+      const key = 'rate-limit:inventories:load:group:a';
+      const limitA = async () => {
+        request.mockRejectedValueOnce(rateLimited({ 'retry-after': '30' }));
+        await expect(run(A)).rejects.toThrow();
+        const wait = limits.get(key);
+        limits.clear();
+        return wait;
+      };
+
+      expect(await limitA()).toBe(30000);
+      expect(await limitA()).toBe(60000);
+      await expect(run(A)).rejects.toThrow('Inventory is private');
+      expect(await limitA()).toBe(30000);
+    });
+
     it('tries a friend bot when another bot can not see the inventory', async () => {
       friends = [B];
 
-      // The first bot is random, so try many times
       for (let i = 0; i < 20; i++) {
         await run();
       }
@@ -233,7 +329,10 @@ describe('BotSelectorService', () => {
 
       await expect(run()).rejects.toThrow('Slow down');
       expect(usedBots()).toEqual([A, B]);
-      expect([...limits.keys()]).toEqual([`rate-limit:inventories:load:${B}`]);
+      expect([...limits.keys()]).toEqual([
+        'rate-limit:inventories:load:group:b',
+        `rate-limit:inventories:load:bot:${B}`,
+      ]);
     });
 
     it('does not try a friend bot after other errors', async () => {
@@ -262,7 +361,7 @@ describe('BotSelectorService', () => {
     it('waits when the friend bot is rate limited', async () => {
       friends = [B];
       running = [A];
-      limits.set(`rate-limit:inventories:load:${B}`, 30000);
+      limits.set('rate-limit:inventories:load:group:b', 30000);
 
       await expect(run()).rejects.toBeInstanceOf(DelayedError);
       expect(usedBots()).toEqual([A]);
@@ -270,14 +369,28 @@ describe('BotSelectorService', () => {
     });
   });
 
+  it('keeps inventory jobs that wait for minutes', async () => {
+    running = [A];
+    limits.set('rate-limit:inventories:load:group:a', 240000);
+    const processor = new InventoriesProcessor(
+      {} as never,
+      selector,
+      { publish } as never,
+      cls,
+    );
+    jest.spyOn(processor.logger, 'warn').mockImplementation();
+
+    await expect(
+      processor.process(makeJob('inventories', 'load'), 'token'),
+    ).rejects.toBeInstanceOf(DelayedError);
+  });
+
   it('limits a bot only for the same kind of job', async () => {
     running = [A];
     await cls.run(async () => {
-      cls.set('bot', A);
-      await selector.handleError(
-        makeJob('escrow', 'load'),
-        rateLimited({ 'retry-after': '30' }),
-      );
+      const job = makeJob('escrow', 'load');
+      await selector.selectBot(job);
+      await selector.handleError(job, rateLimited({ 'retry-after': '30' }));
     });
 
     await expect(
@@ -288,8 +401,27 @@ describe('BotSelectorService', () => {
       ['escrow', 'other'],
     ]) {
       await expect(
-        selector.selectBot(makeJob(queue, type)),
+        cls.run(() => selector.selectBot(makeJob(queue, type))),
       ).resolves.toMatchObject({ steamid64: A });
     }
+  });
+
+  it.each<Record<string, string>>([
+    { [A]: 'x', [B]: 'x' },
+    // A and B have no group
+    { [C]: 'x' },
+  ])('limits the whole group with %j', async (value) => {
+    groups = value;
+    const select = (bot: string) =>
+      cls.run(() => selector.selectBot(makeJob('inventories', 'load', bot)));
+
+    await cls.run(async () => {
+      const job = makeJob('inventories', 'load', A);
+      await selector.selectBot(job);
+      await selector.handleError(job, rateLimited({ 'retry-after': '30' }));
+    });
+
+    await expect(select(B)).rejects.toMatchObject({ delay: 30000 });
+    await expect(select(C)).resolves.toMatchObject({ steamid64: C });
   });
 });

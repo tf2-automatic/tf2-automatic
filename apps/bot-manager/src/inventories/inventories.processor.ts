@@ -31,6 +31,9 @@ import { InventoryJobData } from './inventories.types';
   },
 })
 export class InventoriesProcessor extends CustomWorkerHost<InventoryJobData> {
+  // Longer than other jobs, because a rate limit on inventories can last for minutes
+  protected override readonly defaultMaxTime = 5 * 60 * 1000;
+
   constructor(
     private readonly inventoriesService: InventoriesService,
     private readonly botSelector: BotSelectorService,
@@ -74,7 +77,7 @@ export class InventoriesProcessor extends CustomWorkerHost<InventoryJobData> {
           timestamp: this.cls.get('timestamp'),
           error: err.response,
           result: null,
-          bot: this.cls.get('bot'),
+          bot: this.cls.get('bot')?.steamid64,
           ttl: job.data.options.ttl,
         },
       );
@@ -85,8 +88,6 @@ export class InventoriesProcessor extends CustomWorkerHost<InventoryJobData> {
     const bot = await this.botSelector.selectBot(job);
 
     this.logger.debug(`Bot ${bot.steamid64} selected`);
-
-    this.cls.set('bot', bot.steamid64);
 
     try {
       return await this.handleJob(job, bot);
@@ -110,8 +111,6 @@ export class InventoriesProcessor extends CustomWorkerHost<InventoryJobData> {
         `Inventory is private, trying friend bot ${friend.steamid64}`,
       );
 
-      this.cls.set('bot', friend.steamid64);
-
       return this.handleJob(job, friend);
     }
   }
@@ -122,11 +121,13 @@ export class InventoriesProcessor extends CustomWorkerHost<InventoryJobData> {
   ): Promise<void> {
     const steamid = new SteamID(job.data.options.steamid64);
 
-    const inventory = await this.inventoriesService.getInventoryFromBot(
-      bot,
-      steamid,
-      job.data.options.appid,
-      job.data.options.contextid,
+    const inventory = await this.botSelector.request(job, bot, () =>
+      this.inventoriesService.getInventoryFromBot(
+        bot,
+        steamid,
+        job.data.options.appid,
+        job.data.options.contextid,
+      ),
     );
 
     await this.inventoriesService.saveInventory(

@@ -51,7 +51,7 @@ export class EscrowProcessor extends CustomWorkerHost<EscrowJobData> {
         timestamp: this.cls.get('timestamp'),
         error: err.response,
         result: null,
-        bot: this.cls.get('bot'),
+        bot: this.cls.get('bot')?.steamid64,
         ttl: job.data.options.ttl,
       },
     );
@@ -62,13 +62,13 @@ export class EscrowProcessor extends CustomWorkerHost<EscrowJobData> {
 
     this.logger.debug(`Bot ${bot.steamid64} selected`);
 
-    this.cls.set('bot', bot.steamid64);
-
-    const result = await this.escrowService.getEscrowFromBot(
-      bot,
-      new SteamID(job.data.options.steamid64),
-      job.data.options.token,
-      job.data.options.offerId,
+    const result = await this.botSelector.request(job, bot, () =>
+      this.escrowService.getEscrowFromBot(
+        bot,
+        new SteamID(job.data.options.steamid64),
+        job.data.options.token,
+        job.data.options.offerId,
+      ),
     );
 
     await this.escrowService.saveEscrow(
@@ -77,7 +77,7 @@ export class EscrowProcessor extends CustomWorkerHost<EscrowJobData> {
         timestamp: this.cls.get('timestamp'),
         error: null,
         result,
-        bot: this.cls.get('bot'),
+        bot: bot.steamid64,
         ttl: job.data.options.ttl,
       },
     );

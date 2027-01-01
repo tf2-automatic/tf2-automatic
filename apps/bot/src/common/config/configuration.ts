@@ -49,6 +49,7 @@ export interface ManagerConfig {
   enabled: boolean;
   url?: string;
   heartbeatInterval?: number;
+  rateLimitGroup?: string;
 }
 
 export interface CacheConfig {
@@ -109,6 +110,7 @@ export default (): Config => {
         'integer',
         20000,
       ),
+      rateLimitGroup: getEnv('RATE_LIMIT_GROUP', 'string'),
     },
     cache: {
       recentThreshold: getEnvWithDefault(

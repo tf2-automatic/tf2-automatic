@@ -23,12 +23,17 @@ type InventoryJobData = JobData<InventoryJobOptions>;
 
 @Processor('inventories', {
   settings: bullWorkerSettings,
+  // A job waits up to 10 seconds for the bot-manager, and must not block the other jobs
+  concurrency: 10,
   limiter: {
     max: 1,
     duration: 1000,
   },
 })
 export class InventoriesProcessor extends CustomWorkerHost<InventoryJobData> {
+  // Longer than other jobs, because a rate limit on inventories can last for minutes
+  protected override readonly defaultMaxTime = 5 * 60 * 1000;
+
   constructor(
     private readonly inventoriesService: InventoriesService,
     private readonly eventsService: NestEventsService,

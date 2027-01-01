@@ -14,19 +14,43 @@ function httpError(status: number, headers: Record<string, string>) {
 }
 
 describe('RateLimits', () => {
-  const redis = { set: jest.fn(), pttl: jest.fn() };
+  const redis = {
+    set: jest.fn(),
+    pttl: jest.fn(),
+    incr: jest.fn(),
+    del: jest.fn(),
+  };
   const rateLimits = new RateLimits(redis as never);
 
-  beforeEach(() => jest.resetAllMocks());
-
-  it('saves the time from the Retry-After header', async () => {
-    await rateLimits.saveFromError(
-      'a',
-      httpError(429, { 'retry-after': '30' }),
-    );
-
-    expect(redis.set).toHaveBeenCalledWith('rate-limit:a', 1, 'EX', 30);
+  beforeEach(() => {
+    jest.resetAllMocks();
+    jest.spyOn(Math, 'random').mockReturnValue(1);
   });
+
+  it.each([
+    [1, 20],
+    [2, 40],
+    [3, 50],
+  ])(
+    'after %i in a row, the group waits %i seconds and the bot what it asked for',
+    async (count, wait) => {
+      redis.incr.mockResolvedValue(count);
+
+      await rateLimits.saveFromError(
+        'group',
+        'bot',
+        httpError(429, { 'retry-after': '50' }),
+        20000,
+        50000,
+      );
+
+      expect(redis.incr).toHaveBeenCalledWith('rate-limit-attempts:group');
+      expect(redis.set.mock.calls).toEqual([
+        ['rate-limit:group', 1, 'EX', wait],
+        ['rate-limit:bot', 1, 'EX', 50],
+      ]);
+    },
+  );
 
   it.each([
     ['a 429 without the header', httpError(429, {})],
@@ -36,9 +60,10 @@ describe('RateLimits', () => {
     ['a request without a response', new AxiosError('Timeout')],
     ['another error', new Error('Boom')],
   ])('ignores %s', async (_, err) => {
-    await rateLimits.saveFromError('a', err);
+    await rateLimits.saveFromError('group', 'bot', err, 20000, 50000);
 
     expect(redis.set).not.toHaveBeenCalled();
+    expect(redis.incr).not.toHaveBeenCalled();
   });
 
   it.each([

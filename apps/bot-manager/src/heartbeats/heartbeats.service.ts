@@ -193,6 +193,8 @@ export class HeartbeatsService implements BotStatus {
       host: heartbeat.host,
       port: heartbeat.port,
       version: heartbeat.version ?? null,
+      // Docker Compose can pass an empty value
+      rateLimitGroup: heartbeat.rateLimitGroup || null,
       interval: heartbeat.interval,
       running: true,
       lastSeen: Math.floor(Date.now() / 1000),
