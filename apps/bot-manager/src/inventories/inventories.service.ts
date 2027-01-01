@@ -43,6 +43,9 @@ import {
 } from './inventory-cache.service';
 import { getBotUrl } from '../heartbeats/heartbeats.utils';
 
+// Milliseconds that a request waits for an inventory, also if it is loaded twice
+const FETCH_TIMEOUT = 10 * 1000;
+
 @Injectable()
 export class InventoriesService
   implements OnApplicationBootstrap, OnModuleDestroy
@@ -185,8 +188,9 @@ export class InventoriesService
       // If the inventory is already in the queue, then this returns the existing job
       const job = await this.addJob(steamid, appid, contextid, { ttl });
 
-      const remaining = requestedAt + 10000 - Date.now();
-      await this.queueManager.waitUntilFinished(job, Math.max(remaining, 1));
+      // At least 1, because 0 means no limit
+      const timeLeft = Math.max(requestedAt + FETCH_TIMEOUT - Date.now(), 1);
+      await this.queueManager.waitUntilFinished(job, timeLeft);
 
       return this.inventoryCacheService.getInventory(
         steamid,
