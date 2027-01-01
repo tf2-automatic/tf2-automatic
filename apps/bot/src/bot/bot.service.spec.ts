@@ -15,10 +15,10 @@ describe('BotService', () => {
     expect(createService('key').getBot().apiKey).toBe('key');
   });
 
-  it('returns the bot without an api key if it is not set', () => {
+  it('returns null as the api key if it is not set', () => {
     const bot = createService(null).getBot();
 
     expect(bot.steamid64).toBe('76561198120070906');
-    expect(bot.apiKey).toBeUndefined();
+    expect(bot.apiKey).toBeNull();
   });
 });

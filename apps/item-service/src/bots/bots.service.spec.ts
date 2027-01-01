@@ -14,7 +14,10 @@ describe('BotsService', () => {
       get: jest.fn((url: string) => {
         const bot = bots.find((b) => url.includes(`//${b.host}:`));
         return of({
-          data: { steamid64: bot?.steamid64, apiKey: keys[bot?.host ?? ''] },
+          data: {
+            steamid64: bot?.steamid64,
+            apiKey: keys[bot?.host ?? ''] ?? null,
+          },
         });
       }),
     };

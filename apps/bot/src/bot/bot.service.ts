@@ -272,7 +272,7 @@ export class BotService implements OnModuleDestroy {
   getBot(): Bot {
     return {
       steamid64: this.getSteamID64(),
-      apiKey: this.manager.apiKey ?? undefined,
+      apiKey: this.manager.apiKey,
       accountName: this.username,
       personaName: this.client.accountInfo?.name,
     };
