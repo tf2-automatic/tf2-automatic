@@ -99,6 +99,13 @@ export class RecipeInputModel implements RecipeInput {
   quantity: number;
 }
 
+// Strange and unusual skins get their own quality, see Utils.canonicalize
+function hasCanonicalSkinQuality(item: ItemModel): boolean {
+  const canonical = { ...item, quality: 0 };
+  Utils.canonicalize(canonical);
+  return canonical.quality !== 0 && item.quality === canonical.quality;
+}
+
 export class ItemModel implements RequiredItemAttributes {
   @ApiProperty({
     required: true,
@@ -110,9 +117,12 @@ export class ItemModel implements RequiredItemAttributes {
   defindex: number;
 
   @ApiProperty({
+    description:
+      'The quality of the item. Strange and unusual skins can also have the quality -1, like in the responses.',
     required: true,
     example: 6,
   })
+  @ValidateIf((item) => !hasCanonicalSkinQuality(item))
   @IsDefined()
   @IsInt()
   @IsPositive()
