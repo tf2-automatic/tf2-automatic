@@ -82,3 +82,17 @@ describe('QueueManager.addJob with an existing job', () => {
     expect(queue.add).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('QueueManager.addJob with a priority', () => {
+  it.each([undefined, 5])('adds a job with priority %p', async (priority) => {
+    const { manager, queue } = setup('unknown');
+
+    await manager.addJob('job', 'load', { value: 1 }, { priority });
+
+    expect(queue.add).toHaveBeenCalledWith(
+      'job',
+      expect.anything(),
+      expect.objectContaining({ priority }),
+    );
+  });
+});
