@@ -14,19 +14,36 @@ function httpError(status: number, headers: Record<string, string>) {
 }
 
 describe('RateLimits', () => {
-  const redis = { set: jest.fn(), pttl: jest.fn() };
+  const redis = {
+    set: jest.fn(),
+    pttl: jest.fn(),
+    incr: jest.fn(),
+    del: jest.fn(),
+  };
   const rateLimits = new RateLimits(redis as never);
 
   beforeEach(() => jest.resetAllMocks());
 
-  it('saves the time from the Retry-After header', async () => {
-    await rateLimits.saveFromError(
-      'a',
-      httpError(429, { 'retry-after': '30' }),
-    );
+  it.each([
+    // 429s in a row, Retry-After, wait
+    [1, 25, 30],
+    [2, 25, 60],
+    [10, 25, 60],
+    [1, 50, 50],
+  ])(
+    'after %i in a row with a header of %i, waits %i seconds',
+    async (count, retryAfter, wait) => {
+      redis.incr.mockResolvedValue(count);
 
-    expect(redis.set).toHaveBeenCalledWith('rate-limit:a', 1, 'EX', 30);
-  });
+      await rateLimits.saveFromError(
+        'a',
+        httpError(429, { 'retry-after': `${retryAfter}` }),
+      );
+
+      expect(redis.incr).toHaveBeenCalledWith('rate-limit-count:a');
+      expect(redis.set).toHaveBeenCalledWith('rate-limit:a', 1, 'EX', wait);
+    },
+  );
 
   it.each([
     ['a 429 without the header', httpError(429, {})],
@@ -39,6 +56,7 @@ describe('RateLimits', () => {
     await rateLimits.saveFromError('a', err);
 
     expect(redis.set).not.toHaveBeenCalled();
+    expect(redis.incr).not.toHaveBeenCalled();
   });
 
   it.each([

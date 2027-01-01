@@ -129,6 +129,8 @@ export class InventoriesProcessor extends CustomWorkerHost<InventoryJobData> {
       job.data.options.contextid,
     );
 
+    await this.botSelector.handleSuccess();
+
     await this.inventoriesService.saveInventory(
       steamid,
       job.data.options.appid,

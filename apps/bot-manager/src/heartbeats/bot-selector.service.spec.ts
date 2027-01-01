@@ -69,6 +69,7 @@ describe('BotSelectorService', () => {
     groups = { [A]: 'a', [B]: 'b' };
     limits = new Map();
     const lastUsed: Record<string, Record<string, string>> = {};
+    const counts = new Map<string, number>();
     const bot = (steamid64: string) => ({
       steamid64,
       rateLimitGroup: groups[steamid64] ?? null,
@@ -80,6 +81,11 @@ describe('BotSelectorService', () => {
           set: async (key: string, _: number, __: 'EX', seconds: number) =>
             limits.set(key, seconds * 1000),
           pttl: async (key: string) => limits.get(key) ?? -2,
+          incr: async (key: string) => {
+            counts.set(key, (counts.get(key) ?? 0) + 1);
+            return counts.get(key);
+          },
+          del: async (key: string) => counts.delete(key),
           hset: async (key: string, field: string, value: number) => {
             lastUsed[key] = { ...lastUsed[key], [field]: `${value}` };
           },
@@ -148,15 +154,15 @@ describe('BotSelectorService', () => {
 
     it('waits for the first limit to end when all bots are rate limited', async () => {
       await limit(A, 50);
-      await limit(B, 20);
+      await limit(B, 40);
       publish.mockClear();
       const before = Date.now();
 
       await expect(run()).rejects.toBeInstanceOf(DelayedError);
 
       const delay = moveToDelayed.mock.calls[0][0] - before;
-      expect(delay).toBeGreaterThanOrEqual(20000);
-      expect(delay).toBeLessThan(25000);
+      expect(delay).toBeGreaterThanOrEqual(40000);
+      expect(delay).toBeLessThan(45000);
       expect(usedBots()).toEqual([A, B]);
       expect(publish).not.toHaveBeenCalled();
     });
@@ -179,6 +185,23 @@ describe('BotSelectorService', () => {
       }
 
       expect(usedBots()).toEqual([A, B, A, C, A, D]);
+    });
+
+    it('waits longer after each 429 in the group, until a bot succeeds', async () => {
+      groups = {};
+      const waits: number[] = [];
+      const limitAndSaveWait = async (bot: string) => {
+        await limit(bot, 25);
+        waits.push(...limits.values());
+        limits.clear();
+      };
+
+      await limitAndSaveWait(A);
+      await limitAndSaveWait(B);
+      await run();
+      await limitAndSaveWait(A);
+
+      expect(waits).toEqual([30000, 60000, 30000]);
     });
 
     it('fails without running bots', async () => {

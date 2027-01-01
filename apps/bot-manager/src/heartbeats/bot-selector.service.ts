@@ -79,6 +79,11 @@ export class BotSelectorService {
     return bot;
   }
 
+  // Call this when the selected bot loaded what the job asked for
+  async handleSuccess(): Promise<void> {
+    await this.rateLimits.reset(this.cls.get('rateLimitKey'));
+  }
+
   async handleError(job: BotJob, err: unknown): Promise<void> {
     await botAttemptErrorHandler(this.cls, err, job);
     await this.rateLimits.saveFromError(this.cls.get('rateLimitKey'), err);

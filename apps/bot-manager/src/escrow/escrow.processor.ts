@@ -71,6 +71,8 @@ export class EscrowProcessor extends CustomWorkerHost<EscrowJobData> {
       job.data.options.offerId,
     );
 
+    await this.botSelector.handleSuccess();
+
     await this.escrowService.saveEscrow(
       new SteamID(job.data.options.steamid64),
       {
