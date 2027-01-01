@@ -31,7 +31,7 @@ You configure the bot using environment variables. It uses the shared variables 
 | STEAM_PASSWORD | Password of the Steam account | Yes |  |
 | STEAM_SHARED_SECRET | Shared secret of the Steam account | Yes |  |
 | STEAM_IDENTITY_SECRET | Identity secret of the Steam account | Yes |  |
-| STEAM_API_KEY | Steam API key of the account. The bot works without it, but the [item-service](../item-service) needs at least one running bot that has a key | No |  |
+| STEAM_API_KEY | Steam API key of the account. You can create one at https://steamcommunity.com/dev/apikey | Yes |  |
 | STEAM_PROXY_URL | Proxy for all communication with Steam. Must be an `http://` URL | No |  |
 | STEAM_DEFAULT_GAME | App id of the game to play if you did not set a list of games using the API | No |  |
 | WEB_SESSION_REFRESH_INTERVAL | Milliseconds between checks of the Steam web session. The minimum is 60000 | No | 10 minutes |

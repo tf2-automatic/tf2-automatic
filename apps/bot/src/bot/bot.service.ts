@@ -1,4 +1,9 @@
-import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  OnModuleDestroy,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import SteamUser from 'steam-user';
 import SteamCommunity from 'steamcommunity';
 import SteamTradeOfferManager from 'steam-tradeoffer-manager';
@@ -272,7 +277,7 @@ export class BotService implements OnModuleDestroy {
   getBot(): Bot {
     return {
       steamid64: this.getSteamID64(),
-      apiKey: this.manager.apiKey,
+      apiKey: this.getApiKey(),
       accountName: this.username,
       personaName: this.client.accountInfo?.name,
     };
@@ -661,14 +666,9 @@ export class BotService implements OnModuleDestroy {
 
     const cookies = await this.waitForWebSession();
 
-    const apiKey =
+    // We assume the API key is valid
+    this.manager.apiKey =
       this.configService.getOrThrow<SteamAccountConfig>('steam').apiKey;
-    if (apiKey) {
-      // We assume the API key is valid
-      this.manager.apiKey = apiKey;
-    } else {
-      this.logger.log('Getting API key...');
-    }
 
     await this.setCookies(cookies);
 
@@ -763,6 +763,14 @@ export class BotService implements OnModuleDestroy {
 
   getSteamID64(): string {
     return this.getSteamID().getSteamID64();
+  }
+
+  getApiKey(): string {
+    if (!this.manager.apiKey) {
+      throw new ServiceUnavailableException('API key is not set');
+    }
+
+    return this.manager.apiKey;
   }
 
   private waitForWebSession(): Promise<string[]> {

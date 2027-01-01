@@ -24,24 +24,16 @@ export class BotsService {
       throw new NotFoundException('No bots found');
     }
 
-    // Start at a random bot, and skip bots without an API key
-    const start = Math.floor(Math.random() * bots.length);
+    const index = Math.floor(Math.random() * bots.length);
+    const bot = bots[index];
 
-    for (let i = 0; i < bots.length; i++) {
-      const bot = bots[(start + i) % bots.length];
+    const info = await this.getBot(bot);
 
-      const info = await this.getBot(bot);
-
-      if (bot.steamid64 !== info.steamid64) {
-        throw new NotFoundException('Bot not found');
-      }
-
-      if (info.apiKey) {
-        return info.apiKey;
-      }
+    if (bot.steamid64 !== info.steamid64) {
+      throw new NotFoundException('Bot not found');
     }
 
-    throw new NotFoundException('No running bot has an API key');
+    return info.apiKey;
   }
 
   async getBot(bot: ManagerBot): Promise<Bot> {

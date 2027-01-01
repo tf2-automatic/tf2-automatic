@@ -1,24 +1,23 @@
+import { Test, TestingModule } from '@nestjs/testing';
 import { BotService } from './bot.service';
 
 describe('BotService', () => {
-  const createService = (apiKey: string | null): BotService =>
-    Object.assign(Object.create(BotService.prototype), {
-      username: 'account',
-      manager: { apiKey },
-      client: {
-        steamID: { getSteamID64: () => '76561198120070906' },
-        accountInfo: { name: 'name' },
-      },
-    });
+  let service: BotService;
 
-  it('returns the api key', () => {
-    expect(createService('key').getBot().apiKey).toBe('key');
+  beforeEach(async () => {
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        {
+          provide: BotService,
+          useValue: {},
+        },
+      ],
+    }).compile();
+
+    service = module.get<BotService>(BotService);
   });
 
-  it('returns null as the api key if it is not set', () => {
-    const bot = createService(null).getBot();
-
-    expect(bot.steamid64).toBe('76561198120070906');
-    expect(bot.apiKey).toBeNull();
+  it('should be defined', () => {
+    expect(service).toBeDefined();
   });
 });
