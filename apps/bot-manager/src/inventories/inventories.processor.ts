@@ -197,7 +197,11 @@ export class InventoriesProcessor extends CustomWorkerHost<InventoryJobData> {
       {
         timestamp,
         error: null,
-        result: [...earlierItems, ...page.items],
+        // The bot counts the positions for each page
+        result: [...earlierItems, ...page.items].map((item, i) => ({
+          ...item,
+          pos: i + 1,
+        })),
         bot: bot.steamid64,
         ttl,
       },

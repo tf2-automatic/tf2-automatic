@@ -78,7 +78,7 @@ describe('InventoriesProcessor', () => {
   });
 
   const page = (assetids: string[], cursor: string | null) => ({
-    items: assetids.map(item),
+    items: assetids.map((assetid, i) => ({ ...item(assetid), pos: i + 1 })),
     cursor,
     total: 5,
   });
@@ -93,7 +93,11 @@ describe('InventoriesProcessor', () => {
       '2',
       false,
     );
-    return { assetids: items.map(({ assetid }) => assetid), timestamp };
+    return {
+      assetids: items.map(({ assetid }) => assetid),
+      positions: items.map(({ pos }) => pos),
+      timestamp,
+    };
   };
   const requests = () => load.mock.calls.map(([bot, cursor]) => [bot, cursor]);
 
@@ -187,6 +191,7 @@ describe('InventoriesProcessor', () => {
     ]);
     expect(await inventory()).toEqual({
       assetids: ['5', '4', '3', '2', '1'],
+      positions: [1, 2, 3, 4, 5],
       timestamp: START / 1000,
     });
     expect([...memory.hashes.keys()]).toEqual([`inventory:${OWNER}:440:2`]);
