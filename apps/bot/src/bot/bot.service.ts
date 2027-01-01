@@ -667,14 +667,16 @@ export class BotService implements OnModuleDestroy {
       // We assume the API key is valid
       this.manager.apiKey = apiKey;
     } else {
-      this.logger.log('STEAM_API_KEY is not set');
+      this.logger.log('Getting API key...');
     }
 
     await this.setCookies(cookies);
 
     if (this.manager.apiKey === '00000000000000000000000000000000') {
       // API key is invalid
-      await this.setDisabled('STEAM_API_KEY is invalid');
+      await this.setDisabled(
+        'Attempted to get API key from Steam but it is invalid. Please set it manually.',
+      );
       throw new Error('API key is invalid');
     }
   }
