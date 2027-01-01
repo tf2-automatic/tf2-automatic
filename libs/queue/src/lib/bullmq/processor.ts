@@ -141,6 +141,13 @@ export abstract class CustomWorkerHost<
     return this.botStatus.isBotOffline(steamid);
   }
 
+  // The maximum age of the job in milliseconds
+  protected async getMaxTime(
+    job: CustomJob<DataType, ReturnType, NameType>,
+  ): Promise<number> {
+    return job.data?.retry?.maxTime ?? this.defaultMaxTime;
+  }
+
   private describeJob(job: CustomJob<DataType, ReturnType, NameType>) {
     const type = job.data.type !== undefined ? job.data.type + ' ' : '';
     return `${type}${job.id} attempt #${job.attemptsMade + 1}`;
@@ -151,7 +158,7 @@ export abstract class CustomWorkerHost<
     token?: string,
   ): Promise<unknown> {
     // TODO: Allow ignoring max time?
-    const maxTime = job.data?.retry?.maxTime ?? this.defaultMaxTime;
+    const maxTime = await this.getMaxTime(job);
 
     // Check if job is too old
     if (job.timestamp < Date.now() - maxTime) {

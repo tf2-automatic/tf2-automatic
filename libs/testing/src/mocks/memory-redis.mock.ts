@@ -73,11 +73,18 @@ export function createMemoryRedis(keyPrefix = '') {
         new Map(hashes.get(keyPrefix + source)),
       );
     },
-    del: (key: string) => {
-      hashes.delete(keyPrefix + key);
-      sets.delete(keyPrefix + key);
-      strings.delete(keyPrefix + key);
-      sortedSets.delete(keyPrefix + key);
+    del: (...keys: string[]) => {
+      keys.forEach((key) =>
+        [hashes, sets, strings, sortedSets].forEach((map) =>
+          map.delete(keyPrefix + key),
+        ),
+      );
+    },
+    // Only deletes keys that are already expired
+    expireat: (key: string, timestamp: number) => {
+      if (timestamp * 1000 <= Date.now()) {
+        commands.del(key);
+      }
     },
   };
 
@@ -89,6 +96,11 @@ export function createMemoryRedis(keyPrefix = '') {
         .flatMap((map) => [...map.keys()])
         .filter((key) => regex.test(key));
     },
+    hget: async (key: string, field: string) =>
+      hashes
+        .get(keyPrefix + key)
+        ?.get(field)
+        ?.toString() ?? null,
     hmgetBuffer: async (key: string, ...fields: string[]) =>
       fields.map((field) => hashes.get(keyPrefix + key)?.get(field) ?? null),
     getBuffer: async (key: string) => strings.get(keyPrefix + key) ?? null,

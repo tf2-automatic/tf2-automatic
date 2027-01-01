@@ -17,6 +17,7 @@ import { RelayService } from '@tf2-automatic/nestjs-relay';
 import {
   InventoryData,
   InventoryIdentifier,
+  InventoryProgress,
   InventoryResult,
 } from './inventories.types';
 
@@ -24,6 +25,9 @@ export const INVENTORY_EXPIRE_TIME = 600;
 
 // Lost and gained items must be remembered for longer than a load, and until late exchange details arrive
 export const INVENTORY_EVENTS_EXPIRE_TIME = 1800;
+
+// Counted from the first page. Must be shorter than the time that lost and gained items are remembered
+export const INVENTORY_PAGES_EXPIRE_TIME = 1200;
 
 // Caches inventories, and remembers lost and gained items to correct an inventory that was loading
 @Injectable()
@@ -71,7 +75,10 @@ export class InventoryCacheService {
 
       const ttl = result.ttl ?? INVENTORY_EXPIRE_TIME;
 
-      const multi = this.redis.multi().del(key).hset(key, save);
+      const multi = this.redis
+        .multi()
+        .del(key, this.getPagesKey(identifier))
+        .hset(key, save);
       if (ttl > -1) {
         multi.expire(key, ttl);
       }
@@ -95,6 +102,56 @@ export class InventoryCacheService {
 
       await multi.exec();
     });
+  }
+
+  // Returns null if the job must start from the first page
+  async getProgress(
+    identifier: InventoryIdentifier,
+    job: number,
+  ): Promise<InventoryProgress | null> {
+    const raw = await this.redis.hget(this.getPagesKey(identifier), 'progress');
+    const progress: InventoryProgress | null = raw ? JSON.parse(raw) : null;
+    return progress?.job === job ? progress : null;
+  }
+
+  async savePage(
+    identifier: InventoryIdentifier,
+    progress: InventoryProgress,
+    items: Item[],
+  ): Promise<void> {
+    const key = this.getPagesKey(identifier);
+
+    await this.redis
+      .multi()
+      .hset(key, {
+        progress: JSON.stringify(progress),
+        [`page:${progress.pages}`]: pack(items),
+      })
+      // Also deletes the page if the earlier pages expired while it loaded
+      .expireat(key, progress.timestamp + INVENTORY_PAGES_EXPIRE_TIME)
+      .exec();
+  }
+
+  async getPages(
+    identifier: InventoryIdentifier,
+    pages: number,
+  ): Promise<Item[]> {
+    const fields = Array.from({ length: pages }, (_, i) => `page:${i + 1}`);
+    const saved = await this.redis.hmgetBuffer(
+      this.getPagesKey(identifier),
+      ...fields,
+    );
+
+    return saved.flatMap((page) => {
+      if (page === null) {
+        throw new Error('The pages of the inventory expired');
+      }
+      return unpack(page) as Item[];
+    });
+  }
+
+  async deletePages(identifier: InventoryIdentifier): Promise<void> {
+    await this.redis.del(this.getPagesKey(identifier));
   }
 
   // Corrects an inventory from Steam with the items that were lost and gained while it loaded
@@ -317,6 +374,10 @@ export class InventoryCacheService {
 
   private getKey(data: InventoryIdentifier) {
     return `inventory:${data.steamid64}:${data.appid}:${data.contextid}`;
+  }
+
+  private getPagesKey(data: InventoryIdentifier) {
+    return `inventory-pages:${data.steamid64}:${data.appid}:${data.contextid}`;
   }
 
   private getLostKey(data: InventoryIdentifier) {

@@ -6,7 +6,7 @@ This page explains how to load inventories, how to manage trades, and how to saf
 
 Use the bot-manager to load inventories as Steam returns them. If you want TF2 items that are already parsed, use the item-service instead. It loads the inventories using the bot-manager.
 
-The bot-manager chooses a bot to load the inventory from Steam, tries again if the request fails, and caches the result. By default, an inventory stays in the cache for 10 minutes.
+The bot-manager chooses a bot to load the inventory from Steam, tries again if the request fails, and caches the result. Steam returns an inventory in pages of up to 1000 items. The bot-manager loads one page at a time, so other inventories can load between the pages of a large one. By default, an inventory stays in the cache for 10 minutes.
 
 If the inventory is private, the bot-manager tries again using a running bot that is a friend of the user, because the inventory may be visible to friends only. If you choose the bot yourself, the bot-manager only uses that bot.
 
@@ -18,7 +18,7 @@ This is the easiest way. Send a request to fetch the inventory, and the bot-mana
 
 ![Fetch inventory diagram](./diagrams/fetch-inventory.svg)
 
-If the inventory is in the cache, you get it right away. If not, the bot-manager loads it first and you wait for the response. The request fails if this takes more than 10 seconds.
+If the inventory is in the cache, you get it right away. If not, the bot-manager loads it first and you wait for the response. The request fails if this takes more than 10 seconds, but the bot-manager continues to load the inventory. Large inventories can take longer than this, so use events for them.
 
 ### Get an inventory using events
 
