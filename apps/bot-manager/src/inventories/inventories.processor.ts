@@ -92,16 +92,19 @@ export class InventoriesProcessor extends CustomWorkerHost<InventoryJobData> {
     const steamid = new SteamID(job.data.options.steamid64);
 
     // Other bots can not see the next pages either
-    const friendBot =
-      progress?.friendsOnly && !job.data.bot
-        ? await this.botSelector.selectFriendBot(job, steamid)
-        : null;
-    const bot = friendBot ?? (await this.botSelector.selectBot(job));
+    const friendsOnly = progress?.friendsOnly === true && !job.data.bot;
+    const bot = friendsOnly
+      ? await this.botSelector.selectFriendBot(job, steamid)
+      : await this.botSelector.selectBot(job);
+    if (bot === null) {
+      // Try again later, because a friend bot may be restarting
+      throw new Error('No friend bots available');
+    }
 
     this.logger.debug(`Bot ${bot.steamid64} selected`);
 
     try {
-      return await this.loadPage(job, bot, progress, friendBot !== null);
+      return await this.loadPage(job, bot, progress, friendsOnly);
     } catch (err) {
       const isPrivate = isAxiosError(err) && err.response?.status === 401;
       if (!isPrivate || job.data.bot) {

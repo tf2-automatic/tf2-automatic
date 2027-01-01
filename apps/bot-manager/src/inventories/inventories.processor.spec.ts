@@ -305,6 +305,26 @@ describe('InventoriesProcessor', () => {
     ]);
   });
 
+  it('tries again when the friend bot is offline between two pages', async () => {
+    running = [A, B];
+    friends = [B];
+    load
+      .mockImplementationOnce(() => {
+        throw failed(401);
+      })
+      .mockReturnValueOnce(page(['2'], '2'))
+      .mockReturnValueOnce(page(['1'], null));
+
+    await expectNextPage();
+    friends = [];
+    await expect(run()).rejects.toThrow('No friend bots available');
+    friends = [B];
+    await run();
+
+    expect(requests()[2]).toEqual([B, '2']);
+    expect((await inventory()).assetids).toEqual(['2', '1']);
+  });
+
   it('continues with a friend bot when another bot can not see the next page', async () => {
     running = [B, A];
     friends = [B];
