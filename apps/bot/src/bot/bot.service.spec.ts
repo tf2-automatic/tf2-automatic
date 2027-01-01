@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'request';
+import SteamID from 'steamid';
 import { BotService } from './bot.service';
 
 // Keeps the real request.defaults, so the stub gets the merged headers
@@ -86,5 +87,60 @@ describe('BotService accept header', () => {
     );
 
     expect(getAccept()).toBeUndefined();
+  });
+});
+
+describe('BotService web session', () => {
+  const getWebCookies = jest.fn();
+
+  let service: BotService;
+  let client: ReturnType<BotService['getClient']>;
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    getWebCookies.mockReset().mockRejectedValue(new Error('Steam is down'));
+
+    service = new BotService(
+      {} as never,
+      { getOrThrow: () => ({ username: 'bot', pollInterval: -1 }) } as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+    );
+
+    client = service.getClient();
+    Object.assign(client, {
+      steamID: new SteamID('76561198120070906'),
+      _logOnDetails: { access_token: 'token' },
+      _getLoginSession: () => ({ getWebCookies }),
+    });
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('does not throw when the bot is disconnected', () => {
+    client.steamID = null;
+
+    expect(() => service.webLogOn()).not.toThrow();
+    expect(getWebCookies).not.toHaveBeenCalled();
+  });
+
+  it('tries again when the bot is connected', async () => {
+    service.webLogOn();
+    await jest.advanceTimersByTimeAsync(1000);
+
+    expect(getWebCookies).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not try again when the bot is disconnected', async () => {
+    service.webLogOn();
+    client.steamID = null;
+    await jest.advanceTimersByTimeAsync(1000);
+
+    expect(getWebCookies).toHaveBeenCalledTimes(1);
   });
 });
