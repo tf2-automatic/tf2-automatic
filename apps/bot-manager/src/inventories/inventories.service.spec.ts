@@ -67,15 +67,11 @@ describe('InventoriesService', () => {
       ...assetids.map((id): [string, Buffer] => ['item:' + id, pack(item(id))]),
     ]);
 
-  const exchangeEvent = (
-    details: object,
-    updatedAt = now,
-    escrowEndsAt: number | null = null,
-  ) =>
+  const exchangeEvent = (details: object) =>
     ({
       metadata: { steamid64: ours },
       data: {
-        offer: { partner: theirs, updatedAt, escrowEndsAt },
+        offer: { partner: theirs },
         details: { receivedItems: [], sentItems: [], ...details },
       },
     }) as never;
@@ -112,18 +108,9 @@ describe('InventoriesService', () => {
 
   describe('trades during a load', () => {
     // We receive item 1 from the partner, and it gets asset id 2
-    const old = now - TRADE_TIME_MARGIN - 1;
-    const receive = (
-      tradedAt = now,
-      escrowEndsAt: number | null = null,
-      rest = {},
-    ) =>
+    const receive = () =>
       (service as Priv).handleAddInventoryItems(
-        exchangeEvent(
-          { receivedItems: [{ ...item('1'), new_assetid: '2', ...rest }] },
-          tradedAt,
-          escrowEndsAt,
-        ),
+        exchangeEvent({ receivedItems: [{ ...item('1'), new_assetid: '2' }] }),
       );
     const lose = (assetid: string) =>
       (service as Priv).handleItemLost({
@@ -162,39 +149,17 @@ describe('InventoriesService', () => {
       await load([item('3')]);
       await load([item('1')], now, theirs);
 
-      expect(cached()).toEqual(['3', '2']);
+      expect(cached().sort()).toEqual(['2', '3']);
       expect(cached(theirs)).toEqual([]);
     });
 
-    it('does not add items from a trade long before the load started', async () => {
-      await receive(old);
-      await load([item('3')]);
-
-      expect(cached()).toEqual(['3']);
-    });
-
     it('adds items that Steam did not return right after the trade', async () => {
-      await receive(now - 2);
-      await load([item('3')]);
-      expect(cached()).toEqual(['3', '2']);
-    });
+      await receive();
+      await load([item('3')], now + TRADE_TIME_MARGIN / 2);
+      expect(cached().sort()).toEqual(['2', '3']);
 
-    it('adds items to an inventory that was loaded right after the trade', async () => {
-      await load([item('3')]);
-      await receive(now - 2);
-
-      expect(cached()).toEqual(['3', '2']);
-    });
-
-    it('adds items that were in escrow or rolled back', async () => {
-      await load([]);
-      await receive(old, old);
-      expect(cached()).toEqual(['2']);
-
-      await load([], now, theirs);
-      await receive(old, null, { rollback_new_assetid: '4' });
-      expect(cached(theirs)).toEqual(['4']);
-      expect(cached()).toEqual([]);
+      await load([item('3')], now + 2 * TRADE_TIME_MARGIN);
+      expect(cached()).toEqual(['3']);
     });
 
     it('does not add an item that was gained and lost during the load', async () => {
@@ -214,16 +179,6 @@ describe('InventoriesService', () => {
 
       await load([]);
       expect(cached()).toEqual([]);
-    });
-
-    it('ignores late details if the inventory was loaded after the trade', async () => {
-      await load([item('3')]);
-      publishEvent.mockClear();
-
-      await receive(old);
-
-      expect(cached()).toEqual(['3']);
-      expect(publishEvent).not.toHaveBeenCalled();
     });
 
     it('keeps the item from Steam if it was also gained', async () => {

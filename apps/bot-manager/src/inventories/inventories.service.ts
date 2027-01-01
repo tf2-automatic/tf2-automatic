@@ -62,7 +62,7 @@ export const INVENTORY_EXPIRE_TIME = 600;
 // Must be longer than the longest load, and than the time until exchange details arrive
 export const INVENTORY_EVENTS_EXPIRE_TIME = 1800;
 
-// Steam can return an old inventory right after a trade, and its clock can be different
+// Steam can return an old inventory right after a trade
 export const TRADE_TIME_MARGIN = 60;
 
 @Injectable()
@@ -223,10 +223,10 @@ export class InventoriesService
   private async applyEvents(
     identifier: InventoryIdentifier,
     items: Item[],
-    loadedAt: number,
+    loadStartedAt: number,
   ): Promise<Item[]> {
-    // Steam already included older changes
-    const since = loadedAt - TRADE_TIME_MARGIN;
+    // Older changes are already in the inventory from Steam
+    const since = loadStartedAt - TRADE_TIME_MARGIN;
     const [lost, gained] = await Promise.all([
       this.getLostAssetIds(identifier, since),
       this.redis.zrangebyscoreBuffer(
@@ -236,21 +236,23 @@ export class InventoriesService
       ),
     ]);
 
-    // Only a part of a stack may be lost, so keep what Steam returned
-    const result = items.filter(
-      (item) => !lost.has(item.assetid) || item.amount > 1,
-    );
-
-    const assetids = new Set(items.map((item) => item.assetid));
+    const result = new Map<string, Item>();
     for (const raw of gained) {
       const item = unpack(raw) as Item;
-      if (!assetids.has(item.assetid) && !lost.has(item.assetid)) {
-        assetids.add(item.assetid);
-        result.push(item);
-      }
+      result.set(item.assetid, item);
     }
 
-    return result;
+    // The item from Steam wins over the one from the trade
+    items.forEach((item) => result.set(item.assetid, item));
+
+    lost.forEach((assetid) => {
+      // Only a part of a stack may be lost, so keep what Steam returned
+      if ((result.get(assetid)?.amount ?? 1) === 1) {
+        result.delete(assetid);
+      }
+    });
+
+    return [...result.values()];
   }
 
   // Asset ids are unique, so an item that was lost does not come back
@@ -270,16 +272,16 @@ export class InventoriesService
   private saveEvents(
     multi: ChainableCommander,
     key: string,
-    events: [time: number, member: string | Buffer][],
+    members: (string | Buffer)[],
   ): void {
-    if (events.length === 0) {
+    if (members.length === 0) {
       return;
     }
 
-    const oldest = Math.floor(Date.now() / 1000) - INVENTORY_EVENTS_EXPIRE_TIME;
+    const now = Math.floor(Date.now() / 1000);
     multi
-      .zadd(key, ...events.flat())
-      .zremrangebyscore(key, '-inf', oldest)
+      .zadd(key, ...members.flatMap((member) => [now, member]))
+      .zremrangebyscore(key, '-inf', now - INVENTORY_EVENTS_EXPIRE_TIME)
       .expire(key, INVENTORY_EVENTS_EXPIRE_TIME);
   }
 
@@ -471,10 +473,6 @@ export class InventoriesService
     const receivedItems = event.data.details.receivedItems;
     const sentItems = event.data.details.sentItems;
 
-    const isRollback = [...receivedItems, ...sentItems].some(
-      (item) => item.rollback_new_assetid || item.rollback_new_contextid,
-    );
-
     const addItems = (
       // Account that received the items
       receiver: SteamID,
@@ -543,26 +541,18 @@ export class InventoriesService
     addItems(ourSteamID, theirSteamID, receivedItems);
     addItems(theirSteamID, ourSteamID, sentItems);
 
-    // The offer does not say when a rollback or the end of escrow moved the items
-    const tradedAt =
-      isRollback || event.data.offer.escrowEndsAt
-        ? Math.floor(Date.now() / 1000)
-        : event.data.offer.updatedAt;
-
     return this.updateInventories(
       lostItems,
       gainedItems,
       InventoryChangedEventReason.ExchangeDetails,
-      tradedAt,
     );
   }
 
   private async updateInventory(
     identifier: string,
     lost: string[],
-    received: Item[],
+    gained: Item[],
     reason: InventoryChangedEventReason,
-    tradedAt: number,
   ) {
     const parts = unpack(
       Buffer.from(identifier, 'base64'),
@@ -571,7 +561,7 @@ export class InventoriesService
     const key = this.getKeyFromObject(parts);
 
     return this.locker.using([key], LockDuration.SHORT, async (signal) => {
-      const assetids = [...lost, ...received.map((item) => item.assetid)];
+      const assetids = [...lost, ...gained.map((item) => item.assetid)];
       const [[timestamp, error, ...items], lostBefore] = await Promise.all([
         this.redis.hmgetBuffer(
           key,
@@ -579,7 +569,7 @@ export class InventoriesService
           'error',
           ...assetids.map((assetid) => 'item:' + assetid),
         ),
-        received.length > 0 ? this.getLostAssetIds(parts) : new Set<string>(),
+        gained.length > 0 ? this.getLostAssetIds(parts) : new Set<string>(),
       ]);
 
       if (signal.aborted) {
@@ -588,33 +578,28 @@ export class InventoriesService
 
       const cached = new Map(assetids.map((assetid, i) => [assetid, items[i]]));
       const allLost = new Set([...lostBefore, ...lost]);
-      const notLost = received.filter((item) => !allLost.has(item.assetid));
+      // The details of a trade can arrive after its items were lost again
+      const gainedToAdd = gained.filter((item) => !allLost.has(item.assetid));
 
       const multi = this.redis.multi();
 
       // Save the events even if there is no inventory, because it may be loading
-      const now = Math.floor(Date.now() / 1000);
-      this.saveEvents(
-        multi,
-        this.getLostKey(parts),
-        lost.map((assetid) => [now, assetid]),
-      );
+      this.saveEvents(multi, this.getLostKey(parts), lost);
       this.saveEvents(
         multi,
         this.getGainedKey(parts),
-        notLost.map((item) => [tradedAt, pack(item)]),
+        gainedToAdd.map((item) => pack(item)),
       );
 
       // Can't update inventory if one does not exist, or if the last load failed
       if (timestamp && !error) {
-        // An inventory that was loaded after the trade already has the items
-        const gained =
-          tradedAt < Number(timestamp) - TRADE_TIME_MARGIN ? [] : notLost;
-
-        if (gained.length > 0) {
+        if (gainedToAdd.length > 0) {
           multi.hmset(
             key,
-            ...gained.flatMap((item) => ['item:' + item.assetid, pack(item)]),
+            ...gainedToAdd.flatMap((item) => [
+              'item:' + item.assetid,
+              pack(item),
+            ]),
           );
         }
 
@@ -626,7 +611,9 @@ export class InventoriesService
           const item = cached.get(assetid);
           return item ? [unpack(item) as Item] : [];
         });
-        const newlyGained = gained.filter((item) => !cached.get(item.assetid));
+        const newlyGained = gainedToAdd.filter(
+          (item) => !cached.get(item.assetid),
+        );
 
         if (newlyLost.length > 0 || newlyGained.length > 0) {
           this.relayService.publishEvent<InventoryChangedEvent>(
@@ -653,7 +640,6 @@ export class InventoriesService
     lost: Record<string, string[]>,
     gained: Record<string, Item[]>,
     reason: InventoryChangedEventReason,
-    tradedAt = 0,
   ) {
     const inventories = new Set<string>();
     for (const key in lost) inventories.add(key);
@@ -668,7 +654,6 @@ export class InventoriesService
           lost[inventory] ?? [],
           gained[inventory] ?? [],
           reason,
-          tradedAt,
         ),
       );
     });
