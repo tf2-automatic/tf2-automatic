@@ -1,7 +1,6 @@
 import {
   INVENTORY_EVENTS_EXPIRE_TIME,
   InventoriesService,
-  TRADE_TIME_MARGIN,
 } from './inventories.service';
 import { pack, unpack } from 'msgpackr';
 import SteamID from 'steamid';
@@ -137,9 +136,9 @@ describe('InventoriesService', () => {
       expect(publishEvent.mock.calls[0][2]).toMatchObject({ itemCount: 1 });
     });
 
-    it('keeps items that Steam still returns long after they were lost', async () => {
+    it('keeps items from Steam that were lost before the load started', async () => {
       await lose('1');
-      await load([item('1')], now + 2 * TRADE_TIME_MARGIN);
+      await load([item('1')], now + 60);
 
       expect(cached()).toEqual(['1']);
     });
@@ -153,12 +152,10 @@ describe('InventoriesService', () => {
       expect(cached(theirs)).toEqual([]);
     });
 
-    it('adds items that Steam did not return right after the trade', async () => {
+    it('does not add items that were gained before the load started', async () => {
       await receive();
-      await load([item('3')], now + TRADE_TIME_MARGIN / 2);
-      expect(cached().sort()).toEqual(['2', '3']);
+      await load([item('3')], now + 60);
 
-      await load([item('3')], now + 2 * TRADE_TIME_MARGIN);
       expect(cached()).toEqual(['3']);
     });
 

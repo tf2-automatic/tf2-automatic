@@ -62,9 +62,6 @@ export const INVENTORY_EXPIRE_TIME = 600;
 // Must be longer than the longest load, and than the time until exchange details arrive
 export const INVENTORY_EVENTS_EXPIRE_TIME = 1800;
 
-// Steam can return an old inventory right after a trade
-export const TRADE_TIME_MARGIN = 60;
-
 @Injectable()
 export class InventoriesService
   implements OnApplicationBootstrap, OnModuleDestroy
@@ -226,12 +223,11 @@ export class InventoriesService
     loadStartedAt: number,
   ): Promise<Item[]> {
     // Older changes are already in the inventory from Steam
-    const since = loadStartedAt - TRADE_TIME_MARGIN;
     const [lost, gained] = await Promise.all([
-      this.getLostAssetIds(identifier, since),
+      this.getLostAssetIds(identifier, loadStartedAt),
       this.redis.zrangebyscoreBuffer(
         this.getGainedKey(identifier),
-        since,
+        loadStartedAt,
         '+inf',
       ),
     ]);
