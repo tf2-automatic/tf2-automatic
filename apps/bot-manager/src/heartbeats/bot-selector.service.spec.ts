@@ -42,6 +42,8 @@ describe('BotSelectorService', () => {
   const request = jest.fn();
   const publish = jest.fn();
   const moveToDelayed = jest.fn();
+  const getProgress = async () => null;
+  const lastPage = { items: [], cursor: null, total: 0 };
 
   const makeJob = (queueName: string, type: string, bot?: string) =>
     ({
@@ -65,7 +67,7 @@ describe('BotSelectorService', () => {
   beforeEach(() => {
     jest.restoreAllMocks();
     jest.clearAllMocks();
-    request.mockReset().mockResolvedValue([]);
+    request.mockReset().mockResolvedValue(lastPage);
     running = [A, B];
     friends = [];
     friendsError = null;
@@ -121,8 +123,8 @@ describe('BotSelectorService', () => {
       'inventories',
       () =>
         new InventoriesProcessor(
-          { getInventoryFromBot: request } as never,
-          { saveInventory: jest.fn() } as never,
+          { getInventoryPageFromBot: request } as never,
+          { saveInventory: jest.fn(), getProgress } as never,
           selector,
           { publish } as never,
           cls,
@@ -251,8 +253,8 @@ describe('BotSelectorService', () => {
 
     const run = (bot?: string) => {
       const processor = new InventoriesProcessor(
-        { getInventoryFromBot: request } as never,
-        { saveInventory } as never,
+        { getInventoryPageFromBot: request } as never,
+        { saveInventory, getProgress } as never,
         selector,
         { publish } as never,
         cls,
@@ -269,7 +271,7 @@ describe('BotSelectorService', () => {
         if (!friends.includes(bot.steamid64)) {
           throw failed(401, 'Inventory is private');
         }
-        return [];
+        return lastPage;
       });
     });
 
@@ -376,7 +378,7 @@ describe('BotSelectorService', () => {
     limits.set('rate-limit:inventories:load:group:a', 240000);
     const processor = new InventoriesProcessor(
       {} as never,
-      {} as never,
+      { getProgress } as never,
       selector,
       { publish } as never,
       cls,

@@ -8,9 +8,10 @@ import {
 import {
   BOT_EXCHANGE_NAME,
   ExchangeDetailsItem,
-  INVENTORIES_BASE_URL,
   Inventory,
-  INVENTORY_PATH,
+  INVENTORY_FULL_PATH,
+  INVENTORY_PAGE_FULL_PATH,
+  InventoryPage,
   Item,
   TF2LostEvent,
   TF2_LOST_EVENT,
@@ -25,6 +26,7 @@ import {
   InventoryResponse,
   InventoryChangedEventReason,
 } from '@tf2-automatic/bot-manager-data';
+import { isAxiosError } from 'axios';
 import { firstValueFrom } from 'rxjs';
 import SteamUser from 'steam-user';
 import SteamID from 'steamid';
@@ -40,6 +42,9 @@ import {
   InventoryCacheService,
 } from './inventory-cache.service';
 import { getBotUrl } from '../heartbeats/heartbeats.utils';
+
+// Milliseconds that a request waits for an inventory, also if it is loaded twice
+const FETCH_TIMEOUT = 10 * 1000;
 
 @Injectable()
 export class InventoriesService
@@ -109,23 +114,35 @@ export class InventoriesService
     );
   }
 
-  async getInventoryFromBot(
+  async getInventoryPageFromBot(
     bot: Bot,
-    steamid: SteamID,
-    appid: number,
-    contextid: string,
-  ): Promise<Inventory> {
-    const response = await firstValueFrom(
-      this.httpService.get<Inventory>(
-        `${getBotUrl(bot)}${INVENTORIES_BASE_URL}${INVENTORY_PATH}`
-          .replace(':steamid', steamid.getSteamID64())
-          .replace(':appid', appid.toString())
-          .replace(':contextid', contextid),
-        { params: { tradableOnly: false } },
-      ),
-    );
+    { steamid64, appid, contextid }: InventoryIdentifier,
+    cursor?: string,
+  ): Promise<InventoryPage> {
+    const get = <T>(path: string, params: object) =>
+      firstValueFrom(
+        this.httpService.get<T>(
+          `${getBotUrl(bot)}${path}`
+            .replace(':steamid', steamid64)
+            .replace(':appid', appid.toString())
+            .replace(':contextid', contextid),
+          { params },
+        ),
+      ).then((response) => response.data);
 
-    return response.data;
+    try {
+      return await get<InventoryPage>(INVENTORY_PAGE_FULL_PATH, { cursor });
+    } catch (err) {
+      if (!isAxiosError(err) || err.response?.status !== 404) {
+        throw err;
+      }
+
+      // Older bots can only load the whole inventory
+      const items = await get<Inventory>(INVENTORY_FULL_PATH, {
+        tradableOnly: false,
+      });
+      return { items, cursor: null, total: items.length };
+    }
   }
 
   async removeJob(
@@ -165,21 +182,32 @@ export class InventoriesService
       }
     }
 
-    // Add the job to the queue. I believe that if it is already in the queue
-    // then it will not be replaced
-    const job = await this.addJob(steamid, appid, contextid, {
-      ttl,
-    });
+    const requestedAt = Date.now();
 
-    // Wait for it to finish
-    await this.queueManager.waitUntilFinished(job, 10000);
+    const load = async () => {
+      // If the inventory is already in the queue, then this returns the existing job
+      const job = await this.addJob(steamid, appid, contextid, { ttl });
 
-    return this.inventoryCacheService.getInventory(
-      steamid,
-      appid,
-      contextid,
-      tradableOnly,
-    );
+      // At least 1, because 0 means no limit
+      const timeLeft = Math.max(requestedAt + FETCH_TIMEOUT - Date.now(), 1);
+      await this.queueManager.waitUntilFinished(job, timeLeft);
+
+      return this.inventoryCacheService.getInventory(
+        steamid,
+        appid,
+        contextid,
+        tradableOnly,
+      );
+    };
+
+    const inventory = await load();
+
+    // The existing job may have loaded its first page before this request
+    if (!useCache && inventory.timestamp < Math.floor(requestedAt / 1000)) {
+      return load();
+    }
+
+    return inventory;
   }
 
   private async handleDeleteInventoryItems(

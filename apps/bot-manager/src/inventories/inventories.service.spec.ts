@@ -118,4 +118,47 @@ describe('InventoriesService', () => {
     expect(redis.hashes.get(keyOf(ours))?.has('item:1')).toBe(false);
     expect(redis.hashes.get(keyOf(ours))?.has('item:2')).toBe(true);
   });
+
+  it.each([
+    ['loads again when a request without cache joins an older load', false, 2],
+    ['accepts an older load when the cache is allowed', true, 1],
+  ])('%s', async (_, useCache, loads) => {
+    const started = [now - 60, now + 60];
+    const addJob = jest.fn();
+    const waitUntilFinished = jest.fn(() =>
+      cache.saveInventory(new SteamID(ours), 440, '2', {
+        timestamp: started[addJob.mock.calls.length - 1],
+        bot: ours,
+        error: null,
+        result: [],
+      }),
+    );
+    (service as Priv).queueManager = { addJob, waitUntilFinished };
+
+    const { timestamp } = await service.fetchInventory(
+      new SteamID(ours),
+      440,
+      '2',
+      useCache,
+    );
+
+    expect(addJob).toHaveBeenCalledTimes(loads);
+    expect(timestamp).toBe(started[loads - 1]);
+  });
+
+  it('loads once when a request without cache starts the load', async () => {
+    const addJob = jest.fn();
+    const waitUntilFinished = () =>
+      cache.saveInventory(new SteamID(ours), 440, '2', {
+        timestamp: Math.floor(Date.now() / 1000),
+        bot: ours,
+        error: null,
+        result: [],
+      });
+    (service as Priv).queueManager = { addJob, waitUntilFinished };
+
+    await service.fetchInventory(new SteamID(ours), 440, '2', false);
+
+    expect(addJob).toHaveBeenCalledTimes(1);
+  });
 });

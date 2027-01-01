@@ -193,7 +193,7 @@ export abstract class CustomWorkerHost<
           job.timestamp + maxTime >= Date.now() + err.delay
         ) {
           await job.moveToDelayed(Date.now() + err.delay, token);
-          this.logger.warn(
+          this.logger.log(
             `Job ${this.describeJob(job)} delayed for ${err.delay}ms: ${err.message}`,
           );
           throw new DelayedError();

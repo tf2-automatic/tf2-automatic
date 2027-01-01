@@ -16,12 +16,13 @@ import {
   CustomWorkerHost,
   DelaysOfflineBotJobs,
   CustomUnrecoverableError,
+  DelayJobError,
   bullWorkerSettings,
   errorToEvent,
 } from '@tf2-automatic/queue';
 import { isAxiosError } from 'axios';
 import { ClsService } from 'nestjs-cls';
-import { InventoryJobData } from './inventories.types';
+import { InventoryJobData, InventoryProgress } from './inventories.types';
 
 @DelaysOfflineBotJobs()
 @Processor('inventories', {
@@ -87,12 +88,26 @@ export class InventoriesProcessor extends CustomWorkerHost<InventoryJobData> {
   }
 
   async processJob(job: CustomJob<InventoryJobData>) {
-    const bot = await this.botSelector.selectBot(job);
+    const progress = await this.inventoryCacheService.getProgress(
+      job.data.options,
+      job.timestamp,
+    );
+    const steamid = new SteamID(job.data.options.steamid64);
+
+    // Other bots can not see the next pages either
+    const friendsOnly = progress?.friendsOnly === true && !job.data.bot;
+    const bot = friendsOnly
+      ? await this.botSelector.selectFriendBot(job, steamid)
+      : await this.botSelector.selectBot(job);
+    if (bot === null) {
+      // Try again later, because a friend bot may be restarting
+      throw new Error('No friend bots available');
+    }
 
     this.logger.debug(`Bot ${bot.steamid64} selected`);
 
     try {
-      return await this.handleJob(job, bot);
+      return await this.loadPage(job, bot, progress, friendsOnly);
     } catch (err) {
       const isPrivate = isAxiosError(err) && err.response?.status === 401;
       if (!isPrivate || job.data.bot) {
@@ -100,11 +115,7 @@ export class InventoriesProcessor extends CustomWorkerHost<InventoryJobData> {
       }
 
       // The inventory may be visible to friends only
-      const friend = await this.botSelector.selectFriendBot(
-        job,
-        new SteamID(job.data.options.steamid64),
-        bot,
-      );
+      const friend = await this.botSelector.selectFriendBot(job, steamid, bot);
       if (friend === null) {
         throw err;
       }
@@ -113,35 +124,74 @@ export class InventoriesProcessor extends CustomWorkerHost<InventoryJobData> {
         `Inventory is private, trying friend bot ${friend.steamid64}`,
       );
 
-      return this.handleJob(job, friend);
+      return this.loadPage(job, friend, progress, true);
     }
   }
 
-  private async handleJob(
+  // Saves the inventory after the last page. Otherwise, it throws DelayJobError to wait in line for the next page
+  private async loadPage(
     job: CustomJob<InventoryJobData>,
     bot: Bot,
+    progress: InventoryProgress | null,
+    friendsOnly: boolean,
   ): Promise<void> {
-    const steamid = new SteamID(job.data.options.steamid64);
+    const { steamid64, appid, contextid, ttl } = job.data.options;
+    const identifier = { steamid64, appid, contextid };
 
-    const inventory = await this.botSelector.request(job, bot, () =>
-      this.inventoriesService.getInventoryFromBot(
-        bot,
-        steamid,
-        job.data.options.appid,
-        job.data.options.contextid,
-      ),
-    );
+    const page = await this.botSelector
+      .request(job, bot, () =>
+        this.inventoriesService.getInventoryPageFromBot(
+          bot,
+          identifier,
+          progress?.cursor,
+        ),
+      )
+      .catch(async (err) => {
+        if (isAxiosError(err) && err.response?.status === 410) {
+          await this.inventoryCacheService.deletePages(identifier);
+          throw new DelayJobError('Steam did not accept the cursor', 0);
+        }
+        throw err;
+      });
+
+    const earlierPages = progress?.pages ?? 0;
+    const timestamp: number = progress?.timestamp ?? this.cls.get('timestamp');
+
+    if (page.cursor !== null) {
+      const pages = earlierPages + 1;
+      await this.inventoryCacheService.savePage(
+        identifier,
+        {
+          job: job.timestamp,
+          timestamp,
+          friendsOnly,
+          cursor: page.cursor,
+          pages,
+        },
+        page.items,
+      );
+      throw new DelayJobError(`Loaded page ${pages}`, 0);
+    }
+
+    const earlierItems =
+      earlierPages > 0
+        ? await this.inventoryCacheService.getPages(identifier, earlierPages)
+        : [];
 
     await this.inventoryCacheService.saveInventory(
-      steamid,
-      job.data.options.appid,
-      job.data.options.contextid,
+      new SteamID(steamid64),
+      appid,
+      contextid,
       {
-        timestamp: this.cls.get('timestamp'),
+        timestamp,
         error: null,
-        result: inventory,
+        // The bot counts the positions for each page
+        result: [...earlierItems, ...page.items].map((item, i) => ({
+          ...item,
+          pos: i + 1,
+        })),
         bot: bot.steamid64,
-        ttl: job.data.options.ttl,
+        ttl,
       },
     );
   }

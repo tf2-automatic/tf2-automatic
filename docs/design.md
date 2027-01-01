@@ -17,7 +17,7 @@ Jobs are saved in a queue. If a job fails, the system tries again.
 When you add a job, you can set these retry options. All times are in milliseconds. The options are defined by `RetryOptions` in [jobs.ts](../libs/common-data/src/lib/jobs.ts).
 
 - strategy: How the wait time between attempts is calculated. With `exponential`, which is the default, the wait time doubles after each attempt. With `linear`, it grows by the same amount. With `fixed`, it stays the same.
-- maxTime: The maximum age of the job. If the job is older, it fails and is not tried again. The default is 5 minutes for inventory jobs and 2 minutes for all other jobs.
+- maxTime: The maximum age of the job. If the job is older, it fails and is not tried again. The default is longer for inventory jobs than for other jobs.
 - delay: The wait time after the first attempt, before jitter is applied. The strategy uses it to calculate the later wait times.
 - maxDelay: The maximum wait time between attempts.
 - jitter: The fraction, from 0 to 1, that the wait time is randomly reduced by. It spreads out retries of jobs that failed at the same time.
@@ -58,8 +58,8 @@ The bot-manager, item-service and bptf-manager use locks in Redis, so that two p
 
 Steam limits how many requests you can send, so the applications cache the data that they get from it:
 
-- The bot-manager caches inventories for 10 minutes by default. You can set a different time (`ttl`) when you load an inventory, or skip the cache when you fetch one. The cached inventory is updated when items are traded. See [how cached inventories are updated](features.md#how-cached-inventories-are-updated).
-- The bot-manager caches escrow durations (how many days Steam holds a trade) for 2 minutes by default.
+- The bot-manager caches inventories. You can set how long (`ttl`) when you load an inventory, or skip the cache when you fetch one. The cached inventory is updated when items are traded. See [how cached inventories are updated](features.md#how-cached-inventories-are-updated).
+- The bot-manager caches escrow durations (how many days Steam holds a trade).
 - The item-service saves parsed inventories, and updates them when the bot-manager publishes that an inventory was loaded or changed. It then uses the TF2 backpack for bots and the cache of the bot-manager for other accounts, so it usually does not load the inventory from Steam again.
 
 ## Heartbeats

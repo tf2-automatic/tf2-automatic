@@ -14,10 +14,12 @@ group Queue the inventory
 end
 
 group Load the inventory
-  bot_manager -> bot: Load inventory
-  bot -> steam: Get inventory
-  steam --> bot: Inventory
-  bot --> bot_manager: Inventory
+  loop For each page
+    bot_manager -> bot: Load page
+    bot -> steam: Get page
+    steam --> bot: Page
+    bot --> bot_manager: Page
+  end
   bot_manager -> bot_manager: Save in cache
   bot_manager -> message_broker: Publish inventories.loaded
   message_broker -> app: inventories.loaded

@@ -46,12 +46,12 @@ export class BotSelectorService {
   async selectFriendBot(
     job: BotJob,
     steamid: SteamID,
-    tried: Bot,
+    tried?: Bot,
   ): Promise<Bot | null> {
     const bots = await this.heartbeatsService.getFriendBots(steamid);
     if (
       bots.length === 0 ||
-      bots.some((bot) => bot.steamid64 === tried.steamid64)
+      bots.some((bot) => bot.steamid64 === tried?.steamid64)
     ) {
       return null;
     }
