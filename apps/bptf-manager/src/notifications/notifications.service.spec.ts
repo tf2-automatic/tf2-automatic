@@ -17,7 +17,6 @@ describe('NotificationsService', () => {
       { getOrThrow: () => redis } as never,
       {} as never,
       {} as never,
-      { emitAsync: jest.fn() } as never,
     );
 
     const producer = { add: jest.fn() };

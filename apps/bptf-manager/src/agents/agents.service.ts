@@ -129,9 +129,6 @@ export class AgentsService implements OnModuleInit {
           return agent;
         }
 
-        // Notify all listeners that the agent is registering
-        await this.eventEmitter.emitAsync('agents.registering', steamid);
-
         await this.scheduleRegister(steamid64);
 
         return agent;
@@ -283,12 +280,6 @@ export class AgentsService implements OnModuleInit {
           },
         },
       ),
-    ).then((response) => {
-      this.eventEmitter.emit(
-        'agents.unregistered',
-        new SteamID(token.steamid64),
-      );
-      return response.data;
-    });
+    ).then((response) => response.data);
   }
 }

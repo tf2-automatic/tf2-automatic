@@ -107,8 +107,6 @@ const SCHEMA_KEYS_CASE_SENSITIVE: EnumPartialRecord<
   [SchemaKeys.PAINT_COLOR]: false,
 };
 
-// A key that stores the current schema id
-const CURRENT_SCHEMA_KEY = 'schema:current';
 // A key that stores the
 const SCHEMAS_KEY = 'schema:schemas';
 // The last time the schema was checked
@@ -912,12 +910,6 @@ export class SchemaService implements OnApplicationBootstrap {
       this.finishStrangeParts(multi, current.time),
     ]);
 
-    const newest = await this.getSchemaOrNull();
-    if (!newest || newest.time <= current.time) {
-      // The schema is newer than the current one
-      multi.set(CURRENT_SCHEMA_KEY, current.time);
-    }
-
     await multi.exec();
 
     await this.eventsService.publish(
@@ -1315,11 +1307,6 @@ export class SchemaService implements OnApplicationBootstrap {
 
     // Time is not defined, return the latest schema
     if (time === undefined) {
-      return schemas[0];
-    }
-
-    // If the time is out of bounds then use the closest
-    if (time >= schemas[0].time) {
       return schemas[0];
     }
 

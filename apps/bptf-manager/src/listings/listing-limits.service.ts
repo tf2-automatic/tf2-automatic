@@ -79,18 +79,6 @@ export class ListingLimitsService {
     chainable.hmset(this.getLimitsKey(steamid), save);
   }
 
-  chainableIncrementUsed(
-    chainable: ChainableCommander,
-    steamid: SteamID,
-    amount: number,
-  ) {
-    if (amount === 0) {
-      return;
-    }
-
-    chainable.hincrby(this.getLimitsKey(steamid), 'used', amount);
-  }
-
   private getLimitsKey(steamid: SteamID): string {
     return `listings:limits:${steamid.getSteamID64()}`;
   }

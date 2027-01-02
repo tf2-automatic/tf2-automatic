@@ -3,15 +3,7 @@ import { InventoryJobOptions } from '@tf2-automatic/item-service-data';
 import { JobData } from '@tf2-automatic/queue';
 import { InventoryItem } from '@tf2-automatic/tf2-format';
 
-export interface InventoryJobState {
-  botsAttempted?: Record<string, number>;
-}
-
-export type InventoryJobData = JobData<
-  InventoryJobOptions,
-  InventoryJobState,
-  'load'
->;
+export type InventoryJobData = JobData<InventoryJobOptions, unknown, 'load'>;
 
 export interface InventoryErrorData {
   error: HttpError;
