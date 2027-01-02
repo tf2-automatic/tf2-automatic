@@ -110,6 +110,66 @@ describe('InventoriesService', () => {
     );
   });
 
+  describe('fetchInventory', () => {
+    const now = Math.floor(Date.now() / 1000);
+
+    // Every load saves an inventory with the next timestamp
+    function setup(cached: number | null, started: number[]) {
+      const service = createService();
+      let timestamp = cached;
+
+      jest
+        .spyOn(service, 'getInventoryFromCacheAndExtractAttributes')
+        .mockImplementation(async () => {
+          if (timestamp === null) {
+            throw new NotFoundException('Inventory not found');
+          }
+          return { timestamp, ttl: 1, items: {}, attributes: {} };
+        });
+      const addJob = jest
+        .spyOn(service, 'addJob')
+        .mockResolvedValue({} as never);
+      Object.assign(service, {
+        queueManager: {
+          waitUntilFinished: async () => {
+            timestamp = started[addJob.mock.calls.length - 1];
+          },
+        },
+      });
+
+      return { service, addJob };
+    }
+
+    it.each([
+      ['uses the cache by default', undefined, now - 60, [], now - 60, 0],
+      ['loads a missing inventory', undefined, null, [now - 1], now - 1, 1],
+      ['skips the cache', false, now - 60, [now + 60], now + 60, 1],
+      [
+        'loads again when a request without cache joins an older load',
+        false,
+        null,
+        [now - 60, now + 60],
+        now + 60,
+        2,
+      ],
+    ])('%s', async (_, useCache, cached, started, timestamp, loads) => {
+      const { service, addJob } = setup(cached, started);
+
+      await expect(
+        service.fetchInventory(steamid, [], useCache),
+      ).resolves.toMatchObject({ timestamp });
+      expect(addJob).toHaveBeenCalledTimes(loads);
+    });
+
+    it('loads the inventory with the ttl', async () => {
+      const { service, addJob } = setup(null, [now]);
+
+      await service.fetchInventory(steamid, [], true, 60);
+
+      expect(addJob).toHaveBeenCalledWith(steamid, { ttl: 60 });
+    });
+  });
+
   describe('cache of the bot-manager', () => {
     const time = Math.floor(Date.now() / 1000);
     const metadata = { steamid64: steamid.getSteamID64(), time };
