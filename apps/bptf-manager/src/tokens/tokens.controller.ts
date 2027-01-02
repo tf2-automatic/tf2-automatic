@@ -8,8 +8,8 @@ import {
   ValidationPipe,
 } from '@nestjs/common';
 
+import { SaveTokenDto } from '@tf2-automatic/dto';
 import {
-  SaveTokenDto,
   TOKENS_BASE_URL,
   TOKENS_PATH,
   TOKEN_PATH,

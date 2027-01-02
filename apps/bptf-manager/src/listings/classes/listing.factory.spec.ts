@@ -1,3 +1,4 @@
+import { ListingError } from '@tf2-automatic/bptf-manager-data';
 import SteamID from 'steamid';
 import { ListingFactory } from './listing.factory';
 
@@ -22,6 +23,19 @@ describe('ListingFactory', () => {
     expect(listing.getUpdatedAt()).toBe(0);
     expect(listing.getListing().currencies.keys).toBe(0);
     expect(listing.getListing().currencies.metal).toBe(0);
+  });
+
+  it('should keep the error message', () => {
+    const listing = ListingFactory.CreateDesiredListing({
+      id: null,
+      steamid64: '76561198120070906',
+      listing: { currencies: { keys: 1 } },
+      error: ListingError.Unknown,
+      errorMessage: 'Some reason',
+      updatedAt: 0,
+    });
+
+    expect(listing.toJSON().errorMessage).toBe('Some reason');
   });
 
   it('should create an AddDesiredListing', () => {

@@ -1,18 +1,17 @@
 import { RedisService } from '@liaoliaots/nestjs-redis';
 import {
   Listing,
-  ListingDto,
   ListingError,
   Token,
   ListingLimits,
 } from '@tf2-automatic/bptf-manager-data';
+import { ListingDto } from '@tf2-automatic/dto';
 import { Redis } from 'ioredis';
 import {
   BatchCreateListingResponse,
   BatchDeleteListingResponse,
   BatchUpdateListingResponse,
   DeleteAllListingsResponse,
-  DeleteListingsResponse,
   GetListingsResponse,
   UpdateListingBody,
 } from './interfaces/bptf.interface';
@@ -25,7 +24,7 @@ import {
   CurrentListingsCreatedEvent,
   CurrentListingsDeletedEvent,
 } from './interfaces/events.interface';
-import { Logger } from '@nestjs/common';
+import { Logger, OnModuleDestroy } from '@nestjs/common';
 import { ListingLimitsService } from './listing-limits.service';
 import { FlowProducer, Job, Queue } from 'bullmq';
 import { InjectQueue } from '@nestjs/bullmq';
@@ -38,7 +37,28 @@ import { DesiredListing } from './classes/desired-listing.class';
 import { pack, unpack } from 'msgpackr';
 import assert from 'assert';
 
-export class CurrentListingsService {
+// A failed page fails its done job, which would otherwise wait for it forever
+const FETCH_JOB_OPTIONS = { failParentOnFailure: true };
+
+// Keeps temp keys non-empty, Redis can't store an empty hash
+const TEMP_PLACEHOLDER = 'placeholder';
+
+// Seconds before temp keys expire
+const TEMP_TTL = 5 * 60;
+
+// Overwrites only fields that exist, returns the written ones
+const UPDATE_EXISTING_SCRIPT = `
+local written = {}
+for i = 1, #ARGV, 2 do
+  if redis.call('HEXISTS', KEYS[1], ARGV[i]) == 1 then
+    redis.call('HSET', KEYS[1], ARGV[i], ARGV[i + 1])
+    written[#written + 1] = ARGV[i]
+  end
+end
+return written
+`;
+
+export class CurrentListingsService implements OnModuleDestroy {
   private readonly logger = new Logger(CurrentListingsService.name);
 
   private readonly producer: FlowProducer = new FlowProducer(this.queue.opts);
@@ -62,6 +82,18 @@ export class CurrentListingsService {
   async refreshListings(steamid: SteamID): Promise<void> {
     const time = Date.now();
 
+    const tempKey = this.getTempCurrentKey(steamid, time);
+    const tempKeysKey = this.getTempKeysKey(steamid);
+
+    // Track the temp key before fetching so writes made before the first page are kept
+    await this.redis
+      .multi()
+      .hmset(tempKey, { [TEMP_PLACEHOLDER]: '' })
+      .expire(tempKey, TEMP_TTL)
+      .sadd(tempKeysKey, tempKey)
+      .expire(tempKeysKey, TEMP_TTL)
+      .exec();
+
     await this.producer.add(
       {
         name: JobType.Done,
@@ -78,6 +110,7 @@ export class CurrentListingsService {
               steamid64: steamid.getSteamID64(),
               start: time,
             },
+            opts: FETCH_JOB_OPTIONS,
           },
           {
             name: JobType.Archived,
@@ -86,6 +119,7 @@ export class CurrentListingsService {
               steamid64: steamid.getSteamID64(),
               start: time,
             },
+            opts: FETCH_JOB_OPTIONS,
           },
         ],
       },
@@ -117,6 +151,7 @@ export class CurrentListingsService {
         limit,
       },
       {
+        ...FETCH_JOB_OPTIONS,
         jobId:
           job.data.steamid64 +
           '_' +
@@ -134,6 +169,10 @@ export class CurrentListingsService {
         },
       },
     );
+  }
+
+  async onModuleDestroy(): Promise<void> {
+    await this.producer.close();
   }
 
   async getAllCurrent(steamid: SteamID): Promise<Listing[]> {
@@ -175,14 +214,6 @@ export class CurrentListingsService {
   async deleteListings(token: Token, ids: string[]) {
     const steamid = new SteamID(token.steamid64);
 
-    this.logger.log(
-      'Deleting ' +
-        ids.length +
-        ' active listing(s) for ' +
-        steamid.getSteamID64() +
-        '...',
-    );
-
     // Figure out what listings should be deleted from the database
     const exists = await this.redis.smismember(
       this.getCurrentShouldNotDeleteEntryKey(steamid),
@@ -191,15 +222,18 @@ export class CurrentListingsService {
 
     const limits = await this.listingLimitsService.getLimits(steamid);
 
+    const start = Date.now();
     const result = await this._deleteListings(token, ids);
 
-    this.logger.log('Deleted ' + result.deleted + ' active listing(s)');
-
-    await this.deleteTempListings(steamid, ids);
+    this.logger[result.deleted > 0 ? 'log' : 'debug'](
+      `Deleted ${result.deleted} active listing(s) in ${Date.now() - start}ms`,
+    );
 
     // Filter out listings that should not be deleted (for example, when deleting active listing because newest was archived)
     const remove =
       exists.length === 0 ? ids : ids.filter((id, index) => !exists[index]);
+
+    await this.deleteTempListings(steamid, remove);
 
     // Delete current listings in database
     const transaction = this.redis.multi();
@@ -234,17 +268,14 @@ export class CurrentListingsService {
   async deleteArchivedListings(token: Token, ids: string[]) {
     const steamid = new SteamID(token.steamid64);
 
-    this.logger.log(
-      'Deleting ' +
-        ids.length +
-        ' archived listing(s) for ' +
-        steamid.getSteamID64() +
-        '...',
-    );
-
+    const start = Date.now();
     const result = await this._deleteArchivedListings(token, ids);
 
-    this.logger.log('Deleted ' + result.deleted + ' archived listing(s)');
+    this.logger[result.deleted > 0 ? 'log' : 'debug'](
+      `Deleted ${result.deleted} archived listing(s) in ${Date.now() - start}ms`,
+    );
+
+    await this.deleteTempListings(steamid, ids);
 
     // Delete current listings in database
     await this.redis.hdel(this.getCurrentKey(steamid), ...ids);
@@ -270,28 +301,37 @@ export class CurrentListingsService {
 
     const steamid = new SteamID(token.steamid64);
 
-    this.logger.log(
-      'Creating ' +
-        listings.length +
-        ' listing(s) for ' +
-        token.steamid64 +
-        '...',
-    );
-
     const limits = await this.listingLimitsService.getLimits(steamid);
 
+    const start = Date.now();
     const result = await this._createListings(token, listings);
+    const duration = Date.now() - start;
 
     const ids = new Set<string>();
+    const failures = new Map<string, number>();
+    let failed = 0;
     for (const listing of result) {
       if (listing.result !== undefined) {
         ids.add(listing.result.id);
+      } else {
+        // An empty message means the item does not exist, see handleCreatedListings
+        const message = listing.error?.message;
+        const reason =
+          message === '' ? 'Item does not exist' : (message ?? 'Unknown error');
+        failures.set(reason, (failures.get(reason) ?? 0) + 1);
+        failed++;
       }
     }
 
-    this.logger.log(
-      'Created ' + ids.size + ' listing(s) for ' + token.steamid64,
-    );
+    const created = failed > 0 ? `${ids.size} of ${result.length}` : ids.size;
+    this.logger.log(`Created ${created} listing(s) in ${duration}ms`);
+
+    if (failed > 0) {
+      const reasons = [...failures]
+        .map(([reason, count]) => `${reason} (${count})`)
+        .join(', ');
+      this.logger.warn(`Failed to create ${failed} listing(s): ${reasons}`);
+    }
 
     const mapped: { hash: string; response: BatchCreateListingResponse }[] = [];
     for (const index in result) {
@@ -312,7 +352,7 @@ export class CurrentListingsService {
     // Hash -> Listing
     const created: Record<string, Listing> = {};
     // Hash -> Error
-    const failed: Record<string, ListingError> = {};
+    const failed: CurrentListingsCreateFailedEvent['errors'] = {};
 
     // Listing ID -> Hash
     const ids: Record<string, string> = {};
@@ -335,7 +375,7 @@ export class CurrentListingsService {
           // Remove the previous listing
           delete created[previousHash];
           // Add the previous listing to failed
-          failed[previousHash] = ListingError.DuplicateListing;
+          failed[previousHash] = { error: ListingError.DuplicateListing };
         }
 
         created[hash] = result;
@@ -363,7 +403,11 @@ export class CurrentListingsService {
           errorMessage?.startsWith('Warning: ')
         ) {
           error = ListingError.InvalidItem;
-        } else if (errorMessage === '') {
+        } else if (
+          errorMessage === '' ||
+          errorMessage === 'Item could not be resolved'
+        ) {
+          // The item is not in backpack.tf's snapshot of the inventory yet
           error = ListingError.ItemDoesNotExist;
         } else if (
           errorMessage === 'Listing value cannot be zero.' ||
@@ -372,7 +416,7 @@ export class CurrentListingsService {
           error = ListingError.InvalidCurrencies;
         }
 
-        failed[hash] = error;
+        failed[hash] = { error, message: errorMessage || undefined };
       }
     }
 
@@ -479,18 +523,11 @@ export class CurrentListingsService {
 
     const steamid = new SteamID(token.steamid64);
 
-    this.logger.log(
-      'Updating ' +
-        listings.length +
-        ' listing(s) for ' +
-        steamid.getSteamID64() +
-        '...',
-    );
-
+    const start = Date.now();
     const result = await this._updateListings(token, listings);
 
-    this.logger.log(
-      'Updated ' + result.updated.length + ' listing(s) for ' + token.steamid64,
+    this.logger[result.updated.length > 0 ? 'log' : 'debug'](
+      `Updated ${result.updated.length} listing(s) in ${Date.now() - start}ms`,
     );
 
     const updated = new Map<string, Listing>();
@@ -508,16 +545,25 @@ export class CurrentListingsService {
       // Loop through the current listings and overwrite properties with the updated listing
       const overwritten: Listing[] = [];
 
-      for (const id in current.keys()) {
-        overwritten.push({ ...current[id], ...updated.get(id) });
+      for (const [id, listing] of current) {
+        overwritten.push({ ...listing, ...updated.get(id) });
       }
 
       if (overwritten.length > 0) {
         const mapped = this.mapListings(overwritten);
 
-        await this.saveTempListings(steamid, mapped);
+        // Skip listings deleted since they were read
+        const written = (await this.redis.eval(
+          UPDATE_EXISTING_SCRIPT,
+          1,
+          this.getCurrentKey(steamid),
+          ...Object.entries(mapped).flat(),
+        )) as string[];
 
-        await this.redis.hmset(this.getCurrentKey(steamid), mapped);
+        await this.saveTempListings(
+          steamid,
+          Object.fromEntries(written.map((id) => [id, mapped[id]])),
+        );
       }
     }
 
@@ -541,28 +587,27 @@ export class CurrentListingsService {
   }
 
   async deleteAllListings(token: Token): Promise<number> {
-    this.logger.log('Deleting all listings for ' + token.steamid64 + '...');
-
+    const start = Date.now();
     const [active, archived] = await Promise.all([
       this._deleteAllActiveListings(token),
       this._deleteAllArchivedListings(token),
     ]);
 
-    this.logger.log(
-      'Deleted ' +
-        active.deleted +
-        ' active and ' +
-        archived.deleted +
-        ' archived listing(s) for ' +
-        token.steamid64,
+    this.logger[active.deleted + archived.deleted > 0 ? 'log' : 'debug'](
+      `Deleted ${active.deleted} active and ${archived.deleted} archived listing(s) in ${Date.now() - start}ms`,
     );
 
     const steamid = new SteamID(token.steamid64);
+
+    const tempKeys = await this.getTempKeys(steamid);
 
     const transaction = this.redis.multi();
 
     // Delete all listings in database
     transaction.del(this.getCurrentKey(steamid));
+
+    // Running refreshes must not copy the deleted listings back
+    tempKeys.forEach((key) => transaction.del(key));
 
     // Clear used listings
     this.listingLimitsService.chainableClearUsed(transaction, steamid);
@@ -589,18 +634,27 @@ export class CurrentListingsService {
 
     const tempKey = this.getTempCurrentKey(steamid, job.data.start);
 
-    if (response.results.length > 0) {
-      const mapped = this.mapListings(response.results);
-      await this.saveTempListings(steamid, mapped);
+    // The page can be older than listings that were just saved or deleted
+    const [exists, saved, deleted] = await Promise.all([
+      this.redis.exists(tempKey),
+      this.redis.smembers(this.getTempSavedKey(tempKey)),
+      this.redis.smembers(this.getTempDeletedKey(steamid)),
+    ]);
+    const skip = new Set([...saved, ...deleted]);
+    const results = response.results.filter((l) => !skip.has(l.id));
 
-      // Add listings to current temp key
-      await this.redis
-        .multi()
-        .hmset(tempKey, this.mapListings(response.results))
-        // Make sure it expires after 5 minutes
-        .expire(tempKey, 5 * 60)
-        .exec();
+    const transaction = this.redis.multi();
+
+    // shortcut: not atomic with the read above, use a script if listings still get overwritten
+    if (exists && results.length > 0) {
+      transaction.hmset(tempKey, this.mapListings(results));
     }
+
+    // Keep the temp key alive while pages are still being fetched
+    await transaction
+      .expire(tempKey, TEMP_TTL)
+      .expire(this.getTempKeysKey(steamid), TEMP_TTL)
+      .exec();
 
     if (response.cursor.skip + response.cursor.limit < response.cursor.total) {
       // Fetch more listings
@@ -615,27 +669,41 @@ export class CurrentListingsService {
   async handleListingsFetched(steamid: SteamID, time: number): Promise<void> {
     const tempKey = this.getTempCurrentKey(steamid, time);
 
-    // Check if a temp key exists
-    const exists = await this.redis.exists(tempKey);
+    // Only a new refresh writes the placeholder, so a removed key that a late write recreated lacks it
+    const placeholder = await this.redis.hget(tempKey, TEMP_PLACEHOLDER);
 
-    const transaction = this.redis.multi();
+    if (placeholder === null) {
+      this.logger.warn(
+        'Temp listings of refresh ' +
+          time +
+          ' are gone, keeping current listings',
+      );
 
-    if (exists) {
-      // It exists, copy it to the current key and remove expiration
-      transaction
-        .copy(tempKey, this.getCurrentKey(steamid), 'REPLACE')
-        .persist(this.getCurrentKey(steamid));
-    } else {
-      // It does not exist, delete current key
-      transaction.del(this.getCurrentKey(steamid));
+      await this.redis.srem(this.getTempKeysKey(steamid), tempKey);
+      return;
     }
 
-    await transaction.exec();
+    // An older refresh that is still running must not replace this one
+    const older = (await this.getTempKeys(steamid)).filter(
+      (key) => Number(key.split(':').pop()) < time,
+    );
+
+    const transaction = this.redis.multi();
+    older.forEach((key) => transaction.del(key));
+
+    // Copy the temp key to the current key and remove expiration
+    await transaction
+      .copy(tempKey, this.getCurrentKey(steamid), 'REPLACE')
+      .persist(this.getCurrentKey(steamid))
+      .hdel(this.getCurrentKey(steamid), TEMP_PLACEHOLDER)
+      .srem(this.getTempKeysKey(steamid), tempKey)
+      .exec();
 
     // Publish that the listings have been refreshed (we don't delete temp key because it will expire anyway)
     await this.eventEmitter.emitAsync('current-listings.refreshed', steamid);
   }
 
+  // Saves listings that are newer than the pages of running refreshes
   private async saveTempListings(
     steamid: SteamID,
     listings: Record<string, Buffer>,
@@ -644,16 +712,31 @@ export class CurrentListingsService {
       return;
     }
 
-    const keys = await this.redis.keys(this.getTempCurrentKey(steamid, '*'));
+    const keys = await this.getTempKeys(steamid);
 
     const transaction = this.redis.multi();
 
     // Add listings to all temp keys for this steamid
     keys.forEach((key) => {
-      transaction.hmset(key, listings);
+      transaction
+        .hmset(key, listings)
+        .sadd(this.getTempSavedKey(key), ...Object.keys(listings))
+        .expire(this.getTempSavedKey(key), TEMP_TTL);
     });
 
+    // Recreated listings are no longer deleted
+    transaction.srem(this.getTempDeletedKey(steamid), ...Object.keys(listings));
+
     await transaction.exec();
+  }
+
+  // Temp keys of running refreshes, skipping expired ones so they are not recreated
+  private async getTempKeys(steamid: SteamID): Promise<string[]> {
+    const keys = await this.redis.smembers(this.getTempKeysKey(steamid));
+
+    const exists = await Promise.all(keys.map((key) => this.redis.exists(key)));
+
+    return keys.filter((_, index) => exists[index] === 1);
   }
 
   private async deleteTempListings(
@@ -664,14 +747,19 @@ export class CurrentListingsService {
       return;
     }
 
-    const keys = await this.redis.keys(this.getTempCurrentKey(steamid, '*'));
+    const keys = await this.getTempKeys(steamid);
 
     const transaction = this.redis.multi();
 
-    // Add listings to all temp keys for this steamid
+    // Remove listings from all temp keys for this steamid
     keys.forEach((key) => {
       transaction.hdel(key, ...ids);
     });
+
+    // Remember deleted listings so stale pages don't add them back
+    transaction
+      .sadd(this.getTempDeletedKey(steamid), ...ids)
+      .expire(this.getTempDeletedKey(steamid), TEMP_TTL);
 
     await transaction.exec();
   }
@@ -729,13 +817,13 @@ export class CurrentListingsService {
   private _deleteListings(
     token: Token,
     ids: string[],
-  ): Promise<DeleteListingsResponse> {
+  ): Promise<BatchDeleteListingResponse> {
     return firstValueFrom(
-      this.httpService.delete<DeleteListingsResponse>(
-        'https://api.backpack.tf/api/classifieds/delete/v1',
+      this.httpService.delete<BatchDeleteListingResponse>(
+        'https://api.backpack.tf/api/v2/classifieds/listings/batch',
         {
           data: {
-            listing_ids: ids,
+            ids,
           },
           headers: {
             'X-Auth-Token': token.value,
@@ -858,8 +946,20 @@ export class CurrentListingsService {
     return `listings:current:${steamid.getSteamID64()}`;
   }
 
-  private getTempCurrentKey(steamid: SteamID, time: number | '*'): string {
+  private getTempCurrentKey(steamid: SteamID, time: number): string {
     return this.getCurrentKey(steamid) + ':' + time;
+  }
+
+  private getTempKeysKey(steamid: SteamID): string {
+    return `listings:temp:${steamid.getSteamID64()}`;
+  }
+
+  private getTempSavedKey(tempKey: string): string {
+    return tempKey + ':saved';
+  }
+
+  private getTempDeletedKey(steamid: SteamID): string {
+    return this.getTempKeysKey(steamid) + ':deleted';
   }
 
   getCurrentShouldNotDeleteEntryKey(steamid: SteamID): string {

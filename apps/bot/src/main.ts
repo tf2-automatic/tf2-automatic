@@ -1,11 +1,9 @@
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
-import { ConfigService } from '@nestjs/config';
 import { AppModule } from './app.module';
-import { Config } from './common/config/configuration';
 import { BotService } from './bot/bot.service';
 import { ShutdownService } from './shutdown/shutdown.service';
-import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { setupApp, startApp } from '@tf2-automatic/nestjs';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { getEnv } from '@tf2-automatic/config';
 
@@ -16,27 +14,15 @@ async function bootstrap() {
       : ['log', 'warn', 'error'],
   });
 
-  const config = new DocumentBuilder()
-    .setTitle('Bot API Documentation')
-    .setDescription('The documentation for the bot API')
-    .setVersion('current')
-    .build();
-  const document = SwaggerModule.createDocument(app, config);
-  SwaggerModule.setup('docs', app, document);
+  setupApp(app, {
+    title: 'Bot API Documentation',
+    description: 'The documentation for the bot API',
+  });
 
-  const configService: ConfigService<Config> = app.get(ConfigService);
   const botService: BotService = app.get(BotService);
-
-  app.enableShutdownHooks();
-
-  const port = configService.getOrThrow<number>('port');
 
   // Subscribe to shutdown event
   app.get(ShutdownService).subscribeToShutdown(() => app.close());
-
-  const server = app.getHttpServer();
-  server.keepAliveTimeout =
-    configService.getOrThrow<number>('keepAliveTimeout');
 
   try {
     await app.init();
@@ -57,9 +43,7 @@ async function bootstrap() {
     process.exit(1);
   }
 
-  await app.listen(port);
-
-  Logger.log(`Application is running on: http://localhost:${port}/`);
+  await startApp(app);
 }
 
 bootstrap();

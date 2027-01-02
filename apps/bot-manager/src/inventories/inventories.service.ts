@@ -1,7 +1,5 @@
-import { RedisService } from '@liaoliaots/nestjs-redis';
 import { HttpService } from '@nestjs/axios';
 import {
-  HttpException,
   Injectable,
   NotFoundException,
   OnApplicationBootstrap,
@@ -10,9 +8,10 @@ import {
 import {
   BOT_EXCHANGE_NAME,
   ExchangeDetailsItem,
-  INVENTORIES_BASE_URL,
   Inventory,
-  INVENTORY_PATH,
+  INVENTORY_FULL_PATH,
+  INVENTORY_PAGE_FULL_PATH,
+  InventoryPage,
   Item,
   TF2LostEvent,
   TF2_LOST_EVENT,
@@ -24,14 +23,10 @@ import {
   BOT_MANAGER_EXCHANGE_NAME,
   ExchangeDetailsEvent,
   EXCHANGE_DETAILS_EVENT,
-  InventoryLoadedEvent,
-  INVENTORY_LOADED_EVENT,
   InventoryResponse,
-  INVENTORY_CHANGED_EVENT,
-  InventoryChangedEvent,
   InventoryChangedEventReason,
 } from '@tf2-automatic/bot-manager-data';
-import { Redis } from 'ioredis';
+import { isAxiosError } from 'axios';
 import { firstValueFrom } from 'rxjs';
 import SteamUser from 'steam-user';
 import SteamID from 'steamid';
@@ -39,50 +34,35 @@ import { NestEventsService } from '@tf2-automatic/nestjs-events';
 import { EnqueueInventoryDto } from '@tf2-automatic/dto';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
-import { LockDuration, Locker } from '@tf2-automatic/locking';
-import { pack, unpack } from 'msgpackr';
-import { RelayService } from '@tf2-automatic/nestjs-relay';
 import { ClsService } from 'nestjs-cls';
 import { CustomJob, QueueManagerWithEvents } from '@tf2-automatic/queue';
+import { InventoryIdentifier, InventoryJobData } from './inventories.types';
 import {
-  InventoryData,
-  InventoryJobData,
-  InventoryResult,
-} from './inventories.types';
+  INVENTORY_EXPIRE_TIME,
+  InventoryCacheService,
+} from './inventory-cache.service';
 import { getBotUrl } from '../heartbeats/heartbeats.utils';
 
-interface InventoryIdentifier {
-  steamid64: string;
-  appid: number;
-  contextid: string;
-}
-
-export const INVENTORY_EXPIRE_TIME = 600;
+// Milliseconds that a request waits for an inventory, also if it is loaded twice
+const FETCH_TIMEOUT = 10 * 1000;
 
 @Injectable()
 export class InventoriesService
   implements OnApplicationBootstrap, OnModuleDestroy
 {
-  private readonly locker: Locker;
-
   private readonly queueManager: QueueManagerWithEvents<
     InventoryJobData['options'],
     InventoryJobData
   >;
 
-  private readonly redis: Redis = this.redisService.getOrThrow();
-
   constructor(
-    private readonly redisService: RedisService,
     private readonly httpService: HttpService,
     private readonly eventsService: NestEventsService,
     @InjectQueue('inventories')
     queue: Queue<CustomJob<InventoryJobData>>,
-    private readonly relayService: RelayService,
+    private readonly inventoryCacheService: InventoryCacheService,
     cls: ClsService,
   ) {
-    this.locker = new Locker(this.redis);
-
     this.queueManager = new QueueManagerWithEvents(queue, cls);
   }
 
@@ -134,89 +114,35 @@ export class InventoriesService
     );
   }
 
-  async getInventoryFromBot(
+  async getInventoryPageFromBot(
     bot: Bot,
-    steamid: SteamID,
-    appid: number,
-    contextid: string,
-  ): Promise<Inventory> {
-    const response = await firstValueFrom(
-      this.httpService.get<Inventory>(
-        `${getBotUrl(bot)}${INVENTORIES_BASE_URL}${INVENTORY_PATH}`
-          .replace(':steamid', steamid.getSteamID64())
-          .replace(':appid', appid.toString())
-          .replace(':contextid', contextid),
-        { params: { tradableOnly: false } },
-      ),
-    );
+    { steamid64, appid, contextid }: InventoryIdentifier,
+    cursor?: string,
+  ): Promise<InventoryPage> {
+    const get = <T>(path: string, params: object) =>
+      firstValueFrom(
+        this.httpService.get<T>(
+          `${getBotUrl(bot)}${path}`
+            .replace(':steamid', steamid64)
+            .replace(':appid', appid.toString())
+            .replace(':contextid', contextid),
+          { params },
+        ),
+      ).then((response) => response.data);
 
-    return response.data;
-  }
-
-  async saveInventory(
-    steamid: SteamID,
-    appid: number,
-    contextid: string,
-    result: InventoryResult,
-  ): Promise<void> {
-    const save: InventoryData = {
-      timestamp: result.timestamp,
-      bot: result.bot,
-    };
-
-    if (result.result) {
-      for (let i = 0; i < result.result.length; i++) {
-        const item = result.result[i];
-        save[`item:${item.assetid}`] = pack(item);
+    try {
+      return await get<InventoryPage>(INVENTORY_PAGE_FULL_PATH, { cursor });
+    } catch (err) {
+      if (!isAxiosError(err) || err.response?.status !== 404) {
+        throw err;
       }
+
+      // Older bots can only load the whole inventory
+      const items = await get<Inventory>(INVENTORY_FULL_PATH, {
+        tradableOnly: false,
+      });
+      return { items, cursor: null, total: items.length };
     }
-
-    if (result.error) {
-      save.error = pack(result.error);
-    }
-
-    const key = this.getKey(steamid.getSteamID64(), appid, contextid);
-
-    // Save inventory in Redis and event in outbox
-    await this.locker.using([key], LockDuration.SHORT, async () => {
-      const ttl = result.ttl ?? INVENTORY_EXPIRE_TIME;
-
-      const multi = this.redis.multi().del(key).hset(key, save);
-      if (ttl > -1) {
-        multi.expire(key, ttl);
-      }
-
-      if (result.result) {
-        const event = {
-          steamid64: steamid.getSteamID64(),
-          appid,
-          contextid,
-          timestamp: result.timestamp,
-          itemCount: result.result.length,
-        } satisfies InventoryLoadedEvent['data'];
-
-        this.relayService.publishEvent<InventoryLoadedEvent>(
-          multi,
-          INVENTORY_LOADED_EVENT,
-          event,
-          steamid,
-        );
-      }
-
-      await multi.exec();
-    });
-  }
-
-  async deleteInventory(
-    steamid: SteamID,
-    appid: number,
-    contextid: string,
-  ): Promise<void> {
-    const key = this.getKey(steamid.getSteamID64(), appid, contextid);
-
-    return this.locker.using([key], LockDuration.SHORT, async () => {
-      await this.redis.del(key);
-    });
   }
 
   async removeJob(
@@ -239,7 +165,7 @@ export class InventoriesService
   ): Promise<InventoryResponse> {
     if (useCache) {
       try {
-        const inventory = await this.getInventoryFromCache(
+        const inventory = await this.inventoryCacheService.getInventory(
           steamid,
           appid,
           contextid,
@@ -256,83 +182,32 @@ export class InventoriesService
       }
     }
 
-    // Add the job to the queue. I believe that if it is already in the queue
-    // then it will not be replaced
-    const job = await this.addJob(steamid, appid, contextid, {
-      ttl,
-    });
+    const requestedAt = Date.now();
 
-    // Wait for it to finish
-    await this.queueManager.waitUntilFinished(job, 10000);
+    const load = async () => {
+      // If the inventory is already in the queue, then this returns the existing job
+      const job = await this.addJob(steamid, appid, contextid, { ttl });
 
-    return this.getInventoryFromCache(steamid, appid, contextid, tradableOnly);
-  }
+      // At least 1, because 0 means no limit
+      const timeLeft = Math.max(requestedAt + FETCH_TIMEOUT - Date.now(), 1);
+      await this.queueManager.waitUntilFinished(job, timeLeft);
 
-  async getInventoryFromCache(
-    steamid: SteamID,
-    appid: number,
-    contextid: string,
-    tradableOnly = true,
-  ): Promise<InventoryResponse> {
-    const inventory = await this.fetchInventoryFromCache(
-      steamid,
-      appid,
-      contextid,
-    );
-
-    const items = tradableOnly
-      ? inventory.items.filter((item) => item?.tradable === true)
-      : inventory.items;
-
-    return {
-      timestamp: inventory.timestamp,
-      ttl: inventory.ttl,
-      items,
+      return this.inventoryCacheService.getInventory(
+        steamid,
+        appid,
+        contextid,
+        tradableOnly,
+      );
     };
-  }
 
-  private async fetchInventoryFromCache(
-    steamid: SteamID,
-    appid: number,
-    contextid: string,
-  ): Promise<InventoryResponse> {
-    const key = this.getKey(steamid.getSteamID64(), appid, contextid);
+    const inventory = await load();
 
-    const [ttl, object] = await Promise.all([
-      this.redis.ttl(key),
-      this.redis.hgetallBuffer(key),
-    ]);
-
-    if (ttl === -2 || object === null) {
-      // Inventory is not in the cache
-      throw new NotFoundException('Inventory not found');
+    // The existing job may have loaded its first page before this request
+    if (!useCache && inventory.timestamp < Math.floor(requestedAt / 1000)) {
+      return load();
     }
 
-    if (object.error) {
-      const error = unpack(object.error);
-      throw new HttpException(error.message, error.statusCode);
-    }
-
-    const items: Item[] = [];
-    let timestamp = 0;
-
-    for (const key in object) {
-      if (key === 'timestamp') {
-        timestamp = parseInt(object[key].toString());
-      } else if (key.startsWith('item:')) {
-        items.push(unpack(object[key]));
-      }
-    }
-
-    if (timestamp === 0) {
-      throw new NotFoundException('Inventory not found');
-    }
-
-    return {
-      timestamp,
-      ttl,
-      items,
-    };
+    return inventory;
   }
 
   private async handleDeleteInventoryItems(
@@ -354,11 +229,11 @@ export class InventoriesService
     assetids: string[],
   ) {
     assetids.forEach((assetid) => {
-      const key = pack({
+      const key = JSON.stringify({
         steamid64: steamid.getSteamID64(),
         appid: appid,
         contextid: contextid,
-      } satisfies InventoryIdentifier).toString('base64');
+      } satisfies InventoryIdentifier);
 
       result[key] = result[key] ?? [];
       result[key].push(assetid);
@@ -371,11 +246,11 @@ export class InventoriesService
     items: Item[],
   ) {
     items.reduce((acc, cur) => {
-      const key = pack({
+      const key = JSON.stringify({
         steamid64: steamid.getSteamID64(),
         appid: cur.appid,
         contextid: cur.contextid,
-      } satisfies InventoryIdentifier).toString('base64');
+      } satisfies InventoryIdentifier);
 
       acc[key] = acc[key] ?? [];
       acc[key].push(cur);
@@ -406,8 +281,15 @@ export class InventoriesService
         if (item.rollback_new_assetid || item.rollback_new_contextid) {
           // Item is rolled back, it is moved from receiver to sender
 
-          // Delete item by old assetid
-          this.addAssetIds(lostItems, receiver, item.appid, item.contextid, [
+          // Receiver held the item under its new ids, sender lost the original
+          this.addAssetIds(
+            lostItems,
+            receiver,
+            item.appid,
+            item.new_contextid ?? item.contextid,
+            [item.new_assetid ?? item.assetid],
+          );
+          this.addAssetIds(lostItems, sender, item.appid, item.contextid, [
             item.assetid,
           ]);
 
@@ -430,8 +312,8 @@ export class InventoriesService
         } else if (item.new_assetid || item.new_contextid) {
           // Item is moved from sender to receiver
 
-          // Delete item by old assetid
-          this.addAssetIds(lostItems, receiver, item.appid, item.contextid, [
+          // Delete item by old assetid from the sender
+          this.addAssetIds(lostItems, sender, item.appid, item.contextid, [
             item.assetid,
           ]);
 
@@ -463,101 +345,6 @@ export class InventoriesService
     );
   }
 
-  private async updateInventory(
-    identifier: string,
-    lost: string[],
-    gained: Item[],
-    reason: InventoryChangedEventReason,
-  ) {
-    const parts = unpack(
-      Buffer.from(identifier, 'base64'),
-    ) as InventoryIdentifier;
-
-    const key = this.getKeyFromObject(parts);
-
-    return this.locker.using([key], LockDuration.SHORT, async (signal) => {
-      const exists = await this.redis.exists(key);
-      if (exists !== 1) {
-        // Can't update inventory if one does not exist
-        return;
-      }
-
-      if (signal.aborted) {
-        throw signal.error;
-      }
-
-      const multi = this.redis.multi();
-
-      const set = new Set<string>();
-
-      if (gained.length > 0) {
-        // Set gained items
-        const args = gained.flatMap((item) => {
-          set.add(item.assetid);
-          return ['item:' + item.assetid, pack(item)];
-        });
-
-        multi.hmset(key, ...args);
-      }
-
-      if (lost.length > 0) {
-        const args = lost.map((assetid) => {
-          set.add(assetid);
-          return 'item:' + assetid;
-        });
-
-        multi.hdel(key, ...args);
-      }
-
-      const assetids = Array.from(set);
-      const assetidToIndex: Record<string, number> = {};
-
-      for (let i = 0; i < assetids.length; i++) assetidToIndex[assetids[i]] = i;
-
-      const matches = await this.redis
-        .hmgetBuffer(key, ...assetids.map((assetid) => 'item:' + assetid))
-        .then((raw) =>
-          raw.map((item) => (item === null ? null : (unpack(item) as Item))),
-        );
-
-      if (signal.aborted) {
-        throw signal.error;
-      }
-
-      const newlyLost: Item[] = [];
-      for (const assetid of lost) {
-        const index = assetidToIndex[assetid];
-        const item = index !== undefined ? matches[index] : null;
-        if (item) newlyLost.push(item);
-      }
-
-      const newlyGained: Item[] = [];
-      for (const item of gained) {
-        const index = assetidToIndex[item.assetid];
-        const match = index !== undefined && matches[index] !== null;
-        if (!match) newlyGained.push(item);
-      }
-
-      if (newlyLost.length > 0 || newlyGained.length > 0) {
-        this.relayService.publishEvent<InventoryChangedEvent>(
-          multi,
-          INVENTORY_CHANGED_EVENT,
-          {
-            steamid64: parts.steamid64,
-            appid: parts.appid,
-            contextid: parts.contextid,
-            gained: newlyGained,
-            lost: newlyLost,
-            reason,
-          },
-          new SteamID(parts.steamid64),
-        );
-      }
-
-      await multi.exec();
-    });
-  }
-
   private async updateInventories(
     lost: Record<string, string[]>,
     gained: Record<string, Item[]>,
@@ -571,8 +358,8 @@ export class InventoriesService
 
     inventories.forEach((inventory) => {
       promises.push(
-        this.updateInventory(
-          inventory,
+        this.inventoryCacheService.updateInventory(
+          JSON.parse(inventory) as InventoryIdentifier,
           lost[inventory] ?? [],
           gained[inventory] ?? [],
           reason,
@@ -633,15 +420,6 @@ export class InventoriesService
       {},
       InventoryChangedEventReason.TF2,
     );
-  }
-
-  private getKey(steamid64: string, appid: number, contextid: string) {
-    return `inventory:${steamid64}:${appid}:${contextid}`;
-  }
-
-  private getKeyFromObject(data: InventoryIdentifier) {
-    const { steamid64, appid, contextid } = data;
-    return this.getKey(steamid64, appid, contextid);
   }
 
   private getJobId(steamid: SteamID, appid: number, contextid: string) {

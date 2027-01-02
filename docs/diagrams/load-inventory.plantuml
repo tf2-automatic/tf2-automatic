@@ -1,53 +1,33 @@
 @startuml Loading inventory
 
-actor User as user
+actor "Custom application" as app
 
 participant "bot-manager" as bot_manager
 participant "bot" as bot
+participant "Steam" as steam
 participant "Message broker" as message_broker
 
-group Connect to message broker
-  activate user
-  user -> message_broker: Subscribe to inventory events
-  activate message_broker
-  message_broker --> user: Acknowledge
-  deactivate message_broker
-  deactivate user
+group Queue the inventory
+  app -> message_broker: Subscribe to inventory events
+  app -> bot_manager: Add job to load inventory
+  bot_manager --> app: Job added
 end
 
-group Request inventory to be loaded
-  user -> bot_manager: Request to load inventory
-  activate user
-  activate bot_manager
-  bot_manager -> bot_manager: Queue load
-  bot_manager --> user: Acknowledge
-  deactivate bot_manager
-  deactivate user
+group Load the inventory
+  loop For each page
+    bot_manager -> bot: Load page
+    bot -> steam: Get page
+    steam --> bot: Page
+    bot --> bot_manager: Page
+  end
+  bot_manager -> bot_manager: Save in cache
+  bot_manager -> message_broker: Publish inventories.loaded
+  message_broker -> app: inventories.loaded
 end
 
-group Load inventory
-  bot_manager -> bot: Load inventory
-  activate bot
-  activate bot_manager
-  bot --> bot_manager: Inventory
-  deactivate bot
-  bot_manager -> bot_manager: Cache inventory
-  bot_manager -> message_broker: Publish inventory
-  activate message_broker
-  message_broker --> bot_manager: Acknowledge
-  deactivate bot_manager
-end
-
-group React to inventory loaded
-  message_broker -> user: Inventory loaded
-  activate user
-  user -> bot_manager: Request inventory
-  activate bot_manager
-  bot_manager --> user: Cached inventory
-  deactivate bot_manager
-  user --> message_broker: Acknowledge
-  deactivate message_broker
-  deactivate user
+group Get the inventory
+  app -> bot_manager: Get inventory from cache
+  bot_manager --> app: Inventory
 end
 
 @enduml

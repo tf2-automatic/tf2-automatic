@@ -68,8 +68,8 @@ if ! tmux has-session -t "$SESSION" 2>/dev/null; then
   tmux new-session -d -s "$SESSION" -n editor
 fi
 
-ensure_window_and_run "terminal" "node ./scripts/nx.js run-many -t lint --all"
-ensure_window_and_run "test" "node ./scripts/nx.js affected -t test"
+ensure_window_and_run "terminal" "pnpm nx run-many -t lint --all"
+ensure_window_and_run "test" "pnpm nx affected -t test"
 ensure_window_and_run "docker" "docker compose up -d && docker compose logs -f"
 
 tmux select-window -t "$SESSION:editor"

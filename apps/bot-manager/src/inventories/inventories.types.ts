@@ -38,3 +38,21 @@ export type InventoryData = {
 } & {
   [key: `item:${string}`]: Buffer;
 };
+
+// How far a job is with loading an inventory page by page
+export interface InventoryProgress {
+  // When the job was created, because another job must start from the first page
+  job: number;
+  // When the first page started to load
+  timestamp: number;
+  // Only friends of the user can see the inventory
+  friendsOnly: boolean;
+  cursor: string;
+  pages: number;
+}
+
+export interface InventoryIdentifier {
+  steamid64: string;
+  appid: number;
+  contextid: string;
+}

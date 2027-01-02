@@ -5,6 +5,7 @@ import {
   NotFoundException,
   OnApplicationBootstrap,
   OnModuleDestroy,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import {
   Bot,
@@ -49,7 +50,7 @@ import {
 } from '@tf2-automatic/item-service-data';
 import { ManagerService } from '../manager/manager.service';
 import { Item as EconItem } from '@tf2-automatic/bot-data';
-import { AxiosError } from 'axios';
+import { isAxiosError } from 'axios';
 import { RelayService } from '@tf2-automatic/nestjs-relay';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
@@ -66,6 +67,9 @@ import { getUserAgentOrThrow } from '@tf2-automatic/config';
 
 export const INVENTORY_EXPIRE_TIME = 600;
 export const INVENTORY_TF2_LOAD_DELAY = 1000;
+
+// Milliseconds that a fetch waits for the inventory to load
+const FETCH_TIMEOUT = 10 * 1000;
 
 const DEFAULT_EXTRA_KEYS: (keyof Item)[] = [
   'parts',
@@ -203,9 +207,15 @@ export class InventoriesService
       event.type === INVENTORY_CHANGED_EVENT &&
       event.data.reason === InventoryChangedEventReason.TF2;
 
-    await this.addJob(steamid, {
-      delay: shouldDelay ? INVENTORY_TF2_LOAD_DELAY : undefined,
-    });
+    // The bot-manager updated its cache, so only load from Steam if a waiting job must do that
+    const existing = await this.queueManager.getJobById(this.getJobId(steamid));
+    const useCache = !existing || existing.data.options.useCache === true;
+
+    await this.addJob(
+      steamid,
+      { delay: shouldDelay ? INVENTORY_TF2_LOAD_DELAY : undefined },
+      useCache,
+    );
   }
 
   private async handleTF2GainedEvent(event: TF2GainedEvent) {
@@ -221,6 +231,7 @@ export class InventoriesService
   async addJob(
     steamid: SteamID,
     dto?: EnqueueInventoryDto,
+    useCache = false,
   ): Promise<CustomJob<InventoryJobData>> {
     return this.queueManager.addJob(
       this.getJobId(steamid),
@@ -228,6 +239,7 @@ export class InventoriesService
       {
         steamid64: steamid.getSteamID64(),
         ttl: dto?.ttl,
+        useCache,
       },
       dto,
     );
@@ -252,12 +264,17 @@ export class InventoriesService
   ): Promise<RequiredItemAttributes> {
     const key = this.getInventoryKey(steamid.getSteamID64());
 
-    const exists = await this.redis.exists(key);
-    if (!exists) {
+    const [timestamp, error, match] = await this.redis.hmgetBuffer(
+      key,
+      'timestamp',
+      'error',
+      'item:' + asset,
+    );
+
+    // A cached error says nothing about which assets exist
+    if (timestamp === null || error !== null) {
       throw new NotFoundException('Inventory not found');
     }
-
-    const match = await this.redis.hgetBuffer(key, 'item:' + asset);
 
     if (match === null) {
       throw new NotFoundException('Asset not found');
@@ -399,11 +416,19 @@ export class InventoriesService
   private async getAndParseEconInventory(
     steamid: SteamID,
     useCache: boolean,
+    loadedSince: number,
   ): Promise<InventoryItem[]> {
-    const inventory = await this.managerService.fetchInventoryBySteamID(
+    let inventory = await this.managerService.fetchInventoryBySteamID(
       steamid,
       useCache,
     );
+
+    if (useCache && inventory.timestamp < loadedSince) {
+      inventory = await this.managerService.fetchInventoryBySteamID(
+        steamid,
+        false,
+      );
+    }
 
     return this.parseEconItems(inventory.items, inventory.timestamp);
   }
@@ -428,14 +453,27 @@ export class InventoriesService
       }
     }
 
-    const job = await this.addJob(steamid, {
-      ttl,
-    });
+    const requestedAt = Date.now();
 
-    // Wait for it to finish
-    await this.queueManager.waitUntilFinished(job, 10000);
+    const load = async () => {
+      // If the inventory is already in the queue, then this returns the existing job
+      const job = await this.addJob(steamid, { ttl });
 
-    return this.getInventoryFromCacheAndExtractAttributes(steamid, extract);
+      // At least 1, because 0 means no limit
+      const timeLeft = Math.max(requestedAt + FETCH_TIMEOUT - Date.now(), 1);
+      await this.queueManager.waitUntilFinished(job, timeLeft);
+
+      return this.getInventoryFromCacheAndExtractAttributes(steamid, extract);
+    };
+
+    const inventory = await load();
+
+    // The existing job may have started before this request
+    if (!useCache && inventory.timestamp < Math.floor(requestedAt / 1000)) {
+      return load();
+    }
+
+    return inventory;
   }
 
   async deleteInventory(steamid: SteamID): Promise<void> {
@@ -443,15 +481,17 @@ export class InventoriesService
     await this.redis.del(key);
   }
 
+  // A cached inventory from before loadedSince (in seconds) is loaded again
   async fetchInventoryBySteamID(
     steamid: SteamID,
     useCache = true,
+    loadedSince = 0,
   ): Promise<InventoryItem[]> {
     // Check if the SteamID is a bot
     const bot = await this.managerService
       .getBotBySteamID(steamid)
       .catch((err) => {
-        if (err instanceof AxiosError && err.response?.status === 404) {
+        if (isAxiosError(err) && err.response?.status === 404) {
           return null;
         }
 
@@ -460,15 +500,23 @@ export class InventoriesService
 
     let parsed: InventoryItem[];
     if (bot) {
-      parsed = await this.getAndParseInventoryByBot(bot, useCache);
+      parsed = await this.getAndParseInventoryByBot(bot, useCache, loadedSince);
     } else {
-      parsed = await this.getAndParseEconInventory(steamid, useCache);
+      parsed = await this.getAndParseEconInventory(
+        steamid,
+        useCache,
+        loadedSince,
+      );
     }
 
     return parsed;
   }
 
-  private async getAndParseInventoryByBot(bot: Bot, useCache: boolean) {
+  private async getAndParseInventoryByBot(
+    bot: Bot,
+    useCache: boolean,
+    loadedSince = 0,
+  ) {
     const steamid = new SteamID(bot.steamid64);
 
     let parsed: InventoryItem[];
@@ -476,30 +524,19 @@ export class InventoriesService
     try {
       parsed = await this.getAndParseTF2Inventory(bot);
     } catch (err) {
-      if (!(err instanceof AxiosError)) {
+      if (!isAxiosError(err)) {
         throw err;
       }
 
-      parsed = await this.getAndParseEconInventory(steamid, useCache);
+      parsed = await this.getAndParseEconInventory(
+        steamid,
+        useCache,
+        loadedSince,
+      );
     }
 
     return parsed;
   }
-
-  /* private chainableSaveItems(
-    steamid64: string,
-    items: InventoryItem[],
-    chainable?: ChainableCommander,
-  ): ChainableCommander {
-    if (!chainable) {
-      chainable = this.redis.multi();
-    }
-
-    return chainable.hmset(
-      'inventory:' + steamid64,
-      ...items.flatMap((item) => [item.assetid, pack(item)]),
-    );
-  } */
 
   async saveInventory(
     steamid: SteamID,
@@ -608,6 +645,11 @@ export class InventoriesService
   ): InventoryItem {
     if (!(error instanceof NotFoundException)) {
       throw error;
+    }
+
+    // The queue retries a 503 but caches a 404
+    if (error.message === 'Schema not found') {
+      throw new ServiceUnavailableException(error.message);
     }
 
     this.logger.warn(

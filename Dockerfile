@@ -21,18 +21,17 @@ RUN node_modules/.bin/nx show projects >/dev/null
 COPY . .
 ARG APP
 RUN test -n "$APP"
-RUN node_modules/.bin/nx build $APP --skip-nx-cache --skipTypeChecking
+RUN SKIP_TYPE_CHECKING=true node_modules/.bin/nx build $APP --skip-nx-cache
 
-# 4. Production dependencies for that app, offline from the dev install's pnpm store.
+# 4. Production dependencies for that app, reusing the dev install's pnpm store.
 #    Cached while the app's generated package.json + lockfile are unchanged.
 FROM base AS installer
 ARG APP
-COPY --from=build /app/dist/apps/$APP/package.json /app/dist/apps/$APP/pnpm-lock.yaml ./
-COPY pnpm-workspace.yaml .pnpmfile.cjs ./
-COPY patches ./patches
+COPY --from=build /app/dist/apps/$APP/package.json /app/dist/apps/$APP/pnpm-lock.yaml /app/dist/apps/$APP/pnpm-workspace.yaml ./
+COPY --from=build /app/dist/apps/$APP/patches ./patches
 RUN --mount=type=bind,from=deps,source=/root/.local/share/pnpm/store,target=/root/.local/share/pnpm/store,rw \
     --mount=type=bind,from=deps,source=/root/.cache/pnpm,target=/root/.cache/pnpm,rw \
-    pnpm install --frozen-lockfile --prod --offline
+    pnpm install --frozen-lockfile --prod --prefer-offline
 
 FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS runner
 ENV NODE_ENV=production

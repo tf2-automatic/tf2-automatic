@@ -8,11 +8,13 @@ import { ListingsModule } from './listings/listings.module';
 import { InventoriesModule } from './inventories/inventories.module';
 import { TokensModule } from './tokens/tokens.module';
 import { BullModule } from '@nestjs/bullmq';
+import { WorkerLoggerModule } from '@tf2-automatic/queue';
 import { AgentsModule } from './agents/agents.module';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { NotificationsModule } from './notifications/notifications.module';
 import { getUserAgent, Redis } from '@tf2-automatic/config';
 import { HttpModule } from '@nestjs/axios';
+import { ClsModule } from 'nestjs-cls';
 
 @Module({
   imports: [
@@ -37,6 +39,8 @@ import { HttpModule } from '@nestjs/axios';
       },
     }),
     BullModule.forRootAsync({
+      // WorkerLoggerModule creates the workers
+      extraOptions: { manualRegistration: true },
       inject: [ConfigService],
       useFactory: (configService: ConfigService<Config>) => {
         const redisConfig = configService.getOrThrow<Redis.Config>('redis');
@@ -49,8 +53,22 @@ import { HttpModule } from '@nestjs/axios';
         };
       },
     }),
+    WorkerLoggerModule,
     PrometheusModule.register(),
     EventEmitterModule.forRoot(),
+    ClsModule.forRoot({
+      global: true,
+      interceptor: {
+        mount: true,
+        setup: (cls, context) => {
+          // Requests for an account log with its steamid64, like jobs
+          const steamid = context.switchToHttp().getRequest().params?.steamid;
+          if (typeof steamid === 'string') {
+            cls.set('steamid64', steamid);
+          }
+        },
+      },
+    }),
     ListingsModule,
     InventoriesModule,
     TokensModule,

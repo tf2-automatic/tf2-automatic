@@ -51,8 +51,10 @@ export class NestStorageService implements OnApplicationShutdown, OnModuleInit {
   private readonly currentWrites = new Map<string, Promise<WriteFileResult>>();
   private readonly nextWrites = new Map<string, NextWrite>();
 
-  private readonly writeQueue: queueAsPromised<WriteTask, WriteFileResult> =
-    fastq.promise(this.processWriteQueue.bind(this), 1);
+  // Limits concurrent engine calls so a burst (e.g. one file per inventory
+  // asset) can't open more files or connections than the system allows
+  private readonly readQueue: queueAsPromised<() => Promise<unknown>, unknown>;
+  private readonly writeQueue: queueAsPromised<WriteTask, WriteFileResult>;
 
   private readonly engine: StorageEngine;
 
@@ -69,6 +71,15 @@ export class NestStorageService implements OnApplicationShutdown, OnModuleInit {
     } else {
       throw new Error(`Unsupported storage engine type`);
     }
+
+    this.readQueue = fastq.promise(
+      (task) => task(),
+      this.options.readConcurrency,
+    );
+    this.writeQueue = fastq.promise(
+      this.processWriteQueue.bind(this),
+      this.options.writeConcurrency,
+    );
   }
 
   getEngine(): StorageEngine {
@@ -99,9 +110,9 @@ export class NestStorageService implements OnApplicationShutdown, OnModuleInit {
   async exists(relativePath: string): Promise<boolean> {
     const path = this.getPath(relativePath);
 
-    this.logger.debug(`Checking file "${path}"`);
-
-    return this.engine.exists(path);
+    return this.readQueue.push(() =>
+      this.engine.exists(path),
+    ) as Promise<boolean>;
   }
 
   async read(relativePath: string): Promise<ReadFileResult> {
@@ -112,20 +123,22 @@ export class NestStorageService implements OnApplicationShutdown, OnModuleInit {
       return this._readPromises.get(path) as Promise<ReadFileResult>;
     }
 
-    this.logger.debug(`Reading file "${path}"`);
-
-    const promise = this.engine.read(path).catch((err) => {
-      this.logger.error(`Failed to read file "${path}": ${err.message}`);
-      throw err;
-    });
+    const promise = (
+      this.readQueue.push(() =>
+        this.engine.read(path),
+      ) as Promise<ReadFileResult>
+    )
+      .catch((err) => {
+        this.logger.error(`Failed to read file "${path}": ${err.message}`);
+        throw err;
+      })
+      .finally(() => {
+        // Remove promise from cache when it's done
+        this._readPromises.delete(path);
+      });
 
     // Cache promise
     this._readPromises.set(path, promise);
-
-    promise.finally(() => {
-      // Remove promise from cache when it's done
-      this._readPromises.delete(path);
-    });
 
     return promise;
   }
@@ -134,10 +147,8 @@ export class NestStorageService implements OnApplicationShutdown, OnModuleInit {
     let promise: Promise<WriteFileResult>;
 
     if (task.data === null) {
-      this.logger.debug(`Deleting file "${task.relativePath}"`);
       promise = this.engine.delete(task.relativePath);
     } else {
-      this.logger.debug(`Writing to file "${task.relativePath}"`);
       promise = this.engine.write(task.relativePath, task.data);
     }
 
@@ -176,12 +187,15 @@ export class NestStorageService implements OnApplicationShutdown, OnModuleInit {
         return next.promise;
       }
 
-      const promise = current.finally(() => {
+      const writeNext = () => {
         const next = this.nextWrites.get(relativePath) as NextWrite;
         const promise = this.enqueueWrite(relativePath, next.data);
         this.nextWrites.delete(relativePath);
         return promise;
-      });
+      };
+
+      // The caller of the current write gets its error, not this one
+      const promise = current.then(writeNext, writeNext);
 
       this.nextWrites.set(relativePath, {
         data,

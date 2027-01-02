@@ -5,6 +5,7 @@ import {
   Logger,
   ServiceUnavailableException,
 } from '@nestjs/common';
+import { OnEvent } from '@nestjs/event-emitter';
 import { BotService } from '../bot/bot.service';
 import TeamFortress2 from 'tf2';
 import {
@@ -21,17 +22,27 @@ import {
 } from '@tf2-automatic/bot-data';
 import fastq from 'fastq';
 import type { queueAsPromised } from 'fastq';
+import { waitForEvent } from '@tf2-automatic/utils';
 import { EventsService } from '../events/events.service';
 import { CraftDto, SortBackpackDto } from '@tf2-automatic/dto';
+
+const EVENT_TIMEOUT_MS = 10000;
+const GC_DISCONNECTED = {
+  event: 'disconnectedFromGC',
+  error: 'Disconnected from GC',
+};
 
 enum TaskType {
   Craft = 'CRAFT',
   Use = 'USE',
   Delete = 'DELETE',
   Sort = 'SORT',
+  Refresh = 'REFRESH',
+  Backpack = 'BACKPACK',
 }
 
-type Task = CraftTask | UseTask | DeleteTask | SortTask;
+type Task =
+  CraftTask | UseTask | DeleteTask | SortTask | RefreshTask | BackpackTask;
 
 type BaseTask = {
   type: TaskType;
@@ -57,6 +68,14 @@ type SortTask = BaseTask & {
   sort: SortBackpackTypes;
 };
 
+type RefreshTask = BaseTask & {
+  type: TaskType.Refresh;
+};
+
+type BackpackTask = BaseTask & {
+  type: TaskType.Backpack;
+};
+
 class ItemNotInBackpackException extends BadRequestException {
   constructor(assetid: string) {
     super('Item is not in backpack (assetid: ' + assetid + ')');
@@ -78,7 +97,11 @@ export class TF2Service implements OnApplicationShutdown {
   private account: TF2Account | null = null;
 
   private reconnectTimeout: NodeJS.Timeout | null = null;
+  private refreshQueued = false;
   private manuallyDisconnectedFromGC = false;
+  // The old backpack stays in memory when item updates stop
+  private backpackOutdated = false;
+  private backpackPromise: Promise<void> | null = null;
 
   constructor(
     private readonly botService: BotService,
@@ -92,6 +115,11 @@ export class TF2Service implements OnApplicationShutdown {
 
     this.tf2.on('disconnectedFromGC', () => {
       this.logger.debug('Disconnected from GC');
+      this.backpackOutdated = true;
+    });
+
+    this.tf2.on('backpackLoaded', () => {
+      this.backpackOutdated = false;
     });
 
     this.client.on('appQuit', (appid) => {
@@ -100,12 +128,13 @@ export class TF2Service implements OnApplicationShutdown {
       }
 
       if (this.manuallyDisconnectedFromGC) {
-        this.manuallyDisconnectedFromGC = false;
-
         // Add timeout to give Steam some time before we open the app again
         setTimeout(() => {
+          this.manuallyDisconnectedFromGC = false;
           this.botService.joinGame(440);
         }, 1000);
+      } else {
+        this.backpackOutdated = true;
       }
     });
 
@@ -132,6 +161,11 @@ export class TF2Service implements OnApplicationShutdown {
     this.tf2.on('itemRemoved', (item) => {
       this.refreshInventory();
 
+      // The gc emits null for items missing from its cache
+      if (!item) {
+        return;
+      }
+
       this.eventsService
         .publish(TF2_LOST_EVENT, item satisfies TF2LostEvent['data'])
         .catch(() => {
@@ -151,24 +185,64 @@ export class TF2Service implements OnApplicationShutdown {
     });
   }
 
+  // tf2 has no event for this if there is no GC session
+  @OnEvent('bot.disconnected')
+  handleBotDisconnected(): void {
+    // The appQuit of a refresh may never come, and must not block later joins
+    this.manuallyDisconnectedFromGC = false;
+    this.backpackOutdated = true;
+  }
+
   private refreshInventory(): void {
     if (this.reconnectTimeout !== null) {
       clearTimeout(this.reconnectTimeout);
     }
 
     this.reconnectTimeout = setTimeout(() => {
-      this.logger.debug('Reconnecting to GC to refresh inventory');
-      this.manuallyDisconnectedFromGC = true;
-      this.botService.exitGame(440);
       this.reconnectTimeout = null;
+
+      if (this.refreshQueued) {
+        return;
+      }
+
+      // Queued so the GC is never disconnected in the middle of a task
+      this.refreshQueued = true;
+      this.queue.push({ type: TaskType.Refresh }).catch((err) => {
+        this.logger.warn('Failed to refresh inventory: ' + err.message);
+      });
     }, 10000);
+  }
+
+  private async processRefresh(): Promise<void> {
+    this.refreshQueued = false;
+    this.logger.debug('Reconnecting to GC to refresh inventory');
+
+    // Ignore a backpack that arrives before the game is joined again
+    const loaded = this.waitForEvent(
+      'backpackLoaded',
+      () => !this.manuallyDisconnectedFromGC,
+    );
+    this.manuallyDisconnectedFromGC = true;
+    this.botService.exitGame(440);
+    await loaded.catch((err) => {
+      this.backpackOutdated = true;
+      throw err;
+    });
   }
 
   private async process(task: Task): Promise<unknown> {
     this.logger.debug('Processing task: ' + task.type);
 
+    if (task.type === TaskType.Backpack) {
+      // TF2 can be removed from the games while the task is queued
+      this.assertTF2Wanted();
+    }
+
     await this.connectToGC();
-    await this.waitForBackpack();
+    if (task.type !== TaskType.Refresh) {
+      // A refresh loads a new backpack itself
+      await this.waitForBackpack();
+    }
 
     switch (task.type) {
       case TaskType.Craft:
@@ -178,11 +252,22 @@ export class TF2Service implements OnApplicationShutdown {
       case TaskType.Delete:
         return this.processDeleteItem(task.assetid);
       case TaskType.Sort:
-        return this.processSortBackpack();
+        return this.processSortBackpack(task.sort);
+      case TaskType.Refresh:
+        return this.processRefresh();
+      case TaskType.Backpack:
+        // The backpack is already loaded at this point
+        return;
       default:
         // @ts-expect-error Gives compile-time error if not all task types are handled.
         throw new Error('Unknown task type: ' + task.type);
     }
+  }
+
+  private enqueue<T extends (...args: never[]) => unknown>(
+    task: Task,
+  ): ReturnType<T> {
+    return this.queue.push(task) as ReturnType<T>;
   }
 
   craft(craft: CraftDto): Promise<CraftResult> {
@@ -190,9 +275,7 @@ export class TF2Service implements OnApplicationShutdown {
       type: TaskType.Craft,
       craft,
     };
-    return this.queue.push(task).then((result) => {
-      return result as ReturnType<TF2Service['processCraft']>;
-    });
+    return this.enqueue<TF2Service['processCraft']>(task);
   }
 
   private processCraft(craft: CraftDto): Promise<CraftResult> {
@@ -235,9 +318,7 @@ export class TF2Service implements OnApplicationShutdown {
       assetid,
     };
 
-    return this.queue.push(task).then((result) => {
-      return result as ReturnType<TF2Service['processUseItem']>;
-    });
+    return this.enqueue<TF2Service['processUseItem']>(task);
   }
 
   private processUseItem(assetid: string): Promise<void> {
@@ -250,7 +331,7 @@ export class TF2Service implements OnApplicationShutdown {
     this.tf2.useItem(assetid);
 
     return this.waitForEvent('itemRemoved', ([item]) => {
-      return item.id == assetid;
+      return item?.id == assetid;
     }).then(() => {
       this.logger.debug('Item used (assetid: ' + assetid + ')');
     });
@@ -262,9 +343,7 @@ export class TF2Service implements OnApplicationShutdown {
       assetid,
     };
 
-    return this.queue.push(task).then((result) => {
-      return result as ReturnType<TF2Service['processDeleteItem']>;
-    });
+    return this.enqueue<TF2Service['processDeleteItem']>(task);
   }
 
   private processDeleteItem(assetid: string): Promise<void> {
@@ -277,7 +356,7 @@ export class TF2Service implements OnApplicationShutdown {
     this.tf2.deleteItem(assetid);
 
     return this.waitForEvent('itemRemoved', ([item]) => {
-      return item.id == assetid;
+      return item?.id == assetid;
     }).then(() => {
       this.logger.debug('Item deleted (assetid: ' + assetid + ')');
     });
@@ -289,27 +368,61 @@ export class TF2Service implements OnApplicationShutdown {
       sort: sort.sort,
     };
 
-    return this.queue.push(task).then((result) => {
-      return result as ReturnType<TF2Service['processSortBackpack']>;
-    });
+    return this.enqueue<TF2Service['processSortBackpack']>(task);
   }
 
-  getBackpack(): TF2Item[] {
-    if (this.tf2.backpack === undefined) {
+  async getBackpack(): Promise<TF2Item[]> {
+    if (!this.isBackpackLoaded()) {
+      this.assertTF2Wanted();
+
+      // Without this, each request waits for its own timeout when TF2 is down
+      if (this.backpackPromise === null) {
+        this.backpackPromise = this.loadBackpack();
+      }
+
+      await this.backpackPromise;
+    }
+
+    return this.getLoadedBackpack();
+  }
+
+  private async loadBackpack(): Promise<void> {
+    try {
+      await this.queue.push({ type: TaskType.Backpack });
+    } catch (err) {
+      throw new ServiceUnavailableException(
+        'Backpack not loaded: ' + err.message,
+      );
+    } finally {
+      this.backpackPromise = null;
+    }
+  }
+
+  private assertTF2Wanted(): void {
+    if (!this.botService.isGameWanted(440)) {
+      throw new ServiceUnavailableException('Not playing TF2');
+    }
+  }
+
+  private isBackpackLoaded(): boolean {
+    return this.tf2.backpack !== undefined && !this.backpackOutdated;
+  }
+
+  private getLoadedBackpack(): TF2Item[] {
+    if (!this.isBackpackLoaded()) {
       throw new ServiceUnavailableException('Backpack not loaded');
     }
 
-    return this.tf2.backpack;
+    return this.tf2.backpack as TF2Item[];
   }
 
-  private processSortBackpack(): Promise<void> {
-    this.logger.debug('Sorting backpack');
+  private async processSortBackpack(sort: SortBackpackTypes): Promise<void> {
+    this.logger.debug(`Sorting backpack (type: ${sort})`);
 
-    this.tf2.sortBackpack(102);
+    this.tf2.sortBackpack(sort);
 
-    return this.waitForNoEvent('itemChanged', 1000).then(() => {
-      this.logger.debug('Backpack sorted');
-    });
+    await this.waitForNoEvent('itemChanged', 1000);
+    this.logger.debug('Backpack sorted');
   }
 
   onApplicationShutdown(): void {
@@ -324,8 +437,12 @@ export class TF2Service implements OnApplicationShutdown {
   }
 
   async connectToGC(): Promise<void> {
-    if (!this.isPlayingTF2()) {
-      // Not playing TF2
+    // A late welcome can start a session after TF2 was closed
+    const connected = this.tf2.haveGCSession && this.isPlayingTF2();
+
+    // A refresh that is leaving the game joins again itself
+    if (!connected && !this.manuallyDisconnectedFromGC) {
+      // Steam ignores the join while another session plays, so always send it
       const joining = this.botService.joinGame(440);
 
       if (!joining) {
@@ -347,14 +464,20 @@ export class TF2Service implements OnApplicationShutdown {
   }
 
   private isItemInBackpack(assetid: string): boolean {
-    return this.getBackpack().some((item) => item.id === assetid);
+    return this.getLoadedBackpack().some((item) => item.id === assetid);
   }
 
   private async waitForBackpack(): Promise<void> {
-    if (this.tf2.backpack === undefined) {
-      // Backpack not loaded yet
-      await this.connectToGC();
-      await this.waitForEvent('backpackLoaded');
+    // The listener in the constructor sees a backpack that loads while connecting
+    if (!this.isBackpackLoaded()) {
+      await this.waitForEvent('backpackLoaded').catch((err) => {
+        if (this.tf2.haveGCSession) {
+          // Reconnect to the GC to make it send the backpack
+          this.refreshInventory();
+        }
+
+        throw err;
+      });
     }
   }
 
@@ -372,10 +495,7 @@ export class TF2Service implements OnApplicationShutdown {
 
   /**
    * Waits for no event to be emitted for a certain amount of time
-   * @param eventName Name of the event
-   * @param timeoutDuration Amount of time to wait
-   * @param filter Filter events based on the arguments
-   * @returns Promise that resolves when no event has been emitted for `timeoutDuration`
+   * @param filter Filter events based on the arguments array
    * @throws Error if disconnected from GC
    */
   private waitForNoEvent(
@@ -383,91 +503,28 @@ export class TF2Service implements OnApplicationShutdown {
     timeoutDuration: number,
     filter?: (...args) => boolean,
   ): Promise<void> {
-    return new Promise((resolve, reject) => {
-      const createTimeout = () => {
-        const timeout = setTimeout(() => {
-          removeListeners();
-          resolve();
-        }, timeoutDuration);
-
-        return timeout;
-      };
-
-      let timeout = createTimeout();
-
-      const listener = (...args) => {
-        if (filter && !filter(args)) {
-          // Not the event we are looking for
-          return;
-        }
-
-        clearTimeout(timeout);
-        timeout = createTimeout();
-      };
-
-      const disconnectedListener = () => {
-        removeListeners();
-        reject(new Error('Disconnected from GC'));
-      };
-
-      const removeListeners = () => {
-        clearTimeout(timeout);
-        this.tf2.removeListener(eventName, listener);
-        this.tf2.removeListener('disconnectedFromGC', disconnectedListener);
-      };
-
-      if (eventName !== 'disconnectedFromGC') {
-        this.tf2.once('disconnectedFromGC', disconnectedListener);
-      }
-
-      this.tf2.on(eventName, listener);
-    });
+    return waitForEvent(this.tf2, eventName, {
+      filter: filter && ((...args) => filter(args)),
+      timeout: timeoutDuration,
+      rejectOn: GC_DISCONNECTED,
+      quiet: true,
+    }).then(() => undefined);
   }
 
   /**
    * Waits for an event to be emitted
-   * @param eventName Name of the event
-   * @param filter Filter events based on the arguments
    * @returns The arguments of the event
-   * @throws Error if the event is not emitted within 10 seconds
+   * @throws Error if the event is not emitted within the timeout
    * @throws Error if disconnected from GC
    */
   private waitForEvent(
     eventName: string,
     filter?: (...args) => boolean,
   ): Promise<unknown[]> {
-    return new Promise((resolve, reject) => {
-      const listener = (...args) => {
-        if (filter && !filter(args)) {
-          // Not the event we are looking for
-          return;
-        }
-
-        removeListeners();
-        resolve(args);
-      };
-
-      const disconnectedListener = () => {
-        removeListeners();
-        reject(new Error('Disconnected from GC'));
-      };
-
-      const removeListeners = () => {
-        clearTimeout(timeout);
-        this.tf2.removeListener(eventName, listener);
-        this.tf2.removeListener('disconnectedFromGC', disconnectedListener);
-      };
-
-      const timeout = setTimeout(() => {
-        removeListeners();
-        reject(new Error('Timed out waiting for event'));
-      }, 10000);
-
-      if (eventName !== 'disconnectedFromGC') {
-        this.tf2.once('disconnectedFromGC', disconnectedListener);
-      }
-
-      this.tf2.on(eventName, listener);
+    return waitForEvent(this.tf2, eventName, {
+      filter: filter && ((...args) => filter(args)),
+      timeout: EVENT_TIMEOUT_MS,
+      rejectOn: GC_DISCONNECTED,
     });
   }
 }

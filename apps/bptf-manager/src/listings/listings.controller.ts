@@ -6,13 +6,16 @@ import {
   Param,
   ParseArrayPipe,
   Post,
+  Put,
 } from '@nestjs/common';
 import { ListingLimitsService } from './listing-limits.service';
+import { DesiredListingDto, RemoveListingDto } from '@tf2-automatic/dto';
 import {
-  DesiredListingDto,
   DesiredListingModel,
-  RemoveListingDto,
   ListingLimitsModel,
+  ApiParamSteamID,
+} from '@tf2-automatic/swagger';
+import {
   LISTINGS_BASE_URL,
   DESIRED_LISTINGS_PATH,
   CURRENT_LISTINGS_PATH,
@@ -23,7 +26,6 @@ import {
 import { ParseSteamIDPipe } from '@tf2-automatic/nestjs-steamid-pipe';
 import SteamID from 'steamid';
 import { ApiBody, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import { ApiParamSteamID } from '@tf2-automatic/swagger';
 import { DesiredListingsService } from './desired-listings.service';
 import { CurrentListingsService } from './current-listings.service';
 
@@ -54,6 +56,29 @@ export class ListingsController {
     add: DesiredListingDto[],
   ): Promise<DesiredListingModel[]> {
     const desired = await this.desiredListingsService.addDesired(steamid, add);
+
+    return desired.map((d) => d.toJSON());
+  }
+
+  @ApiOperation({
+    summary: 'Set desired listings',
+    description:
+      'Replace all desired listings, desired listings not in the body are removed',
+  })
+  @ApiBody({
+    type: [DesiredListingDto],
+  })
+  @ApiResponse({
+    type: [DesiredListingModel],
+  })
+  @ApiParamSteamID()
+  @Put(DESIRED_LISTINGS_PATH)
+  async setDesired(
+    @Param('steamid', ParseSteamIDPipe) steamid: SteamID,
+    @Body(new ParseArrayPipe({ items: DesiredListingDto }))
+    set: DesiredListingDto[],
+  ): Promise<DesiredListingModel[]> {
+    const desired = await this.desiredListingsService.setDesired(steamid, set);
 
     return desired.map((d) => d.toJSON());
   }

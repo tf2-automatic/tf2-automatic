@@ -18,10 +18,10 @@ import {
   INVENTORY_REFRESH_PATH,
   INVENTORY_STATUS_PATH,
   InventoryStatus,
-  RefreshInventoryDto,
 } from '@tf2-automatic/bptf-manager-data';
+import { InventoryStatusModel, ApiParamSteamID } from '@tf2-automatic/swagger';
+import { RefreshInventoryDto } from '@tf2-automatic/dto';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import { ApiParamSteamID } from '@tf2-automatic/swagger';
 
 @ApiTags('Inventories')
 @Controller(INVENTORIES_BASE_URL)
@@ -65,7 +65,7 @@ export class InventoriesController {
   })
   @ApiParamSteamID('SteamID64 of the account to get the inventory status of')
   @ApiResponse({
-    type: InventoryStatus,
+    type: InventoryStatusModel,
   })
   @Get(INVENTORY_STATUS_PATH)
   async getStatus(

@@ -1,4 +1,10 @@
-import { Injectable, Logger } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  ServiceUnavailableException,
+} from '@nestjs/common';
+import { OnEvent } from '@nestjs/event-emitter';
 import SteamUser from 'steam-user';
 import SteamID from 'steamid';
 import {
@@ -14,7 +20,8 @@ import {
 } from '@tf2-automatic/bot-data';
 import { BotService } from '../bot/bot.service';
 import { EventsService } from '../events/events.service';
-import { Gauge } from 'prom-client';
+import { waitForEvent } from '@tf2-automatic/utils';
+import { Gauge } from '@prometheus-io/client';
 import { InjectMetric } from '@willsoto/nestjs-prometheus';
 
 @Injectable()
@@ -23,13 +30,16 @@ export class FriendsService {
 
   private readonly client = this.botService.getClient();
 
+  private friendsLoaded = false;
+
   constructor(
     private readonly botService: BotService,
     private readonly eventsService: EventsService,
     @InjectMetric('bot_friend_relationships')
-    private readonly friendRelationships: Gauge,
+    private readonly friendRelationships: Gauge<'relationship'>,
   ) {
     this.client.on('friendsList', () => {
+      this.friendsLoaded = true;
       this.updateFriendRelationsMetric();
     });
 
@@ -78,6 +88,20 @@ export class FriendsService {
     });
   }
 
+  @OnEvent('bot.disconnected')
+  handleBotDisconnected(): void {
+    this.friendsLoaded = false;
+  }
+
+  // The list is empty after a login until Steam sends it
+  private getRelationships(): SteamUser['myFriends'] {
+    if (!this.friendsLoaded) {
+      throw new ServiceUnavailableException('Friends list not loaded');
+    }
+
+    return this.client.myFriends;
+  }
+
   private updateFriendRelationsMetric() {
     const relations = Object.values(this.client.myFriends);
 
@@ -114,8 +138,10 @@ export class FriendsService {
   }
 
   async getFriends(): Promise<Friends> {
-    return Object.keys(this.client.myFriends).map((steamid64) => {
-      const relationship = this.client.myFriends[steamid64];
+    const relationships = this.getRelationships();
+
+    return Object.keys(relationships).map((steamid64) => {
+      const relationship = relationships[steamid64];
 
       return {
         steamid64,
@@ -125,7 +151,7 @@ export class FriendsService {
   }
 
   async getFriend(steamid: SteamID): Promise<Friend> {
-    const relationship = this.client.myFriends[steamid.getSteamID64()];
+    const relationship = this.getRelationships()[steamid.getSteamID64()];
 
     return {
       steamid64: steamid.getSteamID64(),
@@ -164,34 +190,36 @@ export class FriendsService {
       });
   }
 
-  deleteFriend(steamid: SteamID): Promise<void> {
-    this.logger.debug(`Deleting friend ${steamid.getSteamID64()}...`);
+  async deleteFriend(steamid: SteamID): Promise<void> {
+    const steamid64 = steamid.getSteamID64();
+    this.logger.debug(`Deleting friend ${steamid64}...`);
 
-    return new Promise<void>((resolve, reject) => {
+    const { None, Blocked, Ignored, IgnoredFriend } =
+      SteamUser.EFriendRelationship;
+    const relationship = this.getRelationships()[steamid64];
+
+    if (relationship === Ignored || relationship === IgnoredFriend) {
+      throw new BadRequestException('Account is blocked, unblock it instead');
+    }
+
+    // Not a friend, nothing to delete
+    let removed: Promise<unknown> = Promise.resolve();
+
+    // Blocked means that the bot declined a friend request, not that it blocked the account
+    if (relationship !== undefined && relationship !== Blocked) {
+      // Register before removing so the event can't be missed
+      removed = waitForEvent(this.client, 'friendRelationship#' + steamid64, {
+        filter: (_sid, newRelationship) =>
+          newRelationship === None || newRelationship === Blocked,
+        timeout: 5000,
+        timeoutError: 'Timeout',
+      });
       this.client.removeFriend(steamid);
+    }
 
-      const timeout = setTimeout(() => {
-        this.client.removeListener('friendRelationship', listener);
-        reject(new Error('Timeout'));
-      }, 5000);
-
-      const listener = (
-        sid: SteamID,
-        relationship: SteamUser.EFriendRelationship,
-      ) => {
-        if (
-          steamid.getSteamID64() === sid.getSteamID64() &&
-          relationship === SteamUser.EFriendRelationship.None
-        ) {
-          clearTimeout(timeout);
-          return resolve();
-        }
-      };
-
-      this.client.once('friendRelationship', listener);
-    })
+    return removed
       .then(() => {
-        this.logger.debug(`Deleted friend ${steamid.getSteamID64()}`);
+        this.logger.debug(`Deleted friend ${steamid64}`);
       })
       .catch((err) => {
         this.logger.error('Error deleting friend: ' + err.message);

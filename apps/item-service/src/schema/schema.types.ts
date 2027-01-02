@@ -13,10 +13,6 @@ export interface JobData {
   items_game_url?: string;
 }
 
-export interface SchemaItemsJobData {
-  start: number | null;
-}
-
 export interface GetSchemaItemsResponse {
   status: number;
   items_game_url: string;

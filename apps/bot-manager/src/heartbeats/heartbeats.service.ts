@@ -2,12 +2,9 @@ import { RedisService } from '@liaoliaots/nestjs-redis';
 import { HttpService } from '@nestjs/axios';
 import {
   BadRequestException,
-  HttpException,
   HttpStatus,
   Injectable,
   Logger,
-  NotFoundException,
-  ServiceUnavailableException,
 } from '@nestjs/common';
 import {
   Bot,
@@ -22,9 +19,12 @@ import {
   Bot as RunningBot,
   BOT_BASE_URL,
   BOT_PATH,
+  Friend,
+  FRIEND_FULL_PATH,
 } from '@tf2-automatic/bot-data';
 import { Redis } from 'ioredis';
 import { firstValueFrom } from 'rxjs';
+import SteamUser from 'steam-user';
 import SteamID from 'steamid';
 import { BotHeartbeatDto } from '@tf2-automatic/dto';
 import { InjectQueue } from '@nestjs/bullmq';
@@ -33,14 +33,34 @@ import { HeartbeatsQueue } from './interfaces/queue.interface';
 import { LockDuration, Locker } from '@tf2-automatic/locking';
 import { pack, unpack } from 'msgpackr';
 import { RelayService } from '@tf2-automatic/nestjs-relay';
-import { AxiosError } from 'axios';
+import { isAxiosError } from 'axios';
 import { getBotUrl } from './heartbeats.utils';
+import {
+  CustomHttpException,
+  BotStatus,
+  OfflineBotJobsService,
+} from '@tf2-automatic/queue';
+
+export class BotNotFoundException extends CustomHttpException {
+  constructor() {
+    super('Bot not found', HttpStatus.NOT_FOUND, true);
+  }
+}
+
+export class BotNotRunningException extends CustomHttpException {
+  constructor() {
+    super('Bot is not running', HttpStatus.SERVICE_UNAVAILABLE, true);
+  }
+}
 
 const BOT_PREFIX = 'bots';
 const BOT_KEY = `${BOT_PREFIX}:STEAMID64`;
 
+// For requests that the bot answers from memory
+const BOT_REQUEST_TIMEOUT = 5000;
+
 @Injectable()
-export class HeartbeatsService {
+export class HeartbeatsService implements BotStatus {
   private readonly logger = new Logger(HeartbeatsService.name);
   private readonly locker: Locker;
 
@@ -52,6 +72,7 @@ export class HeartbeatsService {
     @InjectQueue('heartbeats')
     private readonly heartbeatsQueue: Queue<HeartbeatsQueue>,
     private readonly relayService: RelayService,
+    private readonly offlineBotJobsService: OfflineBotJobsService,
   ) {
     this.locker = new Locker(this.redis);
   }
@@ -85,6 +106,45 @@ export class HeartbeatsService {
     return bots.filter((bot) => bot.running === true);
   }
 
+  async getFriendBots(steamid: SteamID): Promise<Bot[]> {
+    const bots = await this.getRunningBots();
+    const results = await Promise.all(
+      bots.map((bot) => this.isFriend(bot, steamid)),
+    );
+
+    const friends = bots.filter((_, i) => results[i] === true);
+    if (friends.length === 0 && results.includes(null)) {
+      // A bot with an unknown status may be a friend, so the job must be retried
+      throw new Error('Failed to get friend status from all bots');
+    }
+
+    return friends;
+  }
+
+  // Returns null if the status is unknown, for example when the friends list is not loaded
+  private async isFriend(bot: Bot, steamid: SteamID): Promise<boolean | null> {
+    try {
+      const response = await firstValueFrom(
+        this.httpService.get<Friend>(
+          `${getBotUrl(bot)}${FRIEND_FULL_PATH}`.replace(
+            ':steamid',
+            steamid.getSteamID64(),
+          ),
+          { timeout: BOT_REQUEST_TIMEOUT },
+        ),
+      );
+
+      return (
+        response.data.relationship === SteamUser.EFriendRelationship.Friend
+      );
+    } catch (err) {
+      this.logger.warn(
+        `Failed to get friend status from bot ${bot.steamid64}: ${(err as Error).message}`,
+      );
+      return null;
+    }
+  }
+
   async getCachedBot(steamid: SteamID): Promise<Bot | null> {
     const bot = await this.redis
       .getBuffer(BOT_KEY.replace('STEAMID64', steamid.getSteamID64()))
@@ -99,14 +159,19 @@ export class HeartbeatsService {
     return bot;
   }
 
+  async isBotOffline(steamid: SteamID): Promise<boolean> {
+    const bot = await this.getCachedBot(steamid);
+    return bot?.running === false;
+  }
+
   async getBot(steamid: SteamID): Promise<Bot> {
     const bot = await this.getCachedBot(steamid);
     if (!bot) {
-      throw new NotFoundException('Bot not found');
+      throw new BotNotFoundException();
     }
 
     if (bot.running === false) {
-      throw new ServiceUnavailableException('Bot is not running');
+      throw new BotNotRunningException();
     }
 
     // Check if the bot is alive / ip + port combination is valid
@@ -114,8 +179,8 @@ export class HeartbeatsService {
 
     if (running === null || running.steamid64 !== bot.steamid64) {
       // Bot is not the same as we thought it was
-      return this.markStopped(steamid, false).then(() => {
-        throw new NotFoundException('Bot not found');
+      return this.markStopped(steamid, false, bot.lastSeen).then(() => {
+        throw new BotNotFoundException();
       });
     }
 
@@ -128,6 +193,8 @@ export class HeartbeatsService {
       host: heartbeat.host,
       port: heartbeat.port,
       version: heartbeat.version ?? null,
+      // Docker Compose can pass an empty value
+      rateLimitGroup: heartbeat.rateLimitGroup || null,
       interval: heartbeat.interval,
       running: true,
       lastSeen: Math.floor(Date.now() / 1000),
@@ -139,9 +206,6 @@ export class HeartbeatsService {
       LockDuration.SHORT,
       async (signal) => {
         const existing = await this.getCachedBot(steamid);
-        if (existing) {
-          await this.deleteHeartbeatJobIfExists(existing);
-        }
 
         const running = await this.getRunningBot(bot);
 
@@ -151,6 +215,11 @@ export class HeartbeatsService {
 
         if (signal.aborted) {
           throw signal.error;
+        }
+
+        // Only drop the old job once the new heartbeat is accepted
+        if (existing) {
+          await this.deleteHeartbeatJobIfExists(existing);
         }
 
         // TODO: Make sure ip and port combination is unique
@@ -175,12 +244,26 @@ export class HeartbeatsService {
 
         await multi.exec();
 
+        await this.promoteDelayedJobs(steamid);
+
         return bot;
       },
     );
   }
 
-  async markStopped(steamid: SteamID, isStopSignal: boolean): Promise<void> {
+  // Runs every heartbeat so jobs delayed in a race are picked up too
+  private promoteDelayedJobs(steamid: SteamID): Promise<void> {
+    return this.offlineBotJobsService.promote(steamid).catch((err) => {
+      this.logger.error('Failed to promote delayed jobs');
+      console.error(err);
+    });
+  }
+
+  async markStopped(
+    steamid: SteamID,
+    isStopSignal: boolean,
+    expectedLastSeen?: number,
+  ): Promise<void> {
     // Create lock
     await this.locker.using(
       [`bots:${steamid.getSteamID64()}`],
@@ -189,7 +272,15 @@ export class HeartbeatsService {
         const bot = await this.getCachedBot(steamid);
         if (bot === null) {
           // Bot does not exist
-          throw new NotFoundException('Bot not found');
+          throw new BotNotFoundException();
+        }
+
+        // A newer heartbeat won the race, keep the bot running
+        if (
+          expectedLastSeen !== undefined &&
+          bot.lastSeen !== expectedLastSeen
+        ) {
+          return;
         }
 
         await this.deleteHeartbeatJobIfExists(bot);
@@ -231,7 +322,7 @@ export class HeartbeatsService {
         const bot = await this.getCachedBot(steamid);
         if (bot === null) {
           // Bot does not exist
-          throw new NotFoundException('Bot not found');
+          throw new BotNotFoundException();
         }
 
         if (signal.aborted) {
@@ -272,7 +363,7 @@ export class HeartbeatsService {
   private async getRunningBot(bot: Bot): Promise<RunningBot | null> {
     const response = await firstValueFrom(
       this.httpService.get(`${getBotUrl(bot)}${BOT_BASE_URL}${BOT_PATH}`, {
-        timeout: 5000,
+        timeout: BOT_REQUEST_TIMEOUT,
       }),
     ).catch((err) => {
       if (err.code === 'ECONNREFUSED') {
@@ -281,15 +372,16 @@ export class HeartbeatsService {
 
       let errorMessage: string | null = null;
 
-      if (err instanceof AxiosError && err.response) {
+      if (isAxiosError(err) && err.response) {
         errorMessage = err.response.data.message ?? err.message;
       }
 
       if (errorMessage) {
         this.logger.warn('Bot is inaccessible (' + errorMessage + ')');
-        throw new HttpException(
+        throw new CustomHttpException(
           'Bot is inaccessible (' + errorMessage + ')',
           HttpStatus.FAILED_DEPENDENCY,
+          true,
         );
       }
 

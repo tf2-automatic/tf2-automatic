@@ -10,7 +10,11 @@ import {
 } from '@nestjs/common';
 import { InventoriesService } from './inventories.service';
 import {
+  EnqueueInventoryDto,
+  FetchInventoryDto,
   GetInventoryDto,
+} from '@tf2-automatic/dto';
+import {
   INVENTORIES_BASE_PATH,
   INVENTORY_FETCH_PATH,
   INVENTORY_PATH,
@@ -19,7 +23,6 @@ import {
 import { ParseSteamIDPipe } from '@tf2-automatic/nestjs-steamid-pipe';
 import SteamID from 'steamid';
 import { ApiParamSteamID } from '@tf2-automatic/swagger';
-import { EnqueueInventoryDto } from '@tf2-automatic/dto';
 import { ApiOperation } from '@nestjs/swagger';
 
 @Controller(INVENTORIES_BASE_PATH)
@@ -54,14 +57,19 @@ export class InventoriesController {
   @Get(INVENTORY_FETCH_PATH)
   @ApiOperation({
     summary: 'Fetch inventory',
-    description: 'Fetches an inventory and stores it in the cache.',
+    description: 'Gets the inventory from the cache or waits for it to load.',
   })
   @ApiParamSteamID()
   fetchInventory(
     @Param('steamid', ParseSteamIDPipe) steamid: SteamID,
-    @Query(new ValidationPipe({ transform: true })) dto: GetInventoryDto,
+    @Query(new ValidationPipe({ transform: true })) dto: FetchInventoryDto,
   ) {
-    return this.inventoriesService.fetchInventory(steamid, dto.extract);
+    return this.inventoriesService.fetchInventory(
+      steamid,
+      dto.extract,
+      dto.useCache,
+      dto.ttl,
+    );
   }
 
   @Get(INVENTORY_PATH)

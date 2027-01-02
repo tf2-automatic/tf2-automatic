@@ -71,13 +71,11 @@ const itemLoader = new DataLoader<string, number | null>(
 
 const spellLoader = new DataLoader<string, number | null>(
   ([spell]) => {
-    return axios
-      .get('http://localhost:3003/schema/spells/' + spell)
-      .then((res) => {
-        const result = res.data.id;
-        cache.set('spell:' + spell, result);
-        return [result];
-      });
+    return axios.get(itemServiceUrl + '/schema/spells/' + spell).then((res) => {
+      const result = res.data.id;
+      cache.set('spell:' + spell, result);
+      return [result];
+    });
   },
   {
     batch: false,

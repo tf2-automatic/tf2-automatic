@@ -63,6 +63,8 @@ function rabbitmq(options: EventsModuleOptions): DynamicModule {
           return {
             exchanges,
             uri: `amqp://${config.username}:${config.password}@${config.host}:${config.port}/${config.vhost}`,
+            // Keep events that wait in a durable queue when RabbitMQ restarts
+            defaultPublishOptions: { persistent: true },
           };
         },
       }),

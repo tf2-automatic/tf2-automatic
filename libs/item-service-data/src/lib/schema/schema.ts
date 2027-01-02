@@ -1,6 +1,4 @@
-import { IsEnum, IsOptional } from 'class-validator';
 import { BaseEvent } from '@tf2-automatic/bot-data';
-import { ApiProperty } from '@nestjs/swagger';
 
 export const SCHEMA_BASE_PATH = '/schema';
 export const SCHEMA_PATH = '/';
@@ -59,10 +57,8 @@ export enum SchemaRefreshAction {
   FORCE = 'force',
 }
 
-export class SchemaRefreshDto {
-  @IsEnum(SchemaRefreshAction)
-  @IsOptional()
-  action: SchemaRefreshAction = SchemaRefreshAction.DEFAULT;
+export interface SchemaRefresh {
+  action?: SchemaRefreshAction;
 }
 
 export interface UpdateSchemaResponse {
@@ -93,6 +89,7 @@ export interface ItemsGameItem {
   capabilities?: Record<string, Bool>;
   static_attrs?: Record<string, string>;
   tool?: {
+    type?: string;
     usage?: {
       attributes?: Record<string, string>;
     };
@@ -113,33 +110,11 @@ export const SCHEMA_EVENT: SchemaEventType = `schema.updated`;
 
 export type SchemaEvent = BaseEvent<SchemaEventType, Schema>;
 
-export class SchemaModel {
-  @ApiProperty({
-    example:
-      'http://media.steampowered.com/apps/440/scripts/items/items_game.cab5453ec6f504e4738685f5d0c0468db8feaee1.txt',
-    description: 'The URL to the items game',
-  })
-  version!: string;
-
-  @ApiProperty({
-    example: Math.floor(Date.now() / 1000),
-    description: 'The time the schema started being fetched',
-  })
-  time!: number;
-
-  @ApiProperty({
-    example: true,
-    description:
-      'Whether the versions before and after fetching the schema are consistent',
-  })
-  consistent!: boolean;
-}
-
-export class SchemaOptions {
+export interface SchemaOptions {
   time?: number;
-  items_game = false;
+  items_game?: boolean;
 }
 
-export class SchemaSearch {
+export interface SchemaSearch {
   name: string;
 }

@@ -62,7 +62,7 @@ const paintLoader = new DataLoader<string, number | null>(
 const partLoader = new DataLoader<number, number | null>(
   ([part]) => {
     return axios
-      .get('http://localhost:3003/schema/parts/' + part)
+      .get(itemServiceUrl + '/schema/parts/' + part)
       .then((res) => {
         const result = res.data.defindex;
         cache.set('part:' + result.id, result);

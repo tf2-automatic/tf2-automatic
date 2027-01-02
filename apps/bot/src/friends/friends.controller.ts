@@ -8,9 +8,11 @@ import {
   HttpCode,
   Body,
   ValidationPipe,
+  UseGuards,
 } from '@nestjs/common';
 import SteamID from 'steamid';
 import { ParseSteamIDPipe } from '@tf2-automatic/nestjs-steamid-pipe';
+import { ReadyGuard } from '../bot/ready.guard';
 import { FriendsService } from './friends.service';
 import {
   Friends,
@@ -36,6 +38,7 @@ import {
 import { SendFriendMessageDto } from '@tf2-automatic/dto';
 
 @ApiTags('Friends')
+@UseGuards(ReadyGuard)
 @Controller(FRIENDS_BASE_URL)
 export class FriendsController {
   constructor(private readonly friendsService: FriendsService) {}
@@ -76,7 +79,7 @@ export class FriendsController {
   @ApiOperation({
     summary: 'Delete friend',
     description:
-      'Remove a user from your friends list or cancel a friend request',
+      'Remove a user from your friends list, or cancel or decline a friend request. Responds with a 400 if the account is blocked.',
   })
   @ApiParamSteamID()
   @ApiOkResponse({

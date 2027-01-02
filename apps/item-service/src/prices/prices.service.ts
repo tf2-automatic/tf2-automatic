@@ -1,4 +1,5 @@
 import {
+  HttpException,
   Injectable,
   Logger,
   NotFoundException,
@@ -86,6 +87,10 @@ export class PricesService implements OnApplicationBootstrap {
     return Buffer.from('asset:' + assetid).toString('base64');
   }
 
+  private getLockKey(id: string): string {
+    return PricesKeys.PRICES + ':' + id;
+  }
+
   private async getItemByAsset(
     asset: PricelistAsset,
   ): Promise<RequiredItemAttributes | null> {
@@ -110,6 +115,11 @@ export class PricesService implements OnApplicationBootstrap {
       });
     }
 
+    // An unknown item is encoded without a defindex
+    if (item !== null && item.defindex === undefined) {
+      return null;
+    }
+
     return item;
   }
 
@@ -118,6 +128,7 @@ export class PricesService implements OnApplicationBootstrap {
 
     let key: string;
     if (price.asset) {
+      price.asset.owner = new SteamID(price.asset.owner).getSteamID64();
       key = this.getKeyByAsset(price.asset.id);
     } else if (price.item) {
       Utils.compact(price.item);
@@ -129,7 +140,7 @@ export class PricesService implements OnApplicationBootstrap {
     }
 
     return this.locker.using(
-      [PricesKeys.PRICES + ':' + key],
+      [this.getLockKey(key)],
       LockDuration.SHORT,
       async (signal) => {
         const currentRaw = await this.redis.hgetBuffer(PricesKeys.PRICES, key);
@@ -232,6 +243,9 @@ export class PricesService implements OnApplicationBootstrap {
   ) {
     if (old) {
       // Clean up old price
+      if (old.asset) {
+        multi.srem(PricesKeys.ASSET_INDEX + ':' + old.asset.owner, old.id);
+      }
       if (old.name) {
         multi.srem(PricesKeys.NAME_INDEX + ':' + old.name, old.id);
       }
@@ -270,7 +284,6 @@ export class PricesService implements OnApplicationBootstrap {
     }
     if (price.asset) {
       multi.sadd(PricesKeys.ASSET_INDEX + ':' + price.asset.owner, price.id);
-      multi.sadd(PricesKeys.ASSET_INDEX, price.id);
     }
 
     this.relayService.publishEvent(
@@ -289,7 +302,9 @@ export class PricesService implements OnApplicationBootstrap {
       return;
     }
 
-    await this.locker.using(keys, LockDuration.SHORT, async (signal) => {
+    const locks = keys.map((key) => this.getLockKey(key));
+
+    await this.locker.using(locks, LockDuration.SHORT, async (signal) => {
       const multi = this.redis.multi();
 
       const result = await this.redis.hmgetBuffer(PricesKeys.PRICES, ...keys);
@@ -313,11 +328,17 @@ export class PricesService implements OnApplicationBootstrap {
 
   private deletePriceMulti(multi: ChainableCommander, current: Price) {
     if (current.name) {
-      multi.srem(PricesKeys.NAME_INDEX + current.name, current.id);
+      multi.srem(PricesKeys.NAME_INDEX + ':' + current.name, current.id);
     }
     if (current.item) {
       multi.srem(
         PricesKeys.SKU_INDEX + ':' + SKU.fromObject(current.item),
+        current.id,
+      );
+      multi.srem(
+        PricesKeys.ITEM_INDEX +
+          ':' +
+          Buffer.from(Binary.encode(current.item)).toString('base64'),
         current.id,
       );
     }
@@ -326,7 +347,6 @@ export class PricesService implements OnApplicationBootstrap {
         PricesKeys.ASSET_INDEX + ':' + current.asset.owner,
         current.id,
       );
-      multi.srem(PricesKeys.ASSET_INDEX, current.id);
     }
 
     multi.hdel(PricesKeys.PRICES, current.id);
@@ -339,13 +359,6 @@ export class PricesService implements OnApplicationBootstrap {
   }
 
   async getPrices(dto: PricesSearchDto) {
-    const hasPagination = new Boolean(dto.cursor || dto.count);
-    const hasSearch = new Boolean(
-      dto.assetid || dto.name || dto.sku || dto.item,
-    );
-
-    assert(hasPagination && hasSearch, 'Cannot use both pagination and search');
-
     if (!dto.name && !dto.sku && !dto.assetid && !dto.item) {
       return this.getHashesPaginated<Price>(dto.cursor, dto.count);
     }
@@ -500,7 +513,7 @@ export class PricesService implements OnApplicationBootstrap {
     }
 
     await this.locker.using(
-      Array.from(pricedAssets),
+      pricedAssets.map((id) => this.getLockKey(id)),
       LockDuration.MEDIUM,
       async (signal) => {
         const prices = await this.redis.hmgetBuffer(
@@ -517,7 +530,7 @@ export class PricesService implements OnApplicationBootstrap {
         const inventory = await this.inventoriesService
           .getInventoryItemsFromCache(steamid)
           .catch((err) => {
-            if (err instanceof NotFoundException) {
+            if (err instanceof HttpException) {
               return null;
             }
 
@@ -544,14 +557,18 @@ export class PricesService implements OnApplicationBootstrap {
 
           const price = unpack(raw) as PriceWithAsset;
 
+          // The index can have stale entries of a previous owner
+          if (price.asset.owner !== event.data.steamid64) {
+            continue;
+          }
+
           if (price.item === null) {
             // Look for the sku in the inventory
             const item = inventory.items[price.asset.id];
             if (item === undefined) {
               keys.add(price.id);
               pricesToDelete.push(price);
-            } else {
-              Utils.compact(item);
+            } else if (item.defindex !== -1) {
               price.item = Utils.order(item);
 
               await this.updateName(price);
@@ -589,19 +606,16 @@ export class PricesService implements OnApplicationBootstrap {
 
           const save: Price = {
             id: price.id,
-            item: price.item ?? null,
+            item: price.item,
             name: price.name,
             asset: price.asset,
             buy: price.buy,
             sell: price.sell,
             min: price.min,
             max: price.max,
-            createdAt: now,
+            createdAt: price.createdAt,
             updatedAt: now,
           };
-
-          save.createdAt = price.createdAt;
-          save.item = price.item;
 
           this.savePriceMulti(multi, save, price);
         }

@@ -5,29 +5,21 @@
   "projectType": "application",
   "targets": {
     "build": {
-      "executor": "@nx/webpack:webpack",
+      "command": "webpack-cli build",
       "dependsOn": [],
-      "outputs": ["{options.outputPath}"],
+      "outputs": ["{workspaceRoot}/dist/apps/bot"],
       "options": {
-        "target": "node",
-        "compiler": "tsc",
-        "outputPath": "dist/apps/bot",
-        "main": "apps/bot/src/main.ts",
-        "tsConfig": "apps/bot/tsconfig.app.json",
-        "webpackConfig": "apps/bot/webpack.config.js",
-        "generatePackageJson": true
+        "cwd": "{projectRoot}"
       },
       "configurations": {
-        "production": {
-          "optimization": true,
-          "extractLicenses": true
-        }
+        "production": {}
       }
     },
     "serve": {
       "executor": "@nx/js:node",
       "options": {
-        "buildTarget": "bot:build"
+        "buildTarget": "bot:build",
+        "runBuildTargetDependencies": true
       },
       "configurations": {
         "production": {
@@ -35,24 +27,16 @@
         }
       }
     },
-    "lint": {
-      "executor": "@nx/eslint:lint",
-      "outputs": ["{options.outputFile}"],
-      "options": {
-        "lintFilePatterns": ["apps/bot/**/*.ts", "apps/bot/package.json"]
-      }
-    },
+    "lint": {},
     "test": {
-      "executor": "@nx/jest:jest",
       "outputs": ["{workspaceRoot}/coverage/{projectRoot}"],
       "options": {
-        "jestConfig": "apps/bot/jest.config.ts",
         "passWithNoTests": true
       },
       "configurations": {
         "ci": {
           "ci": true,
-          "codeCoverage": true
+          "coverage": true
         }
       }
     }

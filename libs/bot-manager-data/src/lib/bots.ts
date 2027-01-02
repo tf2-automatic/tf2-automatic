@@ -11,6 +11,8 @@ export interface Bot {
   port: number;
   interval: number;
   version: string | null;
+  // Bots in the same group share rate limits, bots with null are one group
+  rateLimitGroup: string | null;
   running: boolean;
   lastSeen: number;
 }

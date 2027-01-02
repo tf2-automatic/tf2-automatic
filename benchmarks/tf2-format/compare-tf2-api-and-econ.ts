@@ -136,13 +136,11 @@ const itemLoader = new DataLoader<string, number | null>(
 
 const spellLoader = new DataLoader<string, Spell | null>(
   ([spell]) => {
-    return axios
-      .get('http://localhost:3003/schema/spells/' + spell)
-      .then((res) => {
-        const result = [res.data.attribute, res.data.value];
-        cache.set('spell:' + spell, result);
-        return [result];
-      });
+    return axios.get(itemServiceUrl + '/schema/spells/' + spell).then((res) => {
+      const result = [res.data.attribute, res.data.value];
+      cache.set('spell:' + spell, result);
+      return [result];
+    });
   },
   {
     batch: false,
@@ -152,7 +150,7 @@ const spellLoader = new DataLoader<string, Spell | null>(
 const partLoader = new DataLoader<string | number, number | null>(
   ([part]) => {
     return axios
-      .get('http://localhost:3003/schema/parts/' + part)
+      .get(itemServiceUrl + '/schema/parts/' + part)
       .then((res) => {
         const result = res.data.defindex;
         cache.set('part:id:' + result.id, result);
@@ -243,9 +241,7 @@ const econSchema: EconParserSchema = {
 const econParser = new EconParser(econSchema);
 const tf2Parser = new TF2APIParser(tf2Schema);
 
-const econItems = JSON.parse(
-  fs.readFileSync('./econ-edgecases-data.json', 'utf-8'),
-);
+const econItems = JSON.parse(fs.readFileSync('./econ-data.json', 'utf-8'));
 const tf2Items = JSON.parse(fs.readFileSync('./tf2-api-data.json', 'utf-8'));
 
 // Create map of the items

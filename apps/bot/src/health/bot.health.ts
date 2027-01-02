@@ -1,26 +1,25 @@
 import { Injectable } from '@nestjs/common';
 import {
-  HealthIndicator,
   HealthIndicatorResult,
-  HealthCheckError,
+  HealthIndicatorService,
 } from '@nestjs/terminus';
 import { BotService } from '../bot/bot.service';
 
 @Injectable()
-export class BotHealthIndicator extends HealthIndicator {
-  constructor(private readonly botService: BotService) {
-    super();
-  }
+export class BotHealthIndicator {
+  constructor(
+    private readonly botService: BotService,
+    private readonly healthIndicatorService: HealthIndicatorService,
+  ) {}
 
   async isHealthy(key: string): Promise<HealthIndicatorResult> {
+    const indicator = this.healthIndicatorService.check(key);
+
     const readyOrReason = await this.botService.isReady();
     if (readyOrReason === true) {
-      return this.getStatus(key, true);
+      return indicator.up();
     }
 
-    throw new HealthCheckError(
-      'Bot check failed',
-      this.getStatus(key, false, { message: readyOrReason }),
-    );
+    return indicator.down({ message: readyOrReason });
   }
 }

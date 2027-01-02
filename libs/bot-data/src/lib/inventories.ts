@@ -58,7 +58,17 @@ export interface Item {
 
 export type Inventory = Item[];
 
+export interface InventoryPage {
+  items: Inventory;
+  // Used to get the next page. It is null on the last page
+  cursor: string | null;
+  // The number of items in the whole inventory
+  total: number;
+}
+
 export const INVENTORIES_BASE_URL = '/inventories';
 export const INVENTORY_PATH = '/:steamid/:appid/:contextid';
+export const INVENTORY_PAGE_PATH = `${INVENTORY_PATH}/page`;
 
 export const INVENTORY_FULL_PATH = `${INVENTORIES_BASE_URL}${INVENTORY_PATH}`;
+export const INVENTORY_PAGE_FULL_PATH = `${INVENTORIES_BASE_URL}${INVENTORY_PAGE_PATH}`;

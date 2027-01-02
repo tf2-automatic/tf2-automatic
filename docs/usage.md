@@ -1,21 +1,29 @@
-# Usage (WIP)
+# Usage
 
-Using the system is relatively straight forward once it has been set up.
+This page explains how to use the APIs, events and types after you [set up](setup.md) the system.
 
 ## APIs
 
-Swagger is used to document the APIs. Run the application and go to `/docs` on the correct port, for example, `http://localhost:3000/docs`. Here you will see all API methods and examples on how to use them.
+Every application has [Swagger](https://swagger.io/) documentation for its HTTP API. To see it, run the application and open `/docs` on its port. The page lists all requests of that application, and you can also send requests from it.
+
+If you use the sample from the [setup](setup.md), these are the addresses:
+
+- bot: `http://localhost:3000/docs`
+- bot-manager: `http://localhost:3001/docs`
+- item-service: `http://localhost:3003/docs`
 
 ## Events
 
-See [Events](./events.md) for a list of events. You can then create an application and queue that listens to the messages being published.
+See the [list of events](./events.md). To receive events, create a durable queue in RabbitMQ, bind it to the exchange of the application, and read the messages from the queue.
 
-You can search for `.publish(` in the code base to find events being published.
-
-An example for how to connect to a RabbitMQ server and listen to messages can be found [here](../examples/rabbitmq/).
+The [RabbitMQ example](../examples/rabbitmq/) shows how to do this.
 
 ## Types
 
-If you are using TypeScript to create your applications, you can use the provided types and constants from the `bot-data` and `bot-manager-data` libraries.
+If you use TypeScript, you can use the types and constants from the `*-data` libraries, for example `bot-data` and `bot-manager-data`.
 
-An example can be found [here](../examples/bot-data-usage) for getting the inventory from a bot, using the bot-data types and constants.
+The [bot-data example](../examples/bot-data-usage) shows how to get an inventory from a bot using the `bot-data` library.
+
+## Continue reading
+
+Continue with [inventories and trades](features.md).

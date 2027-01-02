@@ -1,18 +1,28 @@
 # Events
 
-The different applications publishes events. All events are stored as JSON and have the same base structure: 
+The bot, bot-manager and item-service publish events. All events are JSON and have the same structure:
 
 - `type` - The type of the event (same as the routing key)
 - `data` - An object containing data depending on the event type
 - `metadata` - An object containing metadata
-  - `steamid64` SteamID64 of the bot that made / triggered this event. May be null.
-  - `time` - The unix epoch time that the event was made
+  - `id` - A UUID generated for each published event
+  - `steamid64` - SteamID64 of the account that the event is about. For inventory events, this is the owner of the inventory. For other events, this is the bot. May be null.
+  - `time` - The time that the event was made, as a Unix timestamp in seconds
+  - `userAgent` - User agent of the request that triggered the event. May be undefined.
 
-Because multiple bots can run at the same time there needs to be a way to distinguish between bots. This is done using `steamid64` in `metadata`.
+If you run more than one bot, use `steamid64` in `metadata` to know which bot an event is about.
+
+Each application publishes its events to its own topic exchange in RabbitMQ:
+
+- `bot` - `tf2-automatic.bot`
+- `bot-manager` - `tf2-automatic.bot-manager`
+- `item-service` - `tf2-automatic.item-service`
+
+Some event types, such as `inventories.loaded`, are published by more than one application. Use the exchange to know which application published the event.
 
 ## Steam
 
-React to when the bot is logged in or disconnects due to errors.
+Use these events to know when the bot connects to Steam or loses the connection.
 
 ### steam.connected (bot)
 
@@ -20,7 +30,7 @@ Event made when the bot connects to Steam.
 
 `STEAM_CONNECTED_EVENT`
 
-- `type` - `bot.connected`
+- `type` - `steam.connected`
 - `data` - Empty object
 
 ### steam.disconnected (bot)
@@ -34,13 +44,26 @@ Event made when the bot unexpectedly disconnects from Steam.
   - `eresult`
   - `msg` - May be undefined
 
+### steam.limitations (bot)
+
+Event made when Steam sends the limitations of the account.
+
+`STEAM_LIMITATIONS_EVENT`
+
+- `type` - `steam.limitations`
+- `data`
+  - `limited`
+  - `communityBanned`
+  - `locked`
+  - `canInviteFriends`
+
 ## Bot
 
-Events made to know the state of a bot.
+Use these events to know the state of a bot.
 
 ### bot.ready (bot)
 
-Event made when the bot is ready and listening for HTTP requests.
+Event made when the bot has logged in to Steam and is ready. The HTTP API starts right after this event.
 
 `BOT_READY_EVENT`
 
@@ -49,56 +72,62 @@ Event made when the bot is ready and listening for HTTP requests.
 
 ### bots.heartbeat (bot-manager)
 
-Event made when the bot makes a heartbeat that is received by the bot-manager.
+Event made when the bot-manager receives a heartbeat from a bot.
 
 `BOT_HEARTBEAT_EVENT`
 
 - `type` - `bots.heartbeat`
 - `data`
   - `steamid64`
-  - `ip`
+  - `host`
   - `port`
   - `interval`
+  - `version` - May be null
+  - `rateLimitGroup` - May be null
   - `running`
-  - `latseSeen`
+  - `lastSeen`
 
 ### bots.stopped (bot-manager)
 
-Event made when the bot is no longer running/responsive.
+Event made when a bot stops, or when it no longer sends heartbeats.
 
 `BOT_STOPPED_EVENT`
 
 - `type` - `bots.stopped`
 - `data`
   - `steamid64`
-  - `ip`
+  - `host`
   - `port`
   - `interval`
+  - `version` - May be null
+  - `rateLimitGroup` - May be null
   - `running`
-  - `latseSeen`
+  - `lastSeen`
 
 ### bots.deleted (bot-manager)
 
-Event made when the bot is removed from the bots list.
+Event made when a bot is removed from the list of bots.
 
 `BOT_DELETED_EVENT`
 
 - `type` - `bots.deleted`
 - `data`
   - `steamid64`
-  - `ip`
+  - `host`
   - `port`
   - `interval`
+  - `version` - May be null
+  - `rateLimitGroup` - May be null
   - `running`
-  - `latseSeen`
+  - `lastSeen`
 
 ## Friends
 
-Events received when friend relationship changes or when receiving messages from friends.
+Use these events to know when a friend relationship changes and when friends send messages.
 
 ### friends.relationship (bot)
 
-Event made when friend relationship changes.
+Event made when the relationship with another account changes, for example when the bot receives a friend request.
 
 `FRIEND_RELATIONSHIP_EVENT`
 
@@ -133,13 +162,25 @@ Event made when a friend is typing a message.
   - `timestamp`
   - `ordinal`
 
+## Notifications
+
+### notifications.received (bot)
+
+Event made when the bot receives Steam notifications.
+
+`NOTIFICATIONS_RECEIVED_EVENT`
+
+- `type` - `notifications.received`
+- `data`
+  - `notifications` - List of `SteamNotification` objects, see the type in the data library
+
 ## Inventories
 
-Inventory events are used to react to the result of inventory load jobs.
+Use these events to know the result of jobs that load inventories, and when a cached inventory changes.
 
 ### inventories.loaded (bot-manager)
 
-Event is made when an inventory is successfully fetched and saved to the cache.
+Event made when the bot-manager has loaded an inventory and saved it to the cache.
 
 `INVENTORY_LOADED_EVENT`
 
@@ -153,31 +194,82 @@ Event is made when an inventory is successfully fetched and saved to the cache.
 
 ### inventories.failed (bot-manager)
 
-Event made when a inventory load job fails and will be retried.
+Event made when a job to load an inventory fails and will be tried again.
 
 `INVENTORY_FAILED_EVENT`
 
 - `type` - `inventories.failed`
 - `data`
-  - `job` - The job that failed
+  - `job` - The options of the job that failed
   - `error` - Error message
-  - `response` - Response body associated with the error
+  - `response` - Response body associated with the error. May be null.
 
 ### inventories.error (bot-manager)
 
-Event made when a inventory load job fails and won't be retried.
+Event made when a job to load an inventory fails and will not be tried again.
 
 `INVENTORY_ERROR_EVENT`
 
 - `type` - `inventories.error`
 - `data`
-  - `job` - The job that failed
+  - `job` - The options of the job that failed
   - `error` - Error message
-  - `response` - Response body associated with the error
+  - `response` - Response body associated with the error. May be null.
+
+### inventories.changed (bot-manager)
+
+Event made when items are added to or removed from a cached inventory.
+
+`INVENTORY_CHANGED_EVENT`
+
+- `type` - `inventories.changed`
+- `data`
+  - `steamid64`
+  - `appid`
+  - `contextid`
+  - `gained` - List of items added to the inventory
+  - `lost` - List of items removed from the inventory
+  - `reason` - `TRADE`, `EXCHANGE_DETAILS` or `TF2`
+
+### inventories.loaded (item-service)
+
+Event made when the item-service has parsed an inventory and saved it to the cache.
+
+`INVENTORY_LOADED_EVENT`
+
+- `type` - `inventories.loaded`
+- `data`
+  - `steamid64`
+  - `timestamp`
+  - `itemCount`
+
+### inventories.failed (item-service)
+
+Event made when an inventory job in the item-service fails and will be tried again.
+
+`INVENTORY_FAILED_EVENT`
+
+- `type` - `inventories.failed`
+- `data`
+  - `job` - The options of the job that failed
+  - `error` - Error message
+  - `response` - Response associated with the error. May be null.
+
+### inventories.error (item-service)
+
+Event made when an inventory job in the item-service fails and will not be tried again.
+
+`INVENTORY_ERROR_EVENT`
+
+- `type` - `inventories.error`
+- `data`
+  - `job` - The options of the job that failed
+  - `error` - Error message
+  - `response` - Response associated with the error. May be null.
 
 ## Trades
 
-The trade events are used to react to new trades being made and changes made to them. They are also used to react to errors with trade offer jobs.
+Use these events to know when offers are made and changed, and to know the result of trade offer jobs.
 
 A trade offer has the following structure:
 
@@ -201,47 +293,58 @@ The trade offer structure is nearly identical to trade offers from [node-steam-t
 
 ### trades.received (bot)
 
-Event made when a new trade offer not made by the current bot appears in the polldata.
+Event made when the bot receives a new trade offer. If the offer is no longer active when the bot first sees it, `trades.changed` is published instead.
 
 `TRADE_RECEIVED_EVENT`
 
 - `type` - `trades.received`
-- `data` - The trade offer
+- `data`
+  - `offer` - The trade offer
 
 ### trades.sent (bot)
 
-Event made when a new trade offer made by the current bot appears in the polldata.
+Event made when the bot sends a trade offer. The items in this event can be without details such as the name, so use their `assetid`, `appid` and `contextid`.
 
 `TRADE_SENT_EVENT`
 
 - `type` - `trades.sent`
-- `data` - The trade offer
+- `data`
+  - `offer` - The trade offer
 
 ### trades.changed (bot)
 
-Event made when a trade offer changes state.
+Event made when a trade offer changes state, or when you refresh it.
 
 `TRADE_CHANGED_EVENT`
 
 - `type` - `trades.changed`
 - `data`
   - `offer` - The trade offer
-  - `oldState` - The old state of the trade offer
- 
+  - `oldState` - The old state of the trade offer. May be null. If you refresh an offer that did not change, it is the same as the current state.
+
 ### trades.confirmation_needed (bot)
 
-Event made when a trade offer changes state.
+Event made when a trade offer needs to be confirmed.
 
 `TRADE_CONFIRMATION_NEEDED_EVENT`
 
 - `type` - `trades.confirmation_needed`
 - `data`
   - `offer` - The trade offer
- 
+
+### trades.polled (bot)
+
+Event made when the bot has fetched its trade offers from Steam.
+
+`TRADES_POLLED_EVENT`
+
+- `type` - `trades.polled`
+- `data`
+  - `full` - `true` if all trade offers were fetched, `false` if only recent offers were fetched
+
 ### trades.exchange_details (bot-manager)
 
-Event made when the exchange details of a trade are received  
-The bot manager keeps track of it's own inventory, but should you want to do anything with the data you can
+Event made when the bot-manager receives the exchange details of a trade. The details contain the items that were moved in the trade. The bot-manager uses them to update cached inventories.
 
 `EXCHANGE_DETAILS_EVENT`
 
@@ -254,9 +357,20 @@ The bot manager keeps track of it's own inventory, but should you want to do any
     - `receivedItems`
     - `sentItems`
 
+### trades.completed (bot-manager)
+
+Event made when a trade offer job succeeds.
+
+`TRADE_COMPLETED_EVENT`
+
+- `type` - `trades.completed`
+- `data`
+  - `job` - The job that succeeded
+  - `response` - The trade offer returned by the bot
+
 ### trades.failed (bot-manager)
 
-Event made when a trade offer job fails and will be retried.
+Event made when a trade offer job fails and will be tried again.
 
 `TRADE_FAILED_EVENT`
 
@@ -264,11 +378,11 @@ Event made when a trade offer job fails and will be retried.
 - `data`
   - `job` - The job that failed
   - `error` - Error message
-  - `response` - Response body associated with the error
+  - `response` - Response body associated with the error. May be null.
 
 ### trades.error (bot-manager)
 
-Event made when a trade offer job fails and won't be retried.
+Event made when a trade offer job fails and will not be tried again.
 
 `TRADE_ERROR_EVENT`
 
@@ -276,33 +390,71 @@ Event made when a trade offer job fails and won't be retried.
 - `data`
   - `job` - The job that failed
   - `error` - Error message
-  - `response` - Response body associated with the error
+  - `response` - Response body associated with the error. May be null.
 
 ## TF2
 
-The TF2 events are used to react to items being added or removed from the inventory.
+Use these events to know when items are added to or removed from the TF2 backpack of the bot, and when TF2 has a new schema.
 
 ### tf2.gained (bot)
+
+Event made when an item is added to the backpack.
 
 `TF2_GAINED_EVENT`
 
 - `type` - `tf2.gained`
-- `data` - a `TF2Item` object, refer to the type
+- `data` - a `TF2Item` object, see the type in the data library
 
 ### tf2.lost (bot)
+
+Event made when an item is removed from the backpack.
 
 `TF2_LOST_EVENT`
 
 - `type` - `tf2.lost`
-- `data` - a `TF2Item` object, refer to the type
+- `data` - a `TF2Item` object, see the type in the data library
 
 ### tf2.schema (bot)
 
-Event made when the TF2 GC notifies clients of a new schema.
+Event made when TF2 tells the bot which schema version it uses.
 
 `TF2_SCHEMA_EVENT`
 
 - `type` - `tf2.schema`
 - `data`
   - `version` - The version of the current schema
-  - `itemsGameUrl` - The url for the VDF schema
+  - `itemsGameUrl` - The URL to the items game file of the schema
+
+## Prices
+
+### prices.created (item-service)
+
+Event made when a price is saved.
+
+`PRICE_CREATED_EVENT`
+
+- `type` - `prices.created`
+- `data` - a `Price` object, see the type in the data library
+
+### prices.deleted (item-service)
+
+Event made when a price is deleted.
+
+`PRICE_DELETED_EVENT`
+
+- `type` - `prices.deleted`
+- `data` - a `Price` object, see the type in the data library
+
+## Schema
+
+### schema.updated (item-service)
+
+Event made when the item-service has updated its TF2 schema.
+
+`SCHEMA_EVENT`
+
+- `type` - `schema.updated`
+- `data`
+  - `version` - The URL to the items game file
+  - `time` - The time that the item-service started to fetch the schema
+  - `consistent` - `true` if the schema version did not change while the schema was fetched

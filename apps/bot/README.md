@@ -1,54 +1,50 @@
 # bot
 
-The bot allows a Steam account to be controlled using a HTTP API. One bot can control one Steam account.
+The bot controls a Steam account using an HTTP API. One bot can control one Steam account.
+
+Run one bot for each Steam account, and use them together with the [bot-manager](../bot-manager). To connect a bot to the bot-manager, set `BOT_MANAGER_ENABLED` to `true` and set `BOT_MANAGER_URL`.
+
+## Features
+
+- Send, accept, confirm, counter and cancel offers.
+- Load the inventory of any account.
+- Get the TF2 backpack, and craft, use and delete items.
+- Publish events, for example when an offer changes.
+- And more, for example manage friends, chat messages and the Steam profile.
+
+## API
+
+To see the Swagger documentation of the HTTP API, run the application and open `/docs` on its port.
 
 ## Events
 
-Events can either be published to RabbitMQ or Redis and it is configured using environment variables.
-
-If you choose to use Redis for events, then you can choose to either persist the events, or just publish them directly. If you persist events, then all events are saved to a list with the key `BOT_EXCHANGE_NAME` from the `bot-data` library and a message is published to a channel also named after `BOT_EXCHANGE_NAME` to notify you that a new event is added to the list. If you choose to not persist events, then all events are published directly to the channel called `BOT_EXCHANGE_NAME`. An example of how to use this can be seen [here](../../examples/redis-events/). When using Redis for events, the `bot-manager` will not work properly because it does not support Redis events.
+Events are published to RabbitMQ. See the [list of events](../../docs/events.md).
 
 ## Configuration
 
-The bot is configured using environment variables. Below is a list of the environment variables.
+You configure the bot using environment variables. It uses the shared variables for [general](../../docs/configuration.md#general), [RabbitMQ](../../docs/configuration.md#rabbitmq) and [storage](../../docs/configuration.md#storage). It also has these variables:
 
 | Environment variable | Description | Required | Default |
 |---|---|---|---|
-| DEBUG | Enable/disable debugging logging | No | `false` |
+| DEBUG | `true` to also write debug messages to the log | No | `false` |
 | STEAM_USERNAME | Username of the Steam account | Yes |  |
 | STEAM_PASSWORD | Password of the Steam account | Yes |  |
 | STEAM_SHARED_SECRET | Shared secret of the Steam account | Yes |  |
 | STEAM_IDENTITY_SECRET | Identity secret of the Steam account | Yes |  |
-| STEAM_API_KEY | Manually set the Steam API key of the account. See issue [#346](https://github.com/tf2-automatic/tf2-automatic/issues/345) | No |  |
-| STEAM_PROXY_URL | Proxy used for all communications with Steam | No |  |
-| STEAM_DEFAULT_GAME | The game to play when no list of games to has been set | No |  |
-| TF2_ENABLED | Enable/disable TF2 module | No | `true` |
-| TRADE_CANCEL_TIME | Milliseconds a sent offer may be active for before it is canceled. Disabled if no value | No |  |
-| TRADE_PENDING_CANCEL_TIME | Milliseconds a sent offer may be pending for before it is canceled. Disabled if no value | No |  |
-| TRADE_POLL_INTERVAL | Milliseconds between getting the current state of recent trades. Use `-1` to disable | No | 30 seconds |
-| TRADE_POLL_FULL_UPDATE_INTERVAL | Milliseconds between getting the current state of all trades. Disabled if no value | No | 2 minutes |
-| TRADE_POLL_DATA_FORGET_TIME | Milliseconds a trade has not seen during a full poll before removing it from the polldata | No | 14 days |
-| EVENTS_TYPE | How events should be published, can only be "rabbitmq" right now | Yes |  |
-| RABBITMQ_HOST | Address of the RabbitMQ server | If "rabbitmq" events type |  |
-| RABBITMQ_PORT | Port of the RabbitMQ server | If "rabbitmq" events type |  |
-| RABBITMQ_USERNAME | Username to authenticate with the RabbitMQ server | If "rabbitmq" events type |  |
-| RABBITMQ_PASSWORD | Password to authenticate with the RabbitMQ server | If "rabbitmq" events type |  |
-| RABBITMQ_VHOST | Virtual host to use with the Rabbitmq server | If "rabbitmq" events type |  |
-| REDIS_HOST | Address of the Redis server | If "redis" events type |  |
-| REDIS_PORT | Port of the Redis server | If "redis" events type |  |
-| REDIS_PASSWORD | Password to authenticate with the Redis server | If "redis" events type |  |
-| REDIS_DB | Database to use with the Redis server | No |  |
-| REDIS_KEY_PREFIX | A prefix for all keys saved in Redis | No |  |
-| STORAGE_TYPE | Type of storage the bot will use (local or s3) | Yes |  |
-| STORAGE_LOCAL_PATH | Path to storage directory | If "local" storage type |  |
-| STORAGE_S3_ENDPOINT | Endpoint of the S3 service | If "s3" storage type |  |
-| STORAGE_S3_PORT | Port of the S3 service | If "s3" storage type |  |
-| STORAGE_S3_PATH | Path to storage directory inside S3 bucket | If "s3" storage type |  |
-| STORAGE_S3_BUCKET | Name of the S3 bucket | If "s3" storage type |  |
-| STORAGE_ACCESS_KEY_ID | Access key used to authenticate with S3 service | If "s3" storage type |  |
-| STORAGE_SECRET_ACCESS_KEY | Secret key used to authenticate with S3 service | If "s3" storage type |  |
-| BOT_MANAGER_ENABLED | If the bot should register itself with a bot-manager | No | `false` |
-| BOT_MANAGER_URL | URL of the bot-manager | No |  |
-| BOT_MANAGER_HEARTBEAT_INTERVAL | Milliseconds between heartbeats sent to the bot-manager | No | 1 minute |
-| HOST | Manually set host of the bot in bot-manager heartbeats | No |  |
-| CACHE_RECENT_THRESHOLD | Maximum age in milliseconds of a cached resource for it to be used without refetching | No | 5000 |
+| STEAM_API_KEY | Steam API key. The item-service uses it to get the TF2 schema. Use the key of the bot account, although the bot does not check which account the key belongs to. You can create one at https://steamcommunity.com/dev/apikey | Yes |  |
+| STEAM_PROXY_URL | Proxy for all communication with Steam. Must be an `http://` URL | No |  |
+| STEAM_DEFAULT_GAME | App id of the game to play if you did not set a list of games using the API | No |  |
+| WEB_SESSION_REFRESH_INTERVAL | Milliseconds between checks of the Steam web session. The minimum is 60000 | No | 10 minutes |
+| TF2_ENABLED | `false` to not connect to TF2 | No | `true` |
+| TRADE_CANCEL_TIME | Milliseconds after which a sent offer is canceled if it is still active. If it is not set, offers are not canceled | No |  |
+| TRADE_PENDING_CANCEL_TIME | Milliseconds after which a sent offer is canceled if it still needs a mobile confirmation. If it is not set, offers are not canceled | No |  |
+| TRADE_POLL_INTERVAL | Milliseconds between requests to Steam for the state of recent offers. Use `-1` to disable | No | 30 seconds |
+| TRADE_POLL_FULL_UPDATE_INTERVAL | Milliseconds between requests to Steam for the state of all offers | No | 2 minutes |
+| TRADE_POLL_DATA_FORGET_TIME | Milliseconds before a completed offer that Steam no longer returns is removed from the poll data | No | 14 days |
+| BOT_MANAGER_ENABLED | `true` to send heartbeats to the bot-manager | No | `false` |
+| BOT_MANAGER_URL | URL of the bot-manager | If `BOT_MANAGER_ENABLED` is `true` |  |
+| BOT_MANAGER_HEARTBEAT_INTERVAL | Milliseconds between heartbeats sent to the bot-manager. The minimum is 1000 and the maximum is 60000 | No | 20 seconds |
+| RATE_LIMIT_GROUP | Name of the [rate limit group](../../docs/design.md#rate-limit-groups) of the bot. If your bots use different IP addresses, set a different name for each IP address | No | All bots without a name are in the same group |
+| HOST | Host that the bot-manager uses to connect to the bot. If it is not set, the bot uses its own IP address | No |  |
+| IP_ADDRESS | Deprecated, use `HOST` instead | No |  |
+| CACHE_RECENT_THRESHOLD | Maximum age in milliseconds of a cached offer. If it is older, the bot gets the offer from Steam again | No | 5000 |

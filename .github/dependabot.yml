@@ -28,3 +28,22 @@ updates:
     commit-message:
       prefix: chore
       include: scope
+  - package-ecosystem: docker-compose
+    target-branch: main
+    directories:
+      - /
+      - /apps/bot
+      - /examples/*
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      # One PR per image across all directories, instead of one per directory
+      images:
+        patterns:
+          - '*'
+        group-by: dependency-name
+    commit-message:
+      prefix: chore
+      include: scope
