@@ -186,7 +186,9 @@ describe('CurrentListingsService', () => {
 
     const prefix = 'tf2-automatic:bptf-manager:data:';
     const start = 1000;
-    const tempKey = 'listings:current:' + steamid.getSteamID64() + ':' + start;
+    const steamid64 = steamid.getSteamID64();
+    const currentKey = prefix + 'listings:current:' + steamid64;
+    const tempKey = 'listings:current:' + steamid64 + ':' + start;
 
     const job = {
       name: 'active',
@@ -200,13 +202,14 @@ describe('CurrentListingsService', () => {
       const service = new CurrentListingsService(
         { getOrThrow: () => redis } as unknown as RedisService,
         {} as HttpService,
-        { emitAsync: jest.fn() } as unknown as EventEmitter2,
+        { emit: jest.fn(), emitAsync: jest.fn() } as unknown as EventEmitter2,
         { saveLimits: jest.fn() } as unknown as ListingLimitsService,
         {} as never,
       );
 
       const internals = service as unknown as {
         producer: { add: jest.Mock };
+        _deleteArchivedListings: () => Promise<unknown>;
         saveTempListings: (
           steamid: SteamID,
           listings: Record<string, Buffer>,
@@ -242,10 +245,101 @@ describe('CurrentListingsService', () => {
       expect(Array.from(current?.keys() ?? []).sort()).toEqual(['L1', 'L3']);
     });
 
+    it('does not overwrite a newer update with a late page', async () => {
+      const { service, internals, hashes } = await startRefresh();
+
+      const updated = { ...listing('L1'), currencies: { keys: 2 } };
+      await internals.saveTempListings(steamid, { L1: pack(updated) });
+
+      // The page was fetched before the update
+      await service.handleListingsResponse(job, {
+        results: [listing('L1'), listing('L2')],
+        cursor: { skip: 0, limit: 100, total: 2 },
+      } as never);
+
+      await service.handleListingsFetched(steamid, start);
+
+      const current = hashes.get(currentKey);
+      expect(unpack(current?.get('L1') as Buffer)).toEqual(updated);
+      expect(current?.has('L2')).toBe(true);
+    });
+
+    it('only saves a page to the refresh that fetched it', async () => {
+      const { service, hashes } = await startRefresh();
+
+      const now = jest.spyOn(Date, 'now').mockReturnValue(start + 1);
+      await service.refreshListings(steamid);
+      now.mockRestore();
+
+      await service.handleListingsResponse(job, {
+        results: [listing('L1')],
+        cursor: { skip: 0, limit: 100, total: 1 },
+      } as never);
+
+      const other = 'listings:current:' + steamid64 + ':' + (start + 1);
+      expect(hashes.get(prefix + tempKey)?.has('L1')).toBe(true);
+      expect(hashes.get(prefix + other)?.has('L1')).toBe(false);
+    });
+
+    it('does not replace a newer refresh with an older one', async () => {
+      const { service, hashes } = await startRefresh();
+
+      const now = jest.spyOn(Date, 'now').mockReturnValue(start + 1);
+      await service.refreshListings(steamid);
+      now.mockRestore();
+
+      const newer = { name: 'active', data: { steamid64, start: start + 1 } };
+      const page = (id: string) =>
+        ({
+          results: [listing(id)],
+          cursor: { skip: 0, limit: 100, total: 1 },
+        }) as never;
+
+      await service.handleListingsResponse(job, page('L1'));
+      await service.handleListingsResponse(newer as never, page('L2'));
+
+      await service.handleListingsFetched(steamid, start + 1);
+      await service.handleListingsFetched(steamid, start);
+
+      expect(Array.from(hashes.get(currentKey)?.keys() ?? [])).toEqual(['L2']);
+    });
+
+    it('keeps current listings when a late write recreated the temp key', async () => {
+      const { service, hashes } = await startRefresh();
+
+      hashes.set(currentKey, new Map([['L1', pack(listing('L1'))]]));
+      hashes.set(prefix + tempKey, new Map([['L2', pack(listing('L2'))]]));
+
+      await service.handleListingsFetched(steamid, start);
+
+      expect(Array.from(hashes.get(currentKey)?.keys() ?? [])).toEqual(['L1']);
+    });
+
+    it('does not re-add archived listings deleted while refreshing', async () => {
+      const { service, internals, hashes } = await startRefresh();
+
+      const page = {
+        results: [listing('L1'), listing('L2'), listing('L3')],
+        cursor: { skip: 0, limit: 100, total: 3 },
+      } as never;
+      const token = { steamid64, value: 'token' };
+      jest
+        .spyOn(internals, '_deleteArchivedListings')
+        .mockResolvedValue({ deleted: 1 });
+
+      // Deleted before and after the page
+      await service.deleteArchivedListings(token, ['L1']);
+      await service.handleListingsResponse(job, page);
+      await service.deleteArchivedListings(token, ['L2']);
+
+      await service.handleListingsFetched(steamid, start);
+
+      expect(Array.from(hashes.get(currentKey)?.keys() ?? [])).toEqual(['L3']);
+    });
+
     it('keeps current listings when the temp key expired', async () => {
       const { service, internals, hashes } = await startRefresh();
 
-      const currentKey = prefix + 'listings:current:' + steamid.getSteamID64();
       hashes.set(currentKey, new Map([['L1', pack(listing('L1'))]]));
 
       // The temp key expired but is still tracked

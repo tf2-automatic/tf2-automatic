@@ -275,6 +275,8 @@ export class CurrentListingsService implements OnModuleDestroy {
       `Deleted ${result.deleted} archived listing(s) in ${Date.now() - start}ms`,
     );
 
+    await this.deleteTempListings(steamid, ids);
+
     // Delete current listings in database
     await this.redis.hdel(this.getCurrentKey(steamid), ...ids);
 
@@ -632,18 +634,24 @@ export class CurrentListingsService implements OnModuleDestroy {
 
     const tempKey = this.getTempCurrentKey(steamid, job.data.start);
 
-    // backpack.tf can still return listings that were just deleted
-    const deleted = new Set(
-      await this.redis.smembers(this.getTempDeletedKey(steamid)),
-    );
-    const results = response.results.filter((l) => !deleted.has(l.id));
+    // The page can be older than listings that were just saved or deleted
+    const [exists, saved, deleted] = await Promise.all([
+      this.redis.exists(tempKey),
+      this.redis.smembers(this.getTempSavedKey(tempKey)),
+      this.redis.smembers(this.getTempDeletedKey(steamid)),
+    ]);
+    const skip = new Set([...saved, ...deleted]);
+    const results = response.results.filter((l) => !skip.has(l.id));
 
-    // Adds the listings to the temp key tracked when the refresh started
-    await this.saveTempListings(steamid, this.mapListings(results));
+    const transaction = this.redis.multi();
+
+    // shortcut: not atomic with the read above, use a script if listings still get overwritten
+    if (exists && results.length > 0) {
+      transaction.hmset(tempKey, this.mapListings(results));
+    }
 
     // Keep the temp key alive while pages are still being fetched
-    await this.redis
-      .multi()
+    await transaction
       .expire(tempKey, TEMP_TTL)
       .expire(this.getTempKeysKey(steamid), TEMP_TTL)
       .exec();
@@ -661,10 +669,10 @@ export class CurrentListingsService implements OnModuleDestroy {
   async handleListingsFetched(steamid: SteamID, time: number): Promise<void> {
     const tempKey = this.getTempCurrentKey(steamid, time);
 
-    // The temp key exists from the start, so a missing one expired or was removed by delete all
-    const exists = await this.redis.exists(tempKey);
+    // Only a new refresh writes the placeholder, so a removed key that a late write recreated lacks it
+    const placeholder = await this.redis.hget(tempKey, TEMP_PLACEHOLDER);
 
-    if (!exists) {
+    if (placeholder === null) {
       this.logger.warn(
         'Temp listings of refresh ' +
           time +
@@ -675,9 +683,16 @@ export class CurrentListingsService implements OnModuleDestroy {
       return;
     }
 
+    // An older refresh that is still running must not replace this one
+    const older = (await this.getTempKeys(steamid)).filter(
+      (key) => Number(key.split(':').pop()) < time,
+    );
+
+    const transaction = this.redis.multi();
+    older.forEach((key) => transaction.del(key));
+
     // Copy the temp key to the current key and remove expiration
-    await this.redis
-      .multi()
+    await transaction
       .copy(tempKey, this.getCurrentKey(steamid), 'REPLACE')
       .persist(this.getCurrentKey(steamid))
       .hdel(this.getCurrentKey(steamid), TEMP_PLACEHOLDER)
@@ -688,6 +703,7 @@ export class CurrentListingsService implements OnModuleDestroy {
     await this.eventEmitter.emitAsync('current-listings.refreshed', steamid);
   }
 
+  // Saves listings that are newer than the pages of running refreshes
   private async saveTempListings(
     steamid: SteamID,
     listings: Record<string, Buffer>,
@@ -702,7 +718,10 @@ export class CurrentListingsService implements OnModuleDestroy {
 
     // Add listings to all temp keys for this steamid
     keys.forEach((key) => {
-      transaction.hmset(key, listings);
+      transaction
+        .hmset(key, listings)
+        .sadd(this.getTempSavedKey(key), ...Object.keys(listings))
+        .expire(this.getTempSavedKey(key), TEMP_TTL);
     });
 
     // Recreated listings are no longer deleted
@@ -933,6 +952,10 @@ export class CurrentListingsService implements OnModuleDestroy {
 
   private getTempKeysKey(steamid: SteamID): string {
     return `listings:temp:${steamid.getSteamID64()}`;
+  }
+
+  private getTempSavedKey(tempKey: string): string {
+    return tempKey + ':saved';
   }
 
   private getTempDeletedKey(steamid: SteamID): string {
