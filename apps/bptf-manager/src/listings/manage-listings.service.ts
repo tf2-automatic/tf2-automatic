@@ -57,17 +57,6 @@ export class ManageListingsService {
     >,
   ) {}
 
-  /*
-  We cannot do this because it results in a concurrency issue where the listings
-  are refreshed while listings are being created, resulting in the listings
-  being removed because they are not associated with a desired listing yet.
-
-  @OnEvent('agents.registering')
-  private async agentsRegistering(steamid: SteamID): Promise<void> {
-    await this.createJob(steamid, ManageJobType.Plan);
-  }
-  */
-
   @OnEvent('agents.unregistering')
   private async agentsUnregistering(steamid: SteamID): Promise<void> {
     await this.createJob(steamid, ManageJobType.DeleteAll);
@@ -332,6 +321,7 @@ export class ManageListingsService {
     return (await this.redis.exists(key)) === 1;
   }
 
+  // Do not plan when an agent registers, or the refresh can remove listings that are still being created
   @OnEvent('current-listings.refreshed', {
     suppressErrors: false,
   })

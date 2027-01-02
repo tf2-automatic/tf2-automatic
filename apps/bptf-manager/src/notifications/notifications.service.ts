@@ -6,7 +6,7 @@ import { Redis } from 'ioredis';
 import { firstValueFrom } from 'rxjs';
 import { GetNotificationsResponse } from './interfaces/notifications';
 import SteamID from 'steamid';
-import { EventEmitter2, OnEvent } from '@nestjs/event-emitter';
+import { OnEvent } from '@nestjs/event-emitter';
 import { InjectQueue } from '@nestjs/bullmq';
 import { FlowProducer, Job, Queue } from 'bullmq';
 import { JobData } from './interfaces/queue';
@@ -27,7 +27,6 @@ export class NotificationsService implements OnModuleDestroy {
     private readonly httpService: HttpService,
     @InjectQueue('notifications')
     private readonly queue: Queue<JobData>,
-    private readonly eventEmitter: EventEmitter2,
   ) {}
 
   async getNotifications(steamid: SteamID): Promise<Notification[]> {
@@ -118,8 +117,6 @@ export class NotificationsService implements OnModuleDestroy {
     }
 
     await transaction.exec();
-
-    await this.eventEmitter.emitAsync('notifications.refreshed', steamid);
   }
 
   private mapNotifications(

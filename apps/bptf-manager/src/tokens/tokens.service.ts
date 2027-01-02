@@ -72,27 +72,6 @@ export class TokensService {
     return keys.map((key) => key.split(':').pop() as string);
   }
 
-  async getTokens(): Promise<Token[]> {
-    const steamid64s = await this.getSteamIDs();
-
-    if (!steamid64s.length) {
-      return [];
-    }
-
-    const tokens = await this.redis.mget(
-      steamid64s.map((steamid64) => this.getKey(steamid64)),
-    );
-
-    return steamid64s
-      .map((steamid64, index) => {
-        return {
-          steamid64,
-          value: tokens[index],
-        };
-      })
-      .filter((element): element is Token => element.value !== null);
-  }
-
   private getKey(steamid64: string) {
     return 'tokens:' + steamid64;
   }

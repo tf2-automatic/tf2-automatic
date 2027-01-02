@@ -522,21 +522,6 @@ export class InventoriesService
     return parsed;
   }
 
-  /* private chainableSaveItems(
-    steamid64: string,
-    items: InventoryItem[],
-    chainable?: ChainableCommander,
-  ): ChainableCommander {
-    if (!chainable) {
-      chainable = this.redis.multi();
-    }
-
-    return chainable.hmset(
-      'inventory:' + steamid64,
-      ...items.flatMap((item) => [item.assetid, pack(item)]),
-    );
-  } */
-
   async saveInventory(
     steamid: SteamID,
     result: InventoryResult,

@@ -68,7 +68,6 @@
     "jest-environment-node": "30.5.2",
     "jsonc-eslint-parser": "^3.3.0",
     "nx": "24.2.1",
-    "patch-package": "^8.0.1",
     "prettier": "^3.9.6",
     "semantic-release": "^25.0.9",
     "ts-jest": "29.4.12",

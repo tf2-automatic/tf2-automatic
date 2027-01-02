@@ -284,7 +284,6 @@ export class PricesService implements OnApplicationBootstrap {
     }
     if (price.asset) {
       multi.sadd(PricesKeys.ASSET_INDEX + ':' + price.asset.owner, price.id);
-      multi.sadd(PricesKeys.ASSET_INDEX, price.id);
     }
 
     this.relayService.publishEvent(
@@ -348,7 +347,6 @@ export class PricesService implements OnApplicationBootstrap {
         PricesKeys.ASSET_INDEX + ':' + current.asset.owner,
         current.id,
       );
-      multi.srem(PricesKeys.ASSET_INDEX, current.id);
     }
 
     multi.hdel(PricesKeys.PRICES, current.id);
@@ -608,19 +606,16 @@ export class PricesService implements OnApplicationBootstrap {
 
           const save: Price = {
             id: price.id,
-            item: price.item ?? null,
+            item: price.item,
             name: price.name,
             asset: price.asset,
             buy: price.buy,
             sell: price.sell,
             min: price.min,
             max: price.max,
-            createdAt: now,
+            createdAt: price.createdAt,
             updatedAt: now,
           };
-
-          save.createdAt = price.createdAt;
-          save.item = price.item;
 
           this.savePriceMulti(multi, save, price);
         }
