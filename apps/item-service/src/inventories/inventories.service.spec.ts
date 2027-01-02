@@ -116,30 +116,35 @@ describe('InventoriesService', () => {
     const inventory = { appid: 440, contextid: '2' };
 
     let job: { data: object; [key: string]: unknown } | undefined;
+    let activeId: string | undefined;
+    let add: jest.Mock;
     let handlers: Record<string, (event: object) => Promise<void>>;
     let service: InventoriesService;
 
     beforeEach(async () => {
       job = undefined;
+      activeId = undefined;
       handlers = {};
 
+      add = jest.fn(async (id: string, data: object) => {
+        const added = {
+          id,
+          data,
+          timestamp: Date.now(),
+          delay: 0,
+          getState: async () => (id === activeId ? 'active' : 'waiting'),
+          updateData: async (updated: object) => {
+            added.data = updated;
+          },
+          changeDelay: async () => undefined,
+        };
+        job = added;
+        return added;
+      });
       const queue = {
         opts: {},
-        getJob: async () => job,
-        add: async (_: string, data: object) => {
-          const added = {
-            data,
-            timestamp: Date.now(),
-            delay: 0,
-            getState: async () => 'waiting',
-            updateData: async (updated: object) => {
-              added.data = updated;
-            },
-            changeDelay: async () => undefined,
-          };
-          job = added;
-          return added;
-        },
+        getJob: async (id: string) => (job?.id === id ? job : undefined),
+        add,
       };
 
       service = new InventoriesService(
@@ -199,6 +204,23 @@ describe('InventoriesService', () => {
       // The waiting job must still load from Steam
       await changed();
       expect(data()).toMatchObject({ options: { useCache: false } });
+    });
+
+    it.each([
+      ['a bot gets a TF2 item', () => gained()],
+      ['the inventory changed', () => changed()],
+      ['the inventory was loaded', () => loaded()],
+    ])('loads again after an active job if %s', async (_, send) => {
+      await service.addJob(steamid);
+      activeId = job?.id as string;
+
+      // A user gets the active job
+      await service.addJob(steamid);
+      expect(add).toHaveBeenCalledTimes(1);
+
+      await send();
+      expect(add).toHaveBeenCalledTimes(2);
+      expect(job?.id).not.toBe(activeId);
     });
 
     it('is not used if a user asks while a cached load is waiting', async () => {

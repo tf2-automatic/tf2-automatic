@@ -54,4 +54,6 @@ export interface EnqueueOptions {
   delay?: number;
   // Milliseconds in which a job with the same ID is not added again, also if it is done
   deduplicationTtl?: number;
+  // Add a follow-up job if the job is active, because it may have read old data
+  followUpIfActive?: boolean;
 }

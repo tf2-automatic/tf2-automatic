@@ -73,6 +73,39 @@ describe('QueueManager.addJob with an existing job', () => {
     expect(queue.add).not.toHaveBeenCalled();
   });
 
+  it('adds one follow-up for an active job if asked to', async () => {
+    const { manager, queue, existing } = setup('active');
+    const jobs: Record<string, unknown> = { job: existing };
+    queue.getJob.mockImplementation((async (id: string) => jobs[id]) as never);
+
+    const followUp = { ...setup('waiting').existing, id: 'job_next' };
+    queue.add.mockImplementation(async () => {
+      jobs['job_next'] = followUp;
+      return followUp;
+    });
+
+    for (const value of [2, 3]) {
+      const job = await manager.addJob(
+        'job',
+        'load',
+        { value },
+        { followUpIfActive: true },
+      );
+      expect(job).toBe(followUp);
+    }
+
+    expect(existing.updateData).not.toHaveBeenCalled();
+    expect(queue.add).toHaveBeenCalledTimes(1);
+    expect(queue.add).toHaveBeenCalledWith(
+      'job_next',
+      expect.objectContaining({ options: { value: 2 } }),
+      expect.objectContaining({ jobId: 'job_next' }),
+    );
+    expect(followUp.updateData).toHaveBeenCalledWith(
+      expect.objectContaining({ options: { value: 3 } }),
+    );
+  });
+
   it('adds the job when it was removed in the meantime', async () => {
     const { manager, queue, existing } = setup('unknown');
 

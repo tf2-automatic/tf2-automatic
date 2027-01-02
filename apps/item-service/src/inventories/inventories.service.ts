@@ -212,6 +212,7 @@ export class InventoriesService
       steamid,
       { delay: shouldDelay ? INVENTORY_TF2_LOAD_DELAY : undefined },
       useCache,
+      true,
     );
   }
 
@@ -222,13 +223,19 @@ export class InventoriesService
       return;
     }
 
-    await this.addJob(steamid, { delay: INVENTORY_TF2_LOAD_DELAY });
+    await this.addJob(
+      steamid,
+      { delay: INVENTORY_TF2_LOAD_DELAY },
+      false,
+      true,
+    );
   }
 
   async addJob(
     steamid: SteamID,
     dto?: EnqueueInventoryDto,
     useCache = false,
+    followUpIfActive = false,
   ): Promise<CustomJob<InventoryJobData>> {
     return this.queueManager.addJob(
       this.getJobId(steamid),
@@ -238,7 +245,7 @@ export class InventoriesService
         ttl: dto?.ttl,
         useCache,
       },
-      dto,
+      { ...dto, followUpIfActive },
     );
   }
 

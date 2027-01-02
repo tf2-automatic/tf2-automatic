@@ -58,6 +58,11 @@ export class QueueManager<
     const existing = await this.getJobById(id);
     const state = await existing?.getState();
     if (existing && state !== 'unknown') {
+      if (state === 'active' && options?.followUpIfActive) {
+        // The follow-up can be active too, and then it gets its own follow-up
+        return this.addJob(`${id}_next`, type, params, options);
+      }
+
       // Don't modify a job a worker is processing
       if (state !== 'active') {
         const removed = await existing.updateData(data).then(
