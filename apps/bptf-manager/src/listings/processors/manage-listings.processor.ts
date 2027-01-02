@@ -91,24 +91,14 @@ export class ManageListingsProcessor extends AccountWorkerHost<
 
     const token = await this.tokensService.getToken(steamid);
 
-    const key = steamid.getSteamID64();
-
     return this.rateLimitsService.scheduleOrDelay(
       job,
       lockToken,
       'listingsBatch',
-      key,
+      steamid.getSteamID64(),
       async () => {
         // Create listings
-        await this.manageListingsService
-          .createListings(token, hashes)
-          .catch((err) => {
-            return this.rateLimitsService.handleError(
-              'listingsBatch',
-              key,
-              err,
-            );
-          });
+        await this.manageListingsService.createListings(token, hashes);
 
         return hashes.length === this.createBatchSize;
       },
@@ -138,24 +128,14 @@ export class ManageListingsProcessor extends AccountWorkerHost<
 
     const token = await this.tokensService.getToken(steamid);
 
-    const key = steamid.getSteamID64();
-
     return this.rateLimitsService.scheduleOrDelay(
       job,
       lockToken,
       'listingsBatch',
-      key,
+      steamid.getSteamID64(),
       async () => {
         // Create listings
-        await this.manageListingsService
-          .updateListings(token, hashes)
-          .catch((err) => {
-            return this.rateLimitsService.handleError(
-              'listingsBatch',
-              key,
-              err,
-            );
-          });
+        await this.manageListingsService.updateListings(token, hashes);
 
         return hashes.length === this.createBatchSize;
       },
@@ -179,23 +159,13 @@ export class ManageListingsProcessor extends AccountWorkerHost<
 
     const token = await this.tokensService.getToken(steamid);
 
-    const key = steamid.getSteamID64();
-
     return this.rateLimitsService.scheduleOrDelay(
       job,
       lockToken,
       'listingsBatch',
-      key,
+      steamid.getSteamID64(),
       async () => {
-        await this.manageListingsService
-          .deleteListings(token, ids)
-          .catch((err) => {
-            return this.rateLimitsService.handleError(
-              'listingsBatch',
-              key,
-              err,
-            );
-          });
+        await this.manageListingsService.deleteListings(token, ids);
 
         return ids.length === this.deleteBatchSize;
       },
@@ -219,19 +189,13 @@ export class ManageListingsProcessor extends AccountWorkerHost<
 
     const token = await this.tokensService.getToken(steamid);
 
-    const key = steamid.getSteamID64();
-
     return this.rateLimitsService.scheduleOrDelay(
       job,
       lockToken,
       'archiveBatch',
-      key,
+      steamid.getSteamID64(),
       async () => {
-        await this.manageListingsService
-          .deleteArchivedListings(token, ids)
-          .catch((err) => {
-            return this.rateLimitsService.handleError('archiveBatch', key, err);
-          });
+        await this.manageListingsService.deleteArchivedListings(token, ids);
 
         return ids.length === this.deleteArchivedBatchSize;
       },

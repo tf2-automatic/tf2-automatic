@@ -51,23 +51,21 @@ export class NotificationsProcessor extends AccountWorkerHost {
       .getToken(steamid)
       .catch(failWithoutToken);
 
-    const key = steamid.getSteamID64();
-
     let start = 0;
 
     const response = await this.rateLimitsService.scheduleOrDelay(
       job,
       lockToken,
       'notificationsGet',
-      key,
+      steamid.getSteamID64(),
       () => {
         start = Date.now();
 
-        return this.notificationsService
-          .fetchNotifications(token, job.data.skip, job.data.limit)
-          .catch((err) =>
-            this.rateLimitsService.handleError('notificationsGet', key, err),
-          );
+        return this.notificationsService.fetchNotifications(
+          token,
+          job.data.skip,
+          job.data.limit,
+        );
       },
     );
 

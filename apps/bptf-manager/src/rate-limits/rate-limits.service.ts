@@ -201,19 +201,22 @@ export class RateLimitsService implements OnModuleInit, OnModuleDestroy {
     }
 
     // Frees the slot if this process dies mid request, longer than the 60s request timeouts
-    return limiter.schedule({ expiration: JOB_EXPIRATION }, task);
+    return limiter.schedule({ expiration: JOB_EXPIRATION }, () =>
+      task().catch((err) => this.handleError(endpoint, key, err)),
+    );
   }
 
   private getRateLimitedKey(endpoint: LimitedEndpoint, key: string): string {
     return `ratelimited:${endpoint}:${key}`;
   }
 
-  async handleError(
-    endpoint: RateLimitedEndpoint,
+  private async handleError(
+    endpoint: LimitedEndpoint,
     key: string,
     err: Error | AxiosError,
   ): Promise<never> {
-    if (!isAxiosError(err)) {
+    // deleteAll has no configured window, its limiter always waits a minute
+    if (endpoint === 'deleteAll' || !isAxiosError(err)) {
       throw err;
     }
 
