@@ -1,7 +1,7 @@
 import Bottleneck from 'bottleneck';
 import { AxiosError } from 'axios';
 import { DelayedError } from 'bullmq';
-import { RateLimitsService } from './rate-limits.service';
+import { LimitedEndpoint, RateLimitsService } from './rate-limits.service';
 
 const mockLimiter = {
   updateSettings: jest.fn(),
@@ -28,6 +28,8 @@ jest.mock('bottleneck', () => ({
 describe('RateLimitsService', () => {
   const Group = Bottleneck.Group as unknown as jest.Mock;
 
+  beforeEach(() => jest.clearAllMocks());
+
   function createService(storedHash: string | null) {
     const redis = {
       get: jest.fn().mockResolvedValue(storedHash),
@@ -52,6 +54,18 @@ describe('RateLimitsService', () => {
     );
 
     return { service, redis };
+  }
+
+  // Runs a task that fails with the error
+  function fail(
+    service: RateLimitsService,
+    endpoint: LimitedEndpoint,
+    err: Error,
+  ) {
+    mockLimiter.check.mockResolvedValue(true);
+    return service.scheduleOrDelay({} as never, 'lock', endpoint, '123', () =>
+      Promise.reject(err),
+    );
   }
 
   const clearedGroups = () =>
@@ -109,9 +123,7 @@ describe('RateLimitsService', () => {
       },
     } as never;
 
-    await expect(service.handleError('listingsGet', '123', err)).rejects.toBe(
-      err,
-    );
+    await expect(fail(service, 'listingsGet', err)).rejects.toBe(err);
 
     expect(mockLimiter.updateSettings).toHaveBeenCalledWith({ minTime: 3000 });
     expect(redis.set).toHaveBeenCalledWith(
@@ -131,9 +143,7 @@ describe('RateLimitsService', () => {
       data: { message: 'Too many requests. Try again in 12 seconds.' },
     } as never;
 
-    await expect(service.handleError('listingsBatch', '123', err)).rejects.toBe(
-      err,
-    );
+    await expect(fail(service, 'listingsBatch', err)).rejects.toBe(err);
     expect(redis.set).toHaveBeenLastCalledWith(
       'ratelimited:listingsBatch:123',
       1,
@@ -142,15 +152,27 @@ describe('RateLimitsService', () => {
     );
 
     err.response = { status: 429, data: {} } as never;
-    await expect(service.handleError('listingsBatch', '123', err)).rejects.toBe(
-      err,
-    );
+    await expect(fail(service, 'listingsBatch', err)).rejects.toBe(err);
     expect(redis.set).toHaveBeenLastCalledWith(
       'ratelimited:listingsBatch:123',
       1,
       'PX',
       60000,
     );
+  });
+
+  it('does not change the limiter of deleteAll after a 429', async () => {
+    const { service, redis } = createService(null);
+
+    const err = new AxiosError('Request failed with status code 429');
+    err.response = {
+      status: 429,
+      data: { maxWindowRequests: 20, windowSeconds: 60 },
+    } as never;
+
+    await expect(fail(service, 'deleteAll', err)).rejects.toBe(err);
+    expect(mockLimiter.updateSettings).not.toHaveBeenCalled();
+    expect(redis.set).not.toHaveBeenCalled();
   });
 
   it('delays the job instead of waiting when the limiter is busy', async () => {
@@ -179,7 +201,7 @@ describe('RateLimitsService', () => {
     // With an expiration, so a slot held by a dead process frees itself
     expect(mockLimiter.schedule).toHaveBeenCalledWith(
       { expiration: 120000 },
-      task,
+      expect.any(Function),
     );
 
     jest.restoreAllMocks();

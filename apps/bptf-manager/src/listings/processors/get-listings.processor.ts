@@ -80,21 +80,17 @@ export class GetListingsProcessor extends AccountWorkerHost {
       return;
     }
 
-    const key = steamid.getSteamID64();
-
     let start = 0;
 
     const response = await this.rateLimitsService.scheduleOrDelay(
       job,
       lockToken,
       endpoint,
-      key,
+      steamid.getSteamID64(),
       () => {
         start = Date.now();
 
-        return fetch().catch((err) =>
-          this.rateLimitsService.handleError(endpoint, key, err),
-        );
+        return fetch();
       },
     );
 
