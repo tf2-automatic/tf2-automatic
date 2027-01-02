@@ -21,6 +21,7 @@
     "@eslint/eslintrc": "^3.3.6",
     "@eslint/js": "~10.0.1",
     "@jest/globals": "^30.4.1",
+    "@nestjs/schematics": "^12.1.0",
     "@nestjs/testing": "^12.7.6",
     "@nx/devkit": "24.2.1",
     "@nx/eslint": "24.2.1",
