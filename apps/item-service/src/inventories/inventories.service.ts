@@ -433,17 +433,20 @@ export class InventoriesService
   async fetchInventory(
     steamid: SteamID,
     extract?: (keyof Item)[],
+    useCache = true,
     ttl = INVENTORY_EXPIRE_TIME,
   ): Promise<InventoryResponse> {
-    try {
-      const inventory = await this.getInventoryFromCacheAndExtractAttributes(
-        steamid,
-        extract,
-      );
-      return inventory;
-    } catch (err) {
-      if (!(err instanceof NotFoundException)) {
-        throw err;
+    if (useCache) {
+      try {
+        const inventory = await this.getInventoryFromCacheAndExtractAttributes(
+          steamid,
+          extract,
+        );
+        return inventory;
+      } catch (err) {
+        if (!(err instanceof NotFoundException)) {
+          throw err;
+        }
       }
     }
 

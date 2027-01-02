@@ -51,7 +51,13 @@ export class TokensService {
 
     const steamid64 = steamid64s[Math.floor(Math.random() * steamid64s.length)];
 
-    return this.getToken(new SteamID(steamid64));
+    const token = await this.getToken(new SteamID(steamid64));
+
+    if (!token) {
+      return this.getRandomToken();
+    }
+
+    return token;
   }
 
   async getSteamIDs(): Promise<string[]> {
