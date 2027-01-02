@@ -62,7 +62,7 @@ Steam limits how many requests you can send, so the applications cache the data 
 
 - The bot-manager caches inventories. You can set how long (`ttl`) when you load an inventory, or skip the cache when you fetch one. The cached inventory is updated when items are traded. See [how cached inventories are updated](features.md#how-cached-inventories-are-updated).
 - The bot-manager caches escrow durations (how many days Steam holds a trade).
-- The item-service saves parsed inventories, and updates them when the bot-manager publishes that an inventory was loaded or changed. It then uses the TF2 backpack for bots and the cache of the bot-manager for other accounts, so it usually does not load the inventory from Steam again.
+- The item-service saves parsed inventories, and updates them when the bot-manager publishes that an inventory was loaded or changed. It then uses the TF2 backpack for bots and the cache of the bot-manager for other accounts, so it usually does not load the inventory from Steam again. When you fetch an inventory from the item-service, you can also set `ttl` or skip the cache.
 
 ## Heartbeats
 

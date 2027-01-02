@@ -4,6 +4,7 @@ import { PRIORITY_LIMIT } from 'bullmq';
 import { Transform, Type } from 'class-transformer';
 import {
   IsArray,
+  IsBoolean,
   IsInt,
   IsOptional,
   IsPositive,
@@ -114,6 +115,33 @@ export class GetInventoryDto implements GetInventory {
     return value;
   })
   extract: (keyof Item)[] = [];
+}
+
+export class FetchInventoryDto extends GetInventoryDto {
+  @ApiProperty({
+    description: 'Get inventory from cache if available. Default is true.',
+    example: true,
+    required: false,
+  })
+  @IsOptional()
+  @IsBoolean()
+  @Transform(({ value }) =>
+    value === 'true' ? true : value === 'false' ? false : value,
+  )
+  useCache?: boolean;
+
+  @ApiProperty({
+    description:
+      'The time that the inventory will be cached for in seconds if it is loaded. -1 means forever.',
+    example: 3600,
+    required: false,
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(-1)
+  @Max(Number.MAX_SAFE_INTEGER)
+  @Type(() => Number)
+  ttl?: number;
 }
 
 export class RefreshInventoryDto implements RefreshInventory {

@@ -68,6 +68,9 @@ import { getUserAgentOrThrow } from '@tf2-automatic/config';
 export const INVENTORY_EXPIRE_TIME = 600;
 export const INVENTORY_TF2_LOAD_DELAY = 1000;
 
+// Milliseconds that a fetch waits for the inventory to load
+const FETCH_TIMEOUT = 10 * 1000;
+
 const DEFAULT_EXTRA_KEYS: (keyof Item)[] = [
   'parts',
   'spells',
@@ -450,14 +453,27 @@ export class InventoriesService
       }
     }
 
-    const job = await this.addJob(steamid, {
-      ttl,
-    });
+    const requestedAt = Date.now();
 
-    // Wait for it to finish
-    await this.queueManager.waitUntilFinished(job, 10000);
+    const load = async () => {
+      // If the inventory is already in the queue, then this returns the existing job
+      const job = await this.addJob(steamid, { ttl });
 
-    return this.getInventoryFromCacheAndExtractAttributes(steamid, extract);
+      // At least 1, because 0 means no limit
+      const timeLeft = Math.max(requestedAt + FETCH_TIMEOUT - Date.now(), 1);
+      await this.queueManager.waitUntilFinished(job, timeLeft);
+
+      return this.getInventoryFromCacheAndExtractAttributes(steamid, extract);
+    };
+
+    const inventory = await load();
+
+    // The existing job may have started before this request
+    if (!useCache && inventory.timestamp < Math.floor(requestedAt / 1000)) {
+      return load();
+    }
+
+    return inventory;
   }
 
   async deleteInventory(steamid: SteamID): Promise<void> {
